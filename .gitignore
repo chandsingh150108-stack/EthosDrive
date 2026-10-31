@@ -35,6 +35,9 @@ htmlcov/
 *.log
 asp-safety/errors.log
 .opencode/
+opencode.json
+opencode.go.example.jsonc
+.agents
 
 # --- Node  ---
 node_modules/
