@@ -1,0 +1,289 @@
+{
+  "scenes": 10,
+  "unsafe_scenes": [
+    0,
+    1,
+    2,
+    3,
+    5,
+    6,
+    7,
+    8
+  ],
+  "both_axis_scenes": [
+    0,
+    2,
+    6
+  ],
+  "y_merge_empty_scenes": [
+    6
+  ],
+  "y_edge_out_scenes": [],
+  "x_only_fixed_scenes": [
+    7
+  ],
+  "x_only_fixed_rate_unsafe": 0.125,
+  "dominant_only_fixed_scenes": [
+    7
+  ],
+  "dominant_only_fixed_rate_unsafe": 0.125,
+  "rows": [
+    {
+      "scene": 0,
+      "unsafe": true,
+      "rules": [
+        "collision_avoidance",
+        "lane_departure",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "sidewalk_encroachment",
+        "wrong_way"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [
+        3
+      ],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": false,
+      "x_only_rounds": 3,
+      "x_only_residual": [
+        "collision_avoidance",
+        "lane_departure",
+        "lane_keeping",
+        "lateral_accel",
+        "lateral_jerk",
+        "longitudinal_clearance",
+        "sidewalk_encroachment",
+        "uncontrolled_priority"
+      ],
+      "y_only_fixed": false,
+      "dominant_only_fixed": false
+    },
+    {
+      "scene": 1,
+      "unsafe": true,
+      "rules": [
+        "lane_keeping",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": false,
+      "x_only_rounds": 3,
+      "x_only_residual": [
+        "collision_avoidance",
+        "excess_accel",
+        "lane_departure",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "y_only_fixed": false,
+      "dominant_only_fixed": false
+    },
+    {
+      "scene": 2,
+      "unsafe": true,
+      "rules": [
+        "collision_avoidance",
+        "longitudinal_clearance",
+        "unsafe_lane_change_gap"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [
+        0,
+        1,
+        3
+      ],
+      "t0_conflicts": 1,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": false,
+      "x_only_rounds": 3,
+      "x_only_residual": [
+        "collision_avoidance",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "y_only_fixed": false,
+      "dominant_only_fixed": false
+    },
+    {
+      "scene": 3,
+      "unsafe": true,
+      "rules": [
+        "lane_departure",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": false,
+      "x_only_rounds": 3,
+      "x_only_residual": [
+        "lane_departure",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "y_only_fixed": false,
+      "dominant_only_fixed": false
+    },
+    {
+      "scene": 4,
+      "unsafe": false,
+      "rules": [],
+      "map_lanes": true,
+      "both_axis_steps": [],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": true,
+      "x_only_rounds": 1,
+      "x_only_residual": [],
+      "y_only_fixed": true,
+      "dominant_only_fixed": true
+    },
+    {
+      "scene": 5,
+      "unsafe": true,
+      "rules": [
+        "lane_departure",
+        "lane_keeping"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": false,
+      "x_only_rounds": 3,
+      "x_only_residual": [
+        "collision_avoidance",
+        "cut_in",
+        "excess_accel",
+        "lane_departure",
+        "longitudinal_clearance",
+        "rear_end_risk",
+        "unsafe_lane_change_gap",
+        "wrong_way"
+      ],
+      "y_only_fixed": false,
+      "dominant_only_fixed": false
+    },
+    {
+      "scene": 6,
+      "unsafe": true,
+      "rules": [
+        "collision_avoidance",
+        "lane_keeping",
+        "longitudinal_clearance"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [
+        2,
+        3
+      ],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [
+        2,
+        3
+      ],
+      "x_merge_empty_steps": [
+        3
+      ],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": false,
+      "x_only_rounds": 3,
+      "x_only_residual": [
+        "collision_avoidance",
+        "discontinuous_path",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "y_only_fixed": false,
+      "dominant_only_fixed": false
+    },
+    {
+      "scene": 7,
+      "unsafe": true,
+      "rules": [
+        "lane_keeping"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": true,
+      "x_only_rounds": 3,
+      "x_only_residual": [],
+      "y_only_fixed": true,
+      "dominant_only_fixed": true
+    },
+    {
+      "scene": 8,
+      "unsafe": true,
+      "rules": [
+        "lane_keeping",
+        "longitudinal_clearance"
+      ],
+      "map_lanes": true,
+      "both_axis_steps": [],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": false,
+      "x_only_rounds": 3,
+      "x_only_residual": [
+        "excess_accel",
+        "lane_departure"
+      ],
+      "y_only_fixed": false,
+      "dominant_only_fixed": false
+    },
+    {
+      "scene": 9,
+      "unsafe": false,
+      "rules": [],
+      "map_lanes": true,
+      "both_axis_steps": [],
+      "t0_conflicts": 0,
+      "y_merge_empty_steps": [],
+      "x_merge_empty_steps": [],
+      "y_edge_out_of_lane_steps": [],
+      "x_edge_out_of_lane_steps": [],
+      "x_only_fixed": true,
+      "x_only_rounds": 1,
+      "x_only_residual": [],
+      "y_only_fixed": true,
+      "dominant_only_fixed": true
+    }
+  ]
+}

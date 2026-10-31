@@ -686,7 +686,8 @@ class CorrectorQP:
                  max_rounds: int = 3,
                  on_failure: str = 'raise',
                  heuristic_fallback: bool = True,
-                 bounds: str = 'full'):
+                 bounds: str = 'full',
+                 revalidate: bool = True):
         """Initialize the QP corrector.
 
         Args:
@@ -704,9 +705,15 @@ class CorrectorQP:
                 from the earliest remaining violation).
             bounds: Bound-family ablation switch (P6): 'full' (all
                 emitted bounds), 'caps' (v_max/v_min/a_max only),
-                'boxes' (x_bounds/y_bounds/lane_center only). Pure
-                Python filtering of the constraints dict -- no .lp
-                changes -- so subset runs stay comparable.
+                'boxes' (x_bounds/y_bounds/x_bounds_range/
+                y_bounds_range/lane_center only). Pure Python
+                filtering of the constraints dict -- no .lp changes --
+                so subset runs stay comparable.
+            revalidate: If True (default), re-check after every solve
+                and re-derive bounds for the next round. If False,
+                return the first solved trajectory without a symbolic
+                re-check; this is the A4 no-revalidation ablation only,
+                never a production mode.
 
         Raises:
             TypeError: If checker is not checker-like.
@@ -727,6 +734,7 @@ class CorrectorQP:
         self.on_failure = on_failure
         self.heuristic_fallback = heuristic_fallback
         self.bounds = bounds
+        self.revalidate = bool(revalidate)
 
     @staticmethod
     def _filter_bounds(constraints: Dict[str, list],
@@ -791,6 +799,9 @@ class CorrectorQP:
             solved, info = self.optimizer.solve(
                 current, accum, params=self.optimizer_params)
             last_info = info
+            if not self.revalidate:
+                return solved, self._qp_entries(orig, solved, violations,
+                                                rounds, info)
             ok, v2, c2 = self.checker.check(
                 solved, include_constraints=True, **kwargs)
             if ok:

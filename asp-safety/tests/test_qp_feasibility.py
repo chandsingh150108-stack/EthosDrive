@@ -369,6 +369,31 @@ def test_qp_bounds_boxes_fix_lane():
     print("  [PASS] boxes fix lane drift")
 
 
+def test_qp_revalidate_flag_skips_check():
+    """A4: revalidate=False returns the raw solve without a re-check.
+
+    A zero-step optimizer cannot change the plan, so revalidation would
+    fail; the ablation switch must return the unsolved trajectory
+    instead, proving the symbolic re-check was skipped.
+    """
+    c = _checker()
+    dead = ConstraintOptimizer(params={'steps': 0})
+    fast = np.array([[20 * t, 0] for t in range(6)], dtype=np.float32)
+    qp = CorrectorQP(c, optimizer=dead, max_rounds=1,
+                     heuristic_fallback=False, revalidate=False)
+    fixed, _ = qp.correct(fast)
+    np.testing.assert_allclose(fixed, fast)
+    ok, _ = c.check(fixed)
+    assert not ok, "A4 raw solve must not be silently re-checked"
+    try:
+        CorrectorQP(c, optimizer=dead, max_rounds=1,
+                    heuristic_fallback=False).correct(fast)
+        raise AssertionError("revalidate=True must reject the dead solve")
+    except RuntimeError:
+        pass
+    print("  [PASS] revalidate=False skips the symbolic re-check")
+
+
 if __name__ == "__main__":
     test_optimizer_speed_cap()
     test_optimizer_box_and_center()
@@ -389,4 +414,5 @@ if __name__ == "__main__":
     test_qp_bounds_invalid()
     test_qp_bounds_caps_fix_speed()
     test_qp_bounds_boxes_fix_lane()
+    test_qp_revalidate_flag_skips_check()
     print("QP feasibility battery complete!")

@@ -94,7 +94,7 @@ Returns `(corrected, applied)` with
 
 ## CorrectorQP (`src/corrector.py`) — S14/S15, opt-in
 
-### __init__(checker, optimizer=None, optimizer_params=None, max_rounds=3, on_failure='raise', heuristic_fallback=True, bounds='full')
+### __init__(checker, optimizer=None, optimizer_params=None, max_rounds=3, on_failure='raise', heuristic_fallback=True, bounds='full', revalidate=True)
 - Constrained alternative to the heuristic fixpoint: calls
   `check(include_constraints=True)`, projects the trajectory with
   `ConstraintOptimizer`, then re-validates symbolically each round.
@@ -102,6 +102,9 @@ Returns `(corrected, applied)` with
   (`v_max`/`v_min`/`a_max`), or `'boxes'` (`x_bounds`/`y_bounds`/
   `x_bounds_range`/`y_bounds_range`/`lane_center`) for the P-6 family
   ablation.
+- `revalidate`: default `True`. `False` skips the symbolic re-check
+  after each solve and returns the raw result; this is the A4
+  no-revalidation ablation only, not a production mode.
 - `heuristic_fallback=True` delegates unresolved scenes to
   `TrajectoryCorrector` (same `on_failure` contract). **Default
   production corrector remains the heuristic**; QP measured at parity

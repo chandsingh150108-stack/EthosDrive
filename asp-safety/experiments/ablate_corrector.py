@@ -46,6 +46,12 @@ def run_ablation(dump_path: str, scenes=None):
                           heuristic_fallback=False)
     qp_boxes = CorrectorQP(checker, bounds='boxes',
                            heuristic_fallback=False)
+    # A4: no symbolic re-validation. One solve, no fallback; the row's
+    # "fixed" value is the independent checker verdict, while
+    # "returned" records whether the engine claimed a result.
+    qp_norevalid = CorrectorQP(checker, max_rounds=1,
+                               heuristic_fallback=False,
+                               revalidate=False)
 
     rows = []
     for sid in ids:
@@ -69,14 +75,17 @@ def run_ablation(dump_path: str, scenes=None):
                'l2_before': l2_before,
                'pred_rules': sorted({v['rule'] for v in v_p})}
 
-        for name, eng in (('heuristic', heur), ('qp', qp),
-                            ('qp_caps', qp_caps), ('qp_boxes', qp_boxes)):
+        for name, eng in (
+                ('heuristic', heur), ('qp', qp),
+                ('qp_caps', qp_caps), ('qp_boxes', qp_boxes),
+                ('qp_norevalid', qp_norevalid)):
             t0 = time.perf_counter()
             try:
                 fixed, entries = eng.correct(pred, **kw)
                 ms = (time.perf_counter() - t0) * 1000.0
                 ok_f, v_f = checker.check(fixed, **kw)
                 row[f'{name}_fixed'] = bool(ok_f)
+                row[f'{name}_returned'] = True
                 row[f'{name}_ms'] = ms
                 row[f'{name}_l2'] = _l2(fixed, gt[:len(fixed)])
                 row[f'{name}_entries'] = len(entries)
@@ -85,6 +94,7 @@ def run_ablation(dump_path: str, scenes=None):
             except RuntimeError as e:
                 ms = (time.perf_counter() - t0) * 1000.0
                 row[f'{name}_fixed'] = False
+                row[f'{name}_returned'] = False
                 row[f'{name}_ms'] = ms
                 row[f'{name}_l2'] = None
                 row[f'{name}_entries'] = 0
@@ -94,7 +104,9 @@ def run_ablation(dump_path: str, scenes=None):
               f"heur_fixed={row['heuristic_fixed']} "
               f"({row['heuristic_ms']:.0f} ms) "
               f"qp_fixed={row['qp_fixed']} ({row['qp_ms']:.0f} ms) "
-              f"caps={row['qp_caps_fixed']} boxes={row['qp_boxes_fixed']}")
+              f"caps={row['qp_caps_fixed']} boxes={row['qp_boxes_fixed']} "
+              f"a4_returned={row['qp_norevalid_returned']} "
+              f"a4_safe={row['qp_norevalid_fixed']}")
 
     unsafe = [r for r in rows if r['pred_unsafe']]
 
@@ -104,6 +116,18 @@ def run_ablation(dump_path: str, scenes=None):
 
     def _mean(key):
         return float(np.mean([r[key] for r in rows]))
+
+    def _returned_rate(key):
+        return (sum(r[key] for r in unsafe) / len(unsafe)
+                if unsafe else 1.0)
+
+    def _false_fix_rate():
+        if not unsafe:
+            return 0.0
+        return sum(r['qp_norevalid_returned']
+                   and not r['qp_norevalid_fixed']
+                   for r in unsafe) / len(unsafe)
+
     summary = {
         'scenes': len(rows),
         'pred_unsafe': len(unsafe),
@@ -111,10 +135,15 @@ def run_ablation(dump_path: str, scenes=None):
         'qp_fixed_rate': _rate('qp_fixed'),
         'qp_caps_fixed_rate': _rate('qp_caps_fixed'),
         'qp_boxes_fixed_rate': _rate('qp_boxes_fixed'),
+        'qp_norevalid_fixed_rate': _rate('qp_norevalid_fixed'),
+        'qp_norevalid_returned_rate': _returned_rate(
+            'qp_norevalid_returned'),
+        'qp_norevalid_false_fix_rate': _false_fix_rate(),
         'heuristic_ms_mean': _mean('heuristic_ms'),
         'qp_ms_mean': _mean('qp_ms'),
         'qp_caps_ms_mean': _mean('qp_caps_ms'),
         'qp_boxes_ms_mean': _mean('qp_boxes_ms'),
+        'qp_norevalid_ms_mean': _mean('qp_norevalid_ms'),
         'rows': rows,
     }
     print(f"\nunsafe {len(unsafe)}/{len(rows)} | "
@@ -123,7 +152,10 @@ def run_ablation(dump_path: str, scenes=None):
           f"qp fixed {summary['qp_fixed_rate']:.2f} "
           f"({summary['qp_ms_mean']:.0f} ms) | "
           f"caps {summary['qp_caps_fixed_rate']:.2f} "
-          f"boxes {summary['qp_boxes_fixed_rate']:.2f}")
+          f"boxes {summary['qp_boxes_fixed_rate']:.2f} | "
+          f"a4 returned {summary['qp_norevalid_returned_rate']:.2f}, "
+          f"actually safe {summary['qp_norevalid_fixed_rate']:.2f}, "
+          f"false-fix {summary['qp_norevalid_false_fix_rate']:.2f}")
     return summary
 
 
