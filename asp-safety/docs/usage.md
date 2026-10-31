@@ -104,34 +104,42 @@ asp-safety/
 │   ├── complex_interactions.lp # R15.1-R15.4
 │   └── basic.lp            # Aggregates all rules
 ├── src/                      # Source code
-│   ├── checker.py           # ASP safety checker
-│   ├── corrector.py         # Trajectory fixpoint engine
+│   ├── checker.py           # ASP safety checker (+constraint emission)
+│   ├── corrector.py         # Trajectory fixpoint engine (+CorrectorQP)
+│   ├── constraint_optimizer.py # projected-gradient optimizer on ASP bounds
 │   ├── correction_strategies.py # rule->strategy dispatch table
 │   ├── neural_planner.py    # SparseDrive wrapper (+temporal API)
 │   ├── data_loader.py       # Data loading + real map extraction
 │   ├── evaluation.py        # Metrics calculation
 │   ├── pipeline.py          # End-to-end pipeline
-│   └── utils.py            # Helper functions
-├── experiments/              # Harnesses (calibration, temporal, sweeps)
+│   └── utils.py             # legacy helpers (no importers)
+├── experiments/              # Harnesses (calibration, replay, ablations, CARLA)
 │   ├── run_evaluation.py    # placeholder batch demo
 │   ├── run_calibration.py   # real-data baseline + trajectory dumps
 │   ├── run_temporal.py      # warm-vs-cold harness
-│   ├── cmd_sweep.py         # nav-command semantics probe
-│   └── sweep_thresholds.py  # GPU-free threshold sweeps
-├── tests/                    # Unit tests (92 green)
+│   ├── replay_eval.py       # tracked-annotation replay
+│   ├── cmd_probe.py         # nav-command head probe
+│   ├── cmd_sweep.py         # nav-command semantics sweep
+│   ├── ablate_corrector.py  # corrector/QP bound-family ablation
+│   ├── sweep_qp_params.py   # QP optimizer 12-combo sweep
+│   ├── sweep_thresholds.py  # GPU-free threshold sweeps
+│   └── carla_*.py, run_closed_loop.py, run_matrix.py # closed-loop harness
+├── tests/                    # Unit tests (134 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
+│   ├── test_constraint_emission.py
 │   ├── test_corrector.py
 │   ├── test_data_loader.py
 │   ├── test_evaluation.py
 │   ├── test_performance.py
 │   ├── test_pipeline.py
+│   ├── test_qp_feasibility.py
 │   ├── test_rules.py
 │   ├── test_sparse_drive.py
 │   └── test_t2_coverage.py
 └── configs/                  # Configuration files
-    ├── default.yaml
+    ├── default.yaml          # documentation-only mirror (no loader)
     └── correction_strategies.yaml
 ```
 
@@ -206,11 +214,13 @@ If you get grounding errors in ASP rules:
 
 ## Next Steps
 
-1. Closed-loop bridge on the installed CARLA server (0.9.15 at
-   `C:\CARLA`, smoke-verified S12), then scripted scenarios
-2. Re-sweep thresholds on tracked-agent + warm data
-3. Real-scene perf headroom (corrector churn under agents)
+1. Multi-seed CARLA matrix (seeds 2-3) on the shipped P-25 harness
+   (`carla_bridge.py`, `carla_scenarios.py`, `run_matrix.py`).
+2. Refine emission-side coverage for the moving-threat class
+   (P-23 follow-up; see `docs/implementation_plan_p23.md`).
+3. P-13 remainder: nav-command/ego-status semantics (currently
+   unverified; default `[1,0,0]`).
 
 ---
 
-*Last Updated: September 26, 2026*
+*Last Updated: October 28, 2026*

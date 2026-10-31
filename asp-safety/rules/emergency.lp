@@ -59,12 +59,16 @@ violation(construction_worker_clearance, ego, T) :-
 constraint_v_max(ego, T, 0) :-
     hazard_distance(ego, H, T, D), speed_band(ego, T, Band),
     stop_need(Band, SD), D < SD.
-% R11.4 worker clearance: lateral band around the worker position
-% (300 cm default radius; mirrors the R4 precedent pattern).
-constraint_y_bounds(ego, T, Y-300, Y+300) :-
+% R11.4 worker clearance: one-sided lateral exclusions around the
+% worker position (300 cm default radius; S17 convention).
+worker_conflict(ego, T, Ye, Y) :-
     zone_active(Z, T), worker(W, T, X, Y), pos(ego, T, Xe, Ye), time(T),
     D2 = (X-Xe)*(X-Xe) + (Y-Ye)*(Y-Ye),
     worker_clearance2(C2), D2 < C2.
+constraint_y_bounds(ego, T, Y+300, 1000000) :-
+    worker_conflict(ego, T, Ye, Y), Ye >= Y.
+constraint_y_bounds(ego, T, -1000000, Y-300) :-
+    worker_conflict(ego, T, Ye, Y), Ye < Y.
 % R11.2 unsafe evasion / R11.3 fixed obstacle / R11.4 lane-shift: NO
 % constraint emitted (documented exemption). Evasion candidates are
 % evaluated, not ego-plan bounds; fixed obstacles are zero-tolerance

@@ -1,6 +1,6 @@
 # nextstep.md — P-25: CARLA Closed-Loop Safety Harness (Final Execution Plan)
 
-**Status**: APPROVED PLAN, NOT STARTED (decisions locked 2026-10-21)
+**Status**: EXECUTED / CLOSED 2026-10-22 (P-25, sessions S19-S24). This file is retained as the frozen pre-execution design; actual results and deviations are in `docs/carla_harness.md`, `experiments/carla_metrics.json`, and `session.md` S19-S24.
 **Goal**: Convert the installed CARLA 0.9.15 server + verified smoke path into a reactive closed-loop harness that measures the ASP safety shield's behavioral safety (collision rate, violation rate/mile, intervention rate, min TTC, replan-fidelity) in scripted scenarios, run paired with the shield off vs on (heuristic AND qp corrector engines).
 **Scope decisions (user, 2026-10-21)**: pilot-first matrix (5 scenarios × 1 seed × 3 engine states = 15 runs, extend to 3 seeds only if results justify); both corrector engines in the loop; ~3-week budget with per-phase ledger checkpoints.
 
@@ -34,8 +34,8 @@
 - `CorrectorQP(checker)` — pure-NumPy projected gradient, 3 solve/re-validate rounds, `bounds='full'|'caps'|'boxes'`, flagged heuristic fallback on failure (fallback never receives `include_constraints`; 2-tuple contract pinned by a test).
 - Both minimize displacement vs the original plan; both stamped `corrector_mode` in JSON summaries.
 
-### 0.5 What does NOT exist yet (the whole build)
-- Reactive bridge (CARLA frames → planner → controller → sim), agent/light/map context extraction from CARLA, scripted scenarios, closed-loop metrics, paired-run driver, their docs and the report section. Section B of `docs/replay_eval_design.md` remains "future work (P-25)"; D3 in `docs/evaluation_design_asp_correction.md` is ⬜.
+### 0.5 Pre-execution gap (now closed)
+- ⚠️ Historical note: this section described the build before P-25 ran. All of it now exists: `carla_bridge.py`, `carla_context.py`, `carla_scenarios.py`, `run_closed_loop.py`, `carla_metrics.py`, `docs/carla_harness.md`, and the frozen `experiments/carla_metrics.json` matrix. See S19-S24 for what actually shipped.
 
 ---
 
@@ -85,7 +85,7 @@ CARLA server (sync mode, fixed dt=0.05 s, Low/OffScreen)
 | `docs/carla_harness.md` | P25-D | harness design + measured verdicts + caveats ledger |
 | Doc edits at closeout | P25-D | `replay_eval_design.md` §B → implemented; `report.tex` D3 subsection; `futuretodoist.md` P-25 CLOSED; `session.md` S19 entries; `whatodo.md` day log |
 
-Rules of engagement (per repo coding notes): no `TODO` comments; plan divergences go in `docs/carla_harness.md` "Deviations" section and the ledger (NOT `docs/rule_divergences.md` — that ledger is for RULE divergences). No lint/type changes; `pytest` must remain exactly 120/120 (no new src tests; experiment code self-verified via its own drivers).
+Rules of engagement (per repo coding notes): no `TODO` comments; plan divergences go in `docs/carla_harness.md` "Deviations" section and the ledger (NOT `docs/rule_divergences.md` — that ledger is for RULE divergences). No lint/type changes; `pytest` must remain exactly 134/134 (P-25 target was 120; no new src tests; experiment code self-verified via its own drivers).
 
 ---
 
@@ -286,7 +286,7 @@ Per replan row: `engine`, `is_safe_raw`, `violations_top`, `corrections_applied_
 4. `futuretodoist.md`: P-25 CLOSED with pointer to the metrics artifact; §5 Open line updated (P-23 remains the sole open long-tail item).
 5. `session.md`: S19 entries per checkpoint (P25-A/B/C/D) + closeout day summary; `whatodo.md` day log mirroring.
 6. `README.md`: experiments list gains the three new harness files.
-7. Verification gates: `pytest tests/ -q` → exactly `120 passed` (run twice to confirm no drift); `python tests/test_all.py` → `7/7 PASS`; outputs recorded in the closeout checkpoints.
+7. Verification gates: `pytest tests/ -q` → exactly `134 passed` (P-25 target was 120; run twice to confirm no drift); `python tests/test_all.py` → `7/7 PASS`; outputs recorded in the closeout checkpoints.
 
 ---
 

@@ -122,6 +122,50 @@ class TrajectoryCorrector:
                 continue
         return {}
     
+    @staticmethod
+    def _periodic_stagnation(
+        sig_history: List[frozenset],
+        drift_history: List[float],
+        period: int,
+        cycles: int,
+        max_drift_m: float,
+        eps: float = 1e-6,
+    ) -> bool:
+        """D5: detect a repeated period-p cycle at same-phase drift.
+
+        Drift fluctuates within a cycle (collision phase vs lane phase),
+        so compare cycle-maximum drift at stride p, never adjacent
+        steps. A cycle is stagnant when its findings repeat for `cycles`
+        cycles and the cycle-maximum drift is strictly increasing, or
+        when current drift exceeds the absolute cap while the cycle is
+        still repeating. Bounded cycles are left to the exact-state
+        detector (they may still be making progress).
+        """
+        if period < 1 or cycles < 1:
+            return False
+        need = (cycles + 1) * period
+        if len(sig_history) < need or len(drift_history) < need:
+            return False
+        for i in range(1, cycles * period + 1):
+            if sig_history[-i] != sig_history[-i - period]:
+                return False
+        # Compare cycle maxima, not just the triggering phase: drift can
+        # grow in one phase while the other stays flat.
+        window = drift_history[-(cycles + 1) * period:]
+        block_max = [max(window[k * period:(k + 1) * period])
+                     for k in range(cycles + 1)]
+        if period <= 2:
+            # Collision/lane ping-pong is a 2-cycle and may be bounded;
+            # the exact-return form is still a stall.
+            stalled = all(block_max[k] <= block_max[k + 1] + eps
+                          for k in range(cycles))
+        else:
+            # Period-3 bounded cycles occur on legitimate scenes that
+            # still resolve later; only growing drift is safe to cut.
+            stalled = all(block_max[k] < block_max[k + 1] - eps
+                          for k in range(cycles))
+        return stalled or drift_history[-1] >= max_drift_m
+
     def correct(
         self,
         trajectory: np.ndarray,
@@ -162,11 +206,19 @@ class TrajectoryCorrector:
         applied_corrections = []
         group_counts: Dict[str, int] = {}
         group_cap = int(self.params.get('group_cap', 40))
-        # Stagnation detection (PR-1): identical violation sets stop
-        # improving the plan; break to the fallback early instead of
-        # burning max_iterations × full re-grounds on churn.
+        # Stagnation detection (PR-1/D5): repeated period-1/2/3
+        # finding cycles stop improving the plan; break to the fallback
+        # early instead of burning max_iterations x full re-grounds.
+        # Drift is compared at same-phase stride p (never adjacent
+        # steps) because displacement fluctuates within a cycle.
+        sig_history: List[frozenset] = []
+        drift_history: List[float] = []
         stagnant = 0
         last_sig = None
+        stagnation_cycles = max(1, int(self.params.get(
+            'stagnation_cycles', 3)))
+        max_stagnation_drift_m = float(self.params.get(
+            'max_stagnation_drift_m', 10.0))
 
         for iteration in range(self.max_iterations):
             # Check current state
@@ -192,6 +244,8 @@ class TrajectoryCorrector:
             sig = frozenset((v['rule'], v.get('vehicle', ''),
                              v.get('vehicle2', ''), v['time'])
                             for v in hard)
+            # Period-1: preserve the original early break on identical
+            # consecutive finding sets (group_cap=0 fixtures).
             if sig == last_sig:
                 stagnant += 1
                 if stagnant >= 3:
@@ -199,6 +253,19 @@ class TrajectoryCorrector:
             else:
                 stagnant = 0
                 last_sig = sig
+            drift = float(np.max(np.abs(corrected - trajectory)))
+            sig_history.append(sig)
+            drift_history.append(drift)
+            # Keep enough history for period 3 × stagnation_cycles.
+            max_hist = (stagnation_cycles + 1) * 3
+            if len(sig_history) > max_hist:
+                sig_history = sig_history[-max_hist:]
+                drift_history = drift_history[-max_hist:]
+            if any(self._periodic_stagnation(
+                    sig_history, drift_history, p, stagnation_cycles,
+                    max_stagnation_drift_m)
+                   for p in (2, 3)):
+                break
 
             by_time = {}
             for v in hard:
@@ -449,8 +516,16 @@ class TrajectoryCorrector:
         Returns:
             Tuple of (corrected_trajectory, correction_type)
         """
-        trajectory[t, 1] = self._resolve_lane_center(
+        lane_center = self._resolve_lane_center(
             trajectory, t, **kwargs)
+        if t == 0:
+            # T=0 is the anchored ego pose; do not shift the whole plan
+            # from a start-state violation.
+            trajectory[0, 1] = lane_center
+        else:
+            # Shift the whole tail rigidly (matches collision/speed
+            # corrections) so later timesteps are not left off-lane.
+            trajectory[t:, 1] += lane_center - trajectory[t, 1]
         return trajectory, "project_to_lane_center"
     
     def _correct_safe_following(
@@ -473,12 +548,14 @@ class TrajectoryCorrector:
         if t == 0:
             return trajectory, "no_change"
         
-        dx = trajectory[t, 0] - trajectory[t-1, 0]
-        dy = trajectory[t, 1] - trajectory[t-1, 1]
-        
         scale = float(self.params['follow_scale'])
-        trajectory[t, 0] = trajectory[t-1, 0] + dx * scale
-        trajectory[t, 1] = trajectory[t-1, 1] + dy * scale
+        base_x = trajectory[t-1, 0]
+        base_y = trajectory[t-1, 1]
+        for t2 in range(t, len(trajectory)):
+            trajectory[t2, 0] = base_x + (
+                trajectory[t2, 0] - base_x) * scale
+            trajectory[t2, 1] = base_y + (
+                trajectory[t2, 1] - base_y) * scale
 
         return trajectory, "velocity_reduction_30pct"
 
@@ -657,13 +734,16 @@ class CorrectorQP:
         """Keep one bound family for ablation (P6).
 
         'caps' (limit-type: v_max/v_min/a_max) vs 'boxes'
-        (region-type: x_bounds/y_bounds/lane_center). 'full' returns
-        the dict unchanged.
+        (region-type: x_bounds/y_bounds/x_bounds_range/
+        y_bounds_range/lane_center). 'full' returns the dict unchanged.
         """
         if bounds == 'full':
             return constraints
-        keep = {'caps': {'v_max', 'v_min', 'a_max'},
-                'boxes': {'x_bounds', 'y_bounds', 'lane_center'}}[bounds]
+        keep = {
+            'caps': {'v_max', 'v_min', 'a_max'},
+            'boxes': {'x_bounds', 'y_bounds', 'x_bounds_range',
+                      'y_bounds_range', 'lane_center'},
+        }[bounds]
         return {k: (v if k in keep else []) for k, v in constraints.items()}
 
     def correct(

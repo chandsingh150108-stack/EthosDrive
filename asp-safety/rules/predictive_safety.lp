@@ -49,17 +49,21 @@ future_violation(ego, T) :- violation(Rule, ego, T), T > 0.
 future_violation(ego, T) :- violation(Rule, ego, _, T), T > 0.
 
 % === Constraint emission for ASP-guided correction (P1, 2026-10-03) ===
-% R13.1 predicted collision: clearance box around the agent's
+% R13.1 predicted collision: one-sided clearances around the agent's
 % predicted position (500 cm default threshold; mirrors the R4
-% default-clearance precedent pattern).
-constraint_x_bounds(ego, T, X2-500, X2+500) :-
+% sign-gated precedent). Centered boxes are attractors, not repellers.
+predicted_conflict(ego, V, T, X, Y, X2, Y2) :-
     pos(ego, T, X, Y), predicted_pos(V, T, X2, Y2), time(T),
     D2 = (X-X2)*(X-X2) + (Y-Y2)*(Y-Y2),
     collision_threshold2(Thr), D2 < Thr.
-constraint_y_bounds(ego, T, Y2-500, Y2+500) :-
-    pos(ego, T, X, Y), predicted_pos(V, T, X2, Y2), time(T),
-    D2 = (X-X2)*(X-X2) + (Y-Y2)*(Y-Y2),
-    collision_threshold2(Thr), D2 < Thr.
+constraint_x_bounds(ego, T, -1000000, X2-500) :-
+    predicted_conflict(ego, V, T, X, Y, X2, Y2), X <= X2.
+constraint_x_bounds(ego, T, X2+500, 1000000) :-
+    predicted_conflict(ego, V, T, X, Y, X2, Y2), X > X2.
+constraint_y_bounds(ego, T, Y2+500, 1000000) :-
+    predicted_conflict(ego, V, T, X, Y, X2, Y2), Y >= Y2.
+constraint_y_bounds(ego, T, -1000000, Y2-500) :-
+    predicted_conflict(ego, V, T, X, Y, X2, Y2), Y < Y2.
 % R13.2 TTC bands / R13.3 threat arbitration / R13.4 aggregation: NO
 % constraint emitted (documented exemption). Bands and threat levels
 % are arbitration inputs that route to R4/R11 corrections; emitting

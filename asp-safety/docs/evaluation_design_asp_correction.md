@@ -167,12 +167,12 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 - ✅ 63-rule catalog coverage: **73/73 findings fire** (`test_rule_registry`)
 - ✅ 20-agent synthetic checker: **37 ms** (`test_performance`)
 
-### Planned Experiments (not yet run)
-- ⬜ B2 (ASP-constrained corrector) end-to-end on D1
-- ⬜ Ablations A1–A7 on D2 (frozen trajectories)
-- ⬜ Constraint emission coverage: % of rules emitting ≥1 constraint atom
-- ⬜ QP feasibility rate across scenes
-- ⬜ Slack weight sweep (A6)
+### Experiment Status
+- ✅ B2 (ASP-constrained corrector) end-to-end — shipped S14/S15; warm A/B fix parity 0.50 = 0.50 (`calibration_qp.json`, `replay_warm_qp.json`)
+- ✅ A1 full constraint set + bound-family analog A2/A3 — shipped S14-S17 (`qp_ablation.json`)
+- ✅ Constraint emission coverage — all rule families emit ≥1 constraint atom or carry a documented exemption (`test_constraint_emission.py`)
+- ✅ QP feasibility rate across scenes — measured; `projection_cycle` ceiling traced to emission coverage (P-23)
+- ⬜ A4 no re-validation, A6 slack weights, A7 stale-constraint cache, B3 oracle
 - ✅ CARLA closed-loop safety-case metrics (D3) — DONE 2026-10-22: 15-run matrix, intervention 0.518, collision 13.3% off vs 0% shielded (`experiments/carla_metrics.json`)
 
 ### Unsupported Claims (would require new evidence)
@@ -192,9 +192,9 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 | **Multi-step consequences** | Not observed | Observed |
 | **Metrics** | L2, rule violations, fix rate | Violations/mile, interventions, min TTC |
 | **Safety case strength** | "Layer flags/corrects logged plans" | "Layer prevents accidents in sim" |
-| **Status** | **Implemented, evidence collected** | **Feasibility verified (S12), bridge/scenarios/metrics not built** |
+| **Status** | **Implemented, evidence collected** | **Implemented 2026-10-22 (P-25): bridge + S1-S5 scenarios + frozen 15-run matrix (`experiments/carla_metrics.json`, caveats in `docs/carla_harness.md`)** |
 
-**Recommendation**: Publish open-loop evidence (D1 + ablation table) as primary contribution. Note closed-loop as "future work — infrastructure provisioned, bridge design documented in `replay_eval_design.md` §B". Do not overclaim.
+**Recommendation**: Publish open-loop evidence (D1 + ablation table) as primary contribution. Closed-loop is now implemented as a single-seed lane-engine pilot; cite it with the seed, kinematic-actor, and replan-gap caveats. Do not overclaim.
 
 ---
 
@@ -224,7 +224,7 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 | **Speed**: B2 corrector latency ≤ 3,000 ms (50% of B1 replay) | Numerical |
 | **Convergence**: B2 fixpoint iterations ≤ 5 (vs B1 8–15) | Numerical |
 | **Ablation**: A1 (full constraints) ≥ A2/A3 (partial) on fix rate | Numerical |
-| **Regression**: All 93 existing tests pass | Binary: `pytest tests/ -v` |
+| **Regression**: All 134 existing tests pass | Binary: `pytest tests/ -v` |
 
 If ≥ 5 of 7 criteria met with statistical significance (p < 0.05 on paired tests), the ASP-constrained approach is validated for the paper.
 

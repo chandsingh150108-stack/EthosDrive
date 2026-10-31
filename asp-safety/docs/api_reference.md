@@ -60,7 +60,8 @@ Pre-concatenates the catalog blob once. Raises `FileNotFoundError`
   `future` (`time`), `any`.
 - `include_constraints=True` (S13/P1) appends a third tuple element:
   ASP-emitted correction bounds grouped by family
-  `{v_max, v_min, x_bounds, y_bounds, a_max, lane_center}` with
+  `{v_max, v_min, x_bounds, y_bounds, x_bounds_range,`
+  `y_bounds_range, a_max, lane_center}` with
   integer-cm entries `(t, ...)`. Constraints never count toward
   unsafe and never appear in `violations`; default `False` keeps the
   legacy 2-tuple.
@@ -99,7 +100,8 @@ Returns `(corrected, applied)` with
   `ConstraintOptimizer`, then re-validates symbolically each round.
 - `bounds`: `'full'` (all emitted bounds), `'caps'`
   (`v_max`/`v_min`/`a_max`), or `'boxes'` (`x_bounds`/`y_bounds`/
-  `lane_center`) for the P-6 family ablation.
+  `x_bounds_range`/`y_bounds_range`/`lane_center`) for the P-6 family
+  ablation.
 - `heuristic_fallback=True` delegates unresolved scenes to
   `TrajectoryCorrector` (same `on_failure` contract). **Default
   production corrector remains the heuristic**; QP measured at parity

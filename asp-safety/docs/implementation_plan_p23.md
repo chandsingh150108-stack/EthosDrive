@@ -1,9 +1,14 @@
 # Implementation Plan: P-23 — Horizon-Joint / Stale-Constraint Solving
 
-> Status: INCREMENT 1 DONE (2026-10-23, S25). Optimizer-side joint
-> projection shipped + measured (rate-neutral, diagnosis refined).
-> Increment 2 (emission-side, coupled constraints) is the next design
-> step. Ledger item: `futuretodoist.md` §5.1 P-23.
+> Status: INCREMENTS 1-3 SHIPPED (2026-10-23, S25-S27): joint
+> projection, moving-box projection, and coupled range emission are
+> implemented and measured. All three were rate-neutral on the frozen
+> dump; the measured ceiling is constraint-emission coverage for the
+> moving-threat class, not projection convergence. The S28 parser fix
+> (`qp_ablation_p23_parserfix.json`) confirms range atoms now reach
+> the optimizer while the aggregate remains 0.375 = 0.375. Next:
+> multi-seed CARLA (seeds 2-3) and P-13 remainder. Ledger item:
+> `futuretodoist.md` §5.1 P-23.
 
 ## Problem (frozen evidence)
 
@@ -69,8 +74,8 @@ Root-cause read of the current code:
   (0.50 baseline, same scene sets).
 - New regression test for the cycling class (tight moving box + accel
   coupling that cycles single-pass projection) in
-  `tests/test_qp_feasibility.py`; suite green 120 -> 121+; no test
-  weakened.
+  `tests/test_qp_feasibility.py`; suite green (then 120 -> 121+;
+  actual closeout 122, now 132 after S28); no test weakened.
 - If B does not move scene 8: honest negative result ledgered, C/D
   re-scoped (repo culture: measured-or-negative, never hidden).
 
@@ -183,3 +188,37 @@ Measured outcome (honest, `experiments/qp_ablation_p23.json`):
 - Next increment: coupled range emission directly in rules (already
   shipped); next design step is to refine the range projection or
   emit corridor constraints from the rule side instead of post-hoc.
+
+## D1-D7 corrector audit closeout (2026-10-28, S28)
+
+The combined `corrector.md` remediation list is implemented. Relevant
+to P-23:
+
+- The range parser gap is fixed: `constraint_x/y_bounds_range/5` now
+  reaches `_group_constraints` and `ConstraintOptimizer`, and the
+  `boxes` ablation family retains both range keys.
+- Empty box/range intersections collapse to the midpoint; range
+  projection deduplicates windows, excludes pinned T=0, and clamps
+  per point when the span exceeds the corridor.
+- Acceleration caps use the `t-1` timestep; stagnation detects
+  period-2 cycles with a `(finding-set, plan-bytes)` state key;
+  safe-following scales the whole tail; map/agent invariant facts use
+  content-keyed caches.
+- Measured protocol (`experiments/qp_ablation_p23_parserfix.json`):
+  heuristic 0.375 = QP 0.375 on the 8 unsafe scenes, same three pure
+  fixes. Range atoms now actually reach the optimizer, but the
+  aggregate rate is unchanged, so the ceiling remains emission
+  coverage rather than projection convergence.
+- Tests: 134 green (122 + 10 S28 + 2 net S29).
+
+## D5/S29 drift-aware stagnation closeout (2026-10-28)
+
+- `_correct_lane_keeping` is tail-rigid; the cumulative `+2,+4,+6`
+  drift from point-only lane projection is gone.
+- Stagnation keeps the period-1 break and adds period-2/3 detection
+  using cycle-maximum drift at stride `p` (`stagnation_cycles=3`,
+  `max_stagnation_drift_m=10.0`). Period-2 bounded/divergent cycles
+  break; period-3 bounded cycles are exempt to preserve scene 8.
+- Evidence: `experiments/qp_ablation_p23_d5.json` - heuristic 0.375 =
+  QP 0.375 on the 8 unsafe scenes; scene 8 still fixes under both
+  engines. `pytest`: 134 green.

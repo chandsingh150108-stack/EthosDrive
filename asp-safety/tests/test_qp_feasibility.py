@@ -74,6 +74,23 @@ def test_optimizer_accel_cap():
     print("  [PASS] a_max clamp exact")
 
 
+def test_optimizer_accel_uses_previous_timestep():
+    """D4: dv at loop index t belongs to ASP timestep t-1.
+
+    a_max[1]=0 must bind the v(1)->v(2) change even when a looser
+    a_max[2] is also present; the old key-priority used a_max[2].
+    """
+    work = np.array([[0, 0], [1, 0], [3, 0], [6, 0]], dtype=float)
+    a_max = {1: 0.0, 2: 10.0}
+    assert not ConstraintOptimizer._jointly_feasible(
+        work, {}, {}, {}, {}, {}, {}, a_max, 0.01), \
+        "t-1 cap 0 must reject the t=2 acceleration"
+    ConstraintOptimizer._clamp_accel(work, a_max)
+    assert work[2, 0] == 2.0, \
+        f"t=2 must clamp to v_prev (2.0), got {work[2, 0]}"
+    print("  [PASS] a_max lookup uses the t-1 step")
+
+
 def test_optimizer_invalid():
     """Fail-loud on bad shape and non-finite input."""
     opt = ConstraintOptimizer()
@@ -236,6 +253,77 @@ def test_qp_kwargs_not_forwarded():
     print("  [PASS] include_constraints stripped before fallback")
 
 
+def test_optimizer_y_range_corridor():
+    """Range constraints are indexed and projected as one window."""
+    opt = ConstraintOptimizer()
+    traj = np.array([[5 * t, 3.0] for t in range(6)], dtype=float)
+    con = {'v_max': [], 'v_min': [], 'x_bounds': [], 'y_bounds': [],
+           'x_bounds_range': [], 'y_bounds_range': [(1, 3, 0, 200)],
+           'a_max': [], 'lane_center': []}
+    solved, info = opt.solve(traj, con)
+    assert info['status'] == 'optimal', f"range solve failed: {info}"
+    assert solved[0, 1] == 3.0, "T=0 must stay pinned"
+    for t in range(1, 4):
+        assert 0.0 <= solved[t, 1] <= 2.0, \
+            f"T={t} outside range corridor: {solved[t, 1]}"
+    print("  [PASS] y_bounds_range projected as a coupled window")
+
+
+def test_optimizer_disjoint_intersection_collapses():
+    """D3: conflicting boxes must not lock a permanent projection_cycle."""
+    opt = ConstraintOptimizer()
+    traj = np.zeros((4, 2), dtype=float)
+    con = {'v_max': [], 'v_min': [], 'x_bounds': [],
+           'y_bounds': [(2, 0, 400), (2, 500, 700)],
+           'x_bounds_range': [], 'y_bounds_range': [],
+           'a_max': [], 'lane_center': []}
+    solved, info = opt.solve(traj, con)
+    assert info['status'] == 'optimal', f"disjoint boxes cycled: {info}"
+    assert abs(solved[2, 1] - 4.5) < 0.1, \
+        f"expected midpoint 4.5 m, got {solved[2, 1]}"
+    print("  [PASS] disjoint box intersection collapses to midpoint")
+
+
+def test_optimizer_wide_range_clamps_points():
+    """D3: a wide trajectory span falls back to per-point clamping."""
+    opt = ConstraintOptimizer()
+    traj = np.array([[0, 0], [5, 0], [10, 10], [15, 0]], dtype=float)
+    con = {'v_max': [], 'v_min': [], 'x_bounds': [], 'y_bounds': [],
+           'x_bounds_range': [], 'y_bounds_range': [(1, 3, 0, 200)],
+           'a_max': [], 'lane_center': []}
+    solved, info = opt.solve(traj, con)
+    assert info['status'] == 'optimal', f"wide range cycled: {info}"
+    for t in range(1, 4):
+        assert 0.0 <= solved[t, 1] <= 2.0, \
+            f"T={t} outside range corridor: {solved[t, 1]}"
+    print("  [PASS] wide range span clamps each point")
+
+
+def test_optimizer_one_sided_not_moving_box():
+    """D3: one-sided half-spaces must not be treated as moving boxes."""
+    one_sided = [(t, -1000000, -300) for t in (1, 2, 3)]
+    _, moving = ConstraintOptimizer._index_box(one_sided)
+    assert moving == [], f"one-sided bounds became moving boxes: {moving}"
+    print("  [PASS] one-sided bounds excluded from moving boxes")
+
+
+def test_qp_filter_boxes_keeps_ranges():
+    """D1: boxes-family ablation must not drop range constraints."""
+    con = {'v_max': [(1, 100)], 'v_min': [(1, 50)],
+           'x_bounds': [(1, -10, 10)], 'y_bounds': [(1, -10, 10)],
+           'x_bounds_range': [(1, 2, -10, 10)],
+           'y_bounds_range': [(1, 2, -10, 10)],
+           'a_max': [(1, 100)], 'lane_center': [(1, 0)]}
+    out = CorrectorQP._filter_bounds(con, 'boxes')
+    assert out['x_bounds_range'] == con['x_bounds_range']
+    assert out['y_bounds_range'] == con['y_bounds_range']
+    assert out['v_max'] == [] and out['v_min'] == [] and out['a_max'] == []
+    out_caps = CorrectorQP._filter_bounds(con, 'caps')
+    assert out_caps['x_bounds_range'] == []
+    assert out_caps['y_bounds_range'] == []
+    print("  [PASS] boxes family retains range constraints")
+
+
 def test_qp_bounds_invalid():
     """Unknown bound family fails loud."""
     c = _checker()
@@ -285,6 +373,7 @@ if __name__ == "__main__":
     test_optimizer_speed_cap()
     test_optimizer_box_and_center()
     test_optimizer_accel_cap()
+    test_optimizer_accel_uses_previous_timestep()
     test_optimizer_invalid()
     test_qp_safe_passthrough()
     test_qp_revalidation_speed()
@@ -292,6 +381,11 @@ if __name__ == "__main__":
     test_qp_fallback_to_heuristic()
     test_qp_invalid_args()
     test_qp_kwargs_not_forwarded()
+    test_optimizer_y_range_corridor()
+    test_optimizer_disjoint_intersection_collapses()
+    test_optimizer_wide_range_clamps_points()
+    test_optimizer_one_sided_not_moving_box()
+    test_qp_filter_boxes_keeps_ranges()
     test_qp_bounds_invalid()
     test_qp_bounds_caps_fix_speed()
     test_qp_bounds_boxes_fix_lane()

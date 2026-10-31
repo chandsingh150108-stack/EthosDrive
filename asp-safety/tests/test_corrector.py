@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 import numpy as np
 from checker import TrajectoryChecker
 from corrector import TrajectoryCorrector
+from correction_strategies import DEFAULT_PARAMS
 
 _RULES_DIR = str(Path(__file__).parent.parent / "rules")
 
@@ -230,6 +231,97 @@ def test_dual_identity_checker():
     print("  [PASS] Dual-identity checker accepted")
 
 
+def test_safe_following_scales_tail():
+    """D6: slowing at t must not stretch the [t, t+1] segment."""
+    checker = TrajectoryChecker(_RULES_DIR)
+    corrector = TrajectoryCorrector(checker)
+    traj = np.array([[5 * t, 0] for t in range(6)], dtype=np.float32)
+    out, _ = corrector._correct_safe_following(traj.copy(), 2)
+    diffs = np.diff(out[1:], axis=0)
+    np.testing.assert_allclose(diffs[:, 0], np.full(4, 3.5), atol=1e-6)
+    np.testing.assert_allclose(diffs[:, 1], np.zeros(4), atol=1e-6)
+    print("  [PASS] safe-following scales the whole tail")
+
+
+def test_lane_keeping_preserves_tail():
+    """D5/S29: lane correction shifts the whole tail rigidly."""
+    checker = TrajectoryChecker(_RULES_DIR)
+    corrector = TrajectoryCorrector(checker)
+    orig = np.array([[0, 0], [5, 0], [10, 2], [15, 4],
+                     [20, 6], [25, 8]], dtype=np.float32)
+    m = {'lanes': {'l1': [{'x1': -50.0, 'y1': 0.0,
+                            'x2': 50.0, 'y2': 0.0}]}}
+    out, _ = corrector._correct_lane_keeping(
+        orig.copy(), 2, map_data=m)
+    assert out[2, 1] == 0.0, f"expected lane center 0, got {out[2, 1]}"
+    np.testing.assert_allclose(
+        np.diff(out[2:], axis=0), np.diff(orig[2:], axis=0),
+        err_msg="lane correction must preserve tail shape")
+    print("  [PASS] lane keeping shifts the tail rigidly")
+
+
+def test_periodic_stagnation_stride_alignment():
+    """D5/S29: compare drift at same phase (stride p), not adjacent."""
+    assert DEFAULT_PARAMS['stagnation_cycles'] == 3
+    assert DEFAULT_PARAMS['max_stagnation_drift_m'] == 10.0
+    a = frozenset({('collision_avoidance', 'ego', '', 2)})
+    b = frozenset({('lane_keeping', 'ego', '', 2)})
+    sigs = [a, b, a, b, a, b, a, b]
+    bounded = [0.0, 2.0, 0.0, 2.0, 0.0, 2.0, 0.0, 2.0]
+    assert TrajectoryCorrector._periodic_stagnation(
+        sigs, bounded, 2, 3, 10.0), "bounded period-2 must break"
+    # Period-3 bounded cycles are allowed to keep resolving (scene 8).
+    sigs3 = [a, b, a, a, b, a, a, b, a, a, b, a]
+    bounded3 = [2.0, 1.0, 0.0, 2.0, 1.0, 0.0, 2.0, 1.0, 0.0,
+                2.0, 1.0, 0.0]
+    assert not TrajectoryCorrector._periodic_stagnation(
+        sigs3, bounded3, 3, 3, 10.0), \
+        "bounded period-3 must not be cut while it can resolve"
+    # Growth in one phase only: cycle maxima still rise.
+    one_phase_grows = [0.0, 2.0, 0.0, 4.0, 0.0, 6.0, 0.0, 8.0]
+    assert TrajectoryCorrector._periodic_stagnation(
+        sigs, one_phase_grows, 2, 3, 10.0), \
+        "phase-max drift growth must break"
+    divergent = [0.0, 2.0, 2.0, 4.0, 4.0, 6.0, 6.0, 8.0]
+    assert TrajectoryCorrector._periodic_stagnation(
+        sigs, divergent, 2, 3, 10.0), "divergent drift must break"
+    print("  [PASS] drift compared at same-phase stride p")
+
+
+def test_stagnation_breaks_divergent_drift_cycle():
+    """D5/S29: legacy point-only lane correction must not drift forever."""
+    class _LegacyLaneCorrector(TrajectoryCorrector):
+        def _correct_lane_keeping(self, trajectory, t, **kwargs):
+            trajectory[t, 1] = 0.0
+            return trajectory, "legacy_point_only"
+
+    class _AlternatingChecker:
+        def __init__(self):
+            self.calls = 0
+
+        def check(self, trajectory, **kwargs):
+            self.calls += 1
+            rule = ('collision_avoidance' if self.calls % 2
+                    else 'lane_keeping')
+            return False, [{'rule': rule, 'vehicle': 'ego', 'time': 2}]
+
+        def get_safe_trajectory(self, trajectory, **kwargs):
+            return trajectory
+
+    fake = _AlternatingChecker()
+    corrector = _LegacyLaneCorrector(
+        fake, max_iterations=100, params={'group_cap': 40},
+        on_failure='brake')
+    corrected, applied = corrector.correct(
+        np.zeros((6, 2), dtype=np.float32))
+    assert fake.calls <= 12, \
+        f"divergent drift burned {fake.calls} checks"
+    kinds = [a['correction_type'] for a in applied]
+    assert 'emergency_hold_uncorrectable' in kinds, kinds
+    assert float(np.max(np.abs(corrected - np.zeros((6, 2))))) < 1e-9
+    print("  [PASS] divergent drift cycle breaks early")
+
+
 def test_stagnation_breaks_early():
     """PR-1: identical violation sets break to fallback in ~4 checks."""
     checker = TrajectoryChecker(_RULES_DIR)
@@ -259,3 +351,7 @@ if __name__ == "__main__":
     test_collision_shift_preserves_tail()
     test_dual_identity_checker()
     test_stagnation_breaks_early()
+    test_safe_following_scales_tail()
+    test_lane_keeping_preserves_tail()
+    test_periodic_stagnation_stride_alignment()
+    test_stagnation_breaks_divergent_drift_cycle()

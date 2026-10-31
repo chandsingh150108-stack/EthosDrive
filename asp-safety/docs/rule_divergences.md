@@ -98,3 +98,16 @@ Every new `violation/`/`hazard/` head needs a firing test or
 | 37 | Centered threat boxes attract closest-point optimizers; one-sided hold-back gated on signed side (R4.2 gap sign, R3.2/R15.2 X2>=X) | WIRE (fix), tested (exact tuples + absence) |
 | 38 | Static per-timestep boxes cannot coordinate a tail against a moving threat (scene-8 whack-a-mole at 3/5/10 rounds) -- needs horizon-joint solving, not more rounds | KEEP (limitation; max_rounds stays 3) |
 | 39 | Optimizer knobs flat across 12 combos on frozen data; defaults kept per sweep precedent | KEEP (evidence `experiments/qp_sweep.json`) |
+
+## Corrector audit closeout (2026-10-28, session S28)
+
+| # | Item | Disposition |
+|---|---|---|
+| 40 | Range atoms `constraint_x/y_bounds_range/5` were emitted and shown but dropped by `_shown_atom_to_dict`; parser + `boxes` filter + docstring fixed | NEW (bug fix), tested (`test_constraint_collision_range`, `test_qp_filter_boxes_keeps_ranges`) |
+| 41 | R4.1, R4.1-range, R4.5, default collision, R13.1, R8.4, R11.4 emitted centered threat boxes; converted to signed one-sided exclusions with shared conflict predicates | WIRE (S17 convention extended), tested (exact tuples; centered boxes absent) |
+| 42 | Disjoint box/range intersections previously skipped clipping but locked `_jointly_feasible` false; midpoint collapse added | NEW (bug fix), tested (`test_optimizer_disjoint_intersection_collapses`) |
+| 43 | `_project_ranges` included pinned T=0, re-applied windows, and no-op'd when the span exceeded the corridor; dedup + T=0 exclusion + per-point clamp added | NEW (bug fix), tested (`test_optimizer_wide_range_clamps_points`) |
+| 44 | Acceleration cap read `a_max[t]` for the step at `t-1`, defeating `override_active`; both lookup sites now use `a_max[t-1]` first | NEW (bug fix), tested (`test_optimizer_accel_uses_previous_timestep`) |
+| 45 | Stagnation watched only period-1; S28 state-bytes key did not catch cumulative drift | SUPERSEDED by item 47 |
+| 46 | `_correct_safe_following` scaled only point `t`; now scales the whole tail; map/agent invariant facts use content-keyed caches | NEW (fix), tested (tail shape + cache mutation invalidation) |
+| 47 | Stagnation is drift-aware: period-2 compares cycle-maximum drift (bounded or growing); period-3 only breaks on growing drift/cap to preserve scene 8; lane keeping is tail-rigid | NEW (fix), tested (lane tail, stride alignment, legacy divergent subclass) |

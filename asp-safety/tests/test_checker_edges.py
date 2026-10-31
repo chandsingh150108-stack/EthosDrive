@@ -138,6 +138,25 @@ def test_determinism():
     print("  [PASS] Checks are deterministic")
 
 
+def test_static_fact_cache_invalidates_on_content():
+    """D7: cached map facts must refresh when map content changes."""
+    c = _checker()
+    m = {'lanes': {'l1': [{'x1': -50.0, 'y1': 0.0,
+                            'x2': 50.0, 'y2': 0.0}]},
+         'lane_width': {'l1': 4.0}}
+    traj = np.array([[5 * t, 1.5] for t in range(6)], dtype=np.float32)
+    ok1, v1 = c.check(traj, map_data=m)
+    assert ok1, f"wide lane should be safe, got {v1}"
+    m['lane_width']['l1'] = 1.0
+    ok2, v2 = c.check(traj, map_data=m)
+    assert not ok2 and any(d['rule'] == 'lane_keeping' for d in v2), \
+        f"narrow lane must invalidate cache, got {v2}"
+    m['lane_width']['l1'] = 4.0
+    ok3, v3 = c.check(traj, map_data=m)
+    assert ok3, f"restored lane should be safe, got {v3}"
+    print("  [PASS] static fact cache invalidates on content change")
+
+
 def test_explicit_times_honored():
     """Zone guard/worker facts fire only at listed timesteps (P-15).
 
@@ -343,6 +362,7 @@ if __name__ == "__main__":
     test_warnings_never_unsafe()
     test_light_time_keys()
     test_determinism()
+    test_static_fact_cache_invalidates_on_content()
     test_explicit_times_honored()
     test_check_aliasing()
     test_approach_vs_leave()

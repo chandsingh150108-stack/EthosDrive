@@ -5,8 +5,13 @@
 > docs/carla_harness.md. Visible-window arc done 2026-10-22 (S23):
 > windowed Low + ego-follow spectator live; Epic rendering scrapped
 > to backlog as P-26. ASP-constrained correction track complete
-> (S13-S17). Closure session ran 2026-10-21. Remaining open ledger:
-> P-23 horizon-joint solving + P-26 (Epic window, backlogged).
+> (S13-S17). Closure session ran 2026-10-21. P-23 horizon-joint
+> increments 1-3 shipped 2026-10-23 (S25-S27; measured ceiling is
+> constraint-emission coverage). Remaining open ledger: multi-seed
+> CARLA matrix (seeds 2-3), P-13 nav/ego remainder, and P-26 (Epic
+> window, backlogged). S28 (2026-10-28): corrector audit D1-D7
+> implemented. S29: drift-aware stagnation + tail-rigid lane keeping;
+> 134 tests green.
 > Official baseline: GT 0.3 / pred 0.2 / fixed 0.5 / L2 10.18 (warm;
 > experiments/calibration_baseline.json; cold was GT 0.5 / pred 0.1 /
 > fixed 0.7 / L2 11.54; pre-agent v1 was GT 0.90 / pred 0.00 /
@@ -15,7 +20,7 @@
 > Canonical env: conda `asp-safety` (py3.10, torch 2.1.0+cu118, clingo 5.7.1). Data: `C:/data/sets/nuscenes`.
 > Sources of truth: `session.md` (what's done), `futuretodoist.md` (backlog IDs),
 > `experiments/*.json` + verdict `.md` files (measured numbers).
-> Verify everything with: `pytest` (120), `python tests/test_all.py` (7/7),
+> Verify everything with: `pytest` (134), `python tests/test_all.py` (7/7),
 > `python tests/test_rules.py` (14), perf budgets (bare <50 ms, 20-agent <100 ms).
 
 ## Operating rules for agents

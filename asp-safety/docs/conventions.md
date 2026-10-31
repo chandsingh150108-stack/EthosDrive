@@ -60,9 +60,13 @@ schema is superseded by this + `asp_traffic_rules.md`.
   `correction_strategies.py`). `checker.get_safe_trajectory`
   delegates; safe input returns the IDENTICAL object.
 - Fixpoint: per-timestep batching with dirty-set guards, per-group
-  caps (`group_cap`), stagnation break (3 identical sets), then
-  `RuntimeError` ('raise') or flagged `emergency_hold_uncorrectable`
-  ('brake').
+  caps (`group_cap`), stagnation break on period-1 repeats and on
+  period-2/3 cycles measured by **cycle-maximum drift** at stride `p`
+  (`stagnation_cycles=3`, `max_stagnation_drift_m=10.0`). Period-2
+  bounded/divergent cycles break; period-3 bounded cycles are allowed
+  to keep resolving (scene-8 evidence). Lane keeping is tail-rigid.
+  Terminal failure is `RuntimeError` ('raise') or a flagged
+  `emergency_hold_uncorrectable` ('brake').
 
 ## Constraint atoms (P1, 2026-10-03)
 
@@ -73,10 +77,15 @@ schema is superseded by this + `asp_traffic_rules.md`.
   linear cm/step caps/floors (rules square at comparison).
 - `constraint_x_bounds(V,T,Min,Max)` /
   `constraint_y_bounds(V,T,Min,Max)`: allowed-region boxes in cm.
+- `constraint_x_bounds_range(V,T0,T1,Min,Max)` /
+  `constraint_y_bounds_range(V,T0,T1,Min,Max)`: coupled corridor
+  over `[T0,T1]` in cm (P-23; one shared lateral offset).
 - `constraint_a_max(V,T,Limit)`: cm/step^2 accel bound (comfort).
 - `constraint_lane_center(V,T,Y)`: preferred lateral position, cm.
 - Python shape: `{'v_max': [(t, limit), ...], 'v_min': [...],
   'x_bounds': [(t, min, max), ...], 'y_bounds': [...],
+  'x_bounds_range': [(t0, t1, min, max), ...],
+  'y_bounds_range': [(t0, t1, min, max), ...],
   'a_max': [...], 'lane_center': [(t, y), ...]}` (see
   `TrajectoryChecker._group_constraints`). Rules without a natural
   bound document their exemption in-file ('documented exemption').
@@ -87,7 +96,9 @@ schema is superseded by this + `asp_traffic_rules.md`.
   meters, info {status, iterations, solve_time_ms, pinned_t0}).
   Pure NumPy; defaults lr 0.2 / 50 steps / 1 cm tol / 0.05 lane pull.
 - T=0 (ego pose) is never moved. Overlapping bounds: tightest box
-  and minimum cap win. v_min skips directionless (stopped) segments.
+  and minimum cap win; a disjoint intersection (max(lo) > min(hi))
+  collapses to the midpoint so feasibility cannot lock permanently.
+  v_min skips directionless (stopped) segments.
 - `CorrectorQP.correct()` returns the heuristic 5-key applied-entry
   schema with `rule='qp_optimization'` (plus fallback entries when
   the heuristic finishes the fix). Safe input returns a copy and [].
@@ -107,20 +118,21 @@ schema is superseded by this + `asp_traffic_rules.md`.
 
 - `CorrectorQP(bounds='full'|'caps'|'boxes')`. caps = limit-type
   bounds (v_max/v_min/a_max); boxes = region-type bounds
-  (x_bounds/y_bounds plus the lane_center preference). Filtering is
+  (x_bounds/y_bounds/range families plus the lane_center preference).
+  Filtering is
   applied to the initial constraints AND every rounds-loop
   re-check. Subset runs disable heuristic fallback so fix rates
   measure the family, not the fallback.
 
 ## Hold-back boxes (S17 fix, 2026-10-03)
 
-- Following/longitudinal/platoon bounds are ONE-SIDED: an ahead
-  threat caps ego at (threat - gap) with the far side open at
-  +-1000000 cm; a behind threat mirrors. Centered boxes are
-  forbidden for gap rules (they attract closest-point optimizers).
-  Side comes from the signed gap (R4.2) or X2>=X in ego-forward
-  frame (R3.2/R15.2).
+- Following/longitudinal/platoon AND threat/clearance bounds are
+  ONE-SIDED: an ahead threat caps ego at (threat - gap) with the far
+  side open at +-1000000 cm; a behind/beside threat mirrors. Centered
+  boxes are forbidden for these rules (they attract closest-point
+  optimizers). Side comes from the signed gap (R4.2) or X/Y ordering
+  in ego frame (R3.2/R15.2, R4.1/R4.5/default, R8.4, R11.4, R13.1).
 - Known limit: static boxes are per-timestep; against moving
-  threats with tail coupling, rounds do not converge (scene 8).
-  Horizon-joint solving is future work; do not raise max_rounds
-  to compensate.
+  threats with tail coupling, rounds can still hit
+  `projection_cycle` (scene-8 class). The measured P-23 ceiling is
+  emission coverage; do not raise max_rounds to compensate.

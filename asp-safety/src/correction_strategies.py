@@ -98,6 +98,11 @@ DEFAULT_PARAMS = {
     # single-strategy churn so the fixpoint tries other strategies
     # instead of spinning on one.
     'group_cap': 40,
+    # Stagnation detection (D5/S29): break on a repeated period-1/2/3
+    # finding cycle after this many cycles when same-phase plan drift
+    # is non-decreasing, or when drift exceeds the absolute cap.
+    'stagnation_cycles': 3,
+    'max_stagnation_drift_m': 10.0,
 }
 
 

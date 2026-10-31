@@ -71,6 +71,10 @@ python tests/test_corrector.py
   `on_failure='brake'`); advisory findings pass through untouched;
   correction is idempotent; min-boost converges without oscillation;
   group caps + stagnation break bound churn.
+- S29: lane correction is tail-rigid; period-2 bounded/divergent
+  cycles break via cycle-maximum drift at stride `p`; a legacy
+  point-only subclass pins the divergent branch; period-3 bounded
+  cycles remain allowed to resolve (scene 8).
 
 **What it demonstrates:** The fixpoint loop converges on the canonical speed
 case and is a no-op when already safe, with honest failure modes and
@@ -244,8 +248,8 @@ semantics (weak — unverified mapping).
 |------|--------------|---------------|-------------|
 | test_all.py | yes (partial) | no | plumbing, not semantics |
 | test_checker.py | yes | n/a | safe/unsafe discrimination |
-| test_checker_edges.py | yes | n/a | edges: cull, warnings, times, P-4 geometry, aliasing |
-| test_corrector.py | yes | n/a | fixpoint converges (+T-8 no-oscillation) |
+| test_checker_edges.py | yes | n/a | edges: cull, warnings, times, P-4 geometry, aliasing, cache invalidation |
+| test_corrector.py | yes | n/a | fixpoint, period-2 stagnation, tail shape |
 | test_data_loader.py | no | no | placeholder schema |
 | test_evaluation.py | no | n/a | metric formulas |
 | test_sparse_drive.py | no (golden only) | no | interface shapes + STEP_DT + N-2 API/status |
@@ -253,7 +257,7 @@ semantics (weak — unverified mapping).
 | test_rules.py | yes | n/a | per-category firing |
 | test_t2_coverage.py | yes | n/a | full battery firing+quiet + registry 73/73 |
 | test_constraint_emission.py | yes | no | rules emit ASP bound atoms |
-| test_qp_feasibility.py | yes (re-validate) | no | QP projections + bounds families + hold-back |
+| test_qp_feasibility.py | yes (re-validate) | no | QP projections, ranges, disjoint/wide, bounds families, hold-back |
 | run_evaluation.py | yes (via pipeline) | no | batch reporting |
 
 ## 11. tests/test_t2_coverage.py — full battery + registry (16 functions)
@@ -288,7 +292,8 @@ python tests/test_constraint_emission.py
 
 **What we are doing:** With `include_constraints=True`, every rule
 family on a violating trajectory emits ≥1 constraint atom (`v_max`/`
-v_min`/`x_bounds`/`y_bounds`/`a_max`/`lane_center`): stop/hold boxes
+v_min`/`x_bounds`/`y_bounds`/`x_bounds_range`/`y_bounds_range`/
+`a_max`/`lane_center`): stop/hold boxes
 (R5/R6/R7.1/R7.2/R9.1/R9.2/R10/R11.1/R15.1), corridors (R2.1 lane +
 pull-back, gap bands R3.2/R15.2), exact caps (R3.1/R3.3, R14.1,
 R5.4/R14.3), acceleration caps (R12.1/R3.4/R15.4 minus

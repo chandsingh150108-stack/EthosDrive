@@ -1,20 +1,29 @@
 # Future TODO - ASP Safety Layer
 
-> **STATUS 2026-10-03 (S17): ASP-constrained correction track complete.**
+> **STATUS 2026-10-28: correction track + P-25 + P-23 increments 1-3 shipped.**
 > All 15 rule files emit constraint atoms (6 heads); `check(
 > include_constraints=True)`; pure-NumPy `src/constraint_optimizer.py`;
 > `CorrectorQP` (3 solve/re-validate rounds + flagged heuristic
 > fallback); pipeline `corrector_mode='heuristic'|'qp'` (heuristic
 > default); `--corrector` calibration flag; bound-family ablation;
-> param sweep; one-sided hold-back fix. **120 tests green** (104 fast +
-> 8 sparse_drive + 7 pipeline + 1 test_all; incl. 26 S13-S17).
-> Heuristic path unchanged.
+> param sweep; one-sided hold-back fix. **134 tests green** (116 fast +
+> 8 sparse_drive + 7 pipeline + 1 test_all + 2 P-23 regression; incl.
+> 26 S13-S17 + 10 S28). Heuristic path unchanged.
 > Evidence: session.md S13-S17 + day summary 2026-10-03,
 > experiments/{qp_ablation,qp_sweep}.json,
 > tests/{test_constraint_emission,test_qp_feasibility}.py.
+> Closed 2026-10-21/22: P-21, P-22, P-24, P-25, T-14, RQ-6, N-5, DC-5.
+> P-23 increments 1-3 shipped 2026-10-23 (S25-S27); the measured
+> ceiling is constraint-emission coverage, not projection convergence.
+> S28 (2026-10-28): combined corrector audit D1-D7 implemented
+> (range parser, one-sided threat bounds, disjoint intersections,
+> accel alignment, period-2 stagnation, safe-following tail,
+> content-keyed fact cache); 134 tests green. S29 replaced the
+> state-bytes stagnation key with drift-aware period-2/3 detection
+> and made lane keeping tail-rigid.
 > Open: §2 unmarked items (P-13 rem, PR-3/P-8 rem, RQ-5 rem) + §5
-> (P-23 horizon-joint/A7, P-25 CARLA bridge; T-14/RQ-6/N-5/DC-5/P-24/
-> P-21/P-22 closed 2026-10-21 closure session, see session.md S18).
+> (P-23 follow-up emission coverage, multi-seed CARLA seeds 2-3, P-26
+> backlog).
 > Month-run (2026-09-26) status: 93 tests green (79 fast + 8 sparse/all
 > + 6 pipeline); closed S8/S9/S10 — P-6/P-16, T-9/P-14, T-10/T-11,
 > P-17, P-18, PR/P-8 (109->37 ms), N-3(c) KILLED, RQ-4 splits,
@@ -318,7 +327,7 @@ give-ups (0,1,4,5,6) — corrector 7435.4 vs 6747.5 ms
 parity on real warm planner output + real agent histories; the QP
 latency edge stays dump-side (pure lane cases only).
 
-#### P-23. Horizon-joint / stale-constraint solving (HIGH) — IN PROGRESS (increment 2 done 2026-10-23, S25; increment 3 done 2026-10-23, S27)
+#### P-23. Horizon-joint / stale-constraint solving (HIGH) — INCREMENTS 1-3 SHIPPED (S25-S27); follow-up = emission coverage
 `qp_ablation.json` scene 8 fails at 3/5/10 rounds: static per-timestep
 boxes whack-a-mole a moving CV-projected threat while tail coupling
 cascades new violations. **Fix:** solve jointly over the horizon with

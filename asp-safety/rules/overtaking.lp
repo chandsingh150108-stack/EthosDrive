@@ -70,9 +70,9 @@ constraint_v_max(ego, T, 500) :-
     planned_maneuver(ego, overtake, T), overtake_side(ego, T, right),
     in_lane(ego, T, L), road_type(L, two_lane),
     not lead_vehicle_turning(_, left).
-% R8.4 clearance: lateral band around the overtaken party (mirrors
-% the R4.1/R4.5 precedent pattern).
-constraint_y_bounds(ego, T, Y2-MinL, Y2+MinL) :-
+% R8.4 clearance: one-sided lateral exclusions around the overtaken
+% party (S17 convention; centered boxes are optimizer attractors).
+overtake_conflict(ego, V, T, Y, Y2, MinL) :-
     planned_maneuver(ego, overtake, T), overtaken_type(V, Type),
     overtake_clearance_min(Type, MinL),
     pos(ego, T, X, Y), pos(V, T, X2, Y2),
@@ -80,3 +80,7 @@ constraint_y_bounds(ego, T, Y2-MinL, Y2+MinL) :-
     HX = (Xh-X)/10, HY = (Yh-Y)/10, H2 = HX*HX + HY*HY, H2 > 0,
     DY = HY*((X2-X)/10) - HX*((Y2-Y)/10),
     ML = MinL/10, DY*DY < ML*ML*H2.
+constraint_y_bounds(ego, T, Y2+MinL, 1000000) :-
+    overtake_conflict(ego, V, T, Y, Y2, MinL), Y >= Y2.
+constraint_y_bounds(ego, T, -1000000, Y2-MinL) :-
+    overtake_conflict(ego, V, T, Y, Y2, MinL), Y < Y2.

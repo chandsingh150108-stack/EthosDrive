@@ -30,8 +30,12 @@ violation(lateral_clearance, ego, V, T) :-
     ML = MinL/10, DY*DY < ML*ML*H2,
     longitudinal_overlap(ego, V, T).
 
-% Constraint: lateral bounds to maintain clearance from vehicle V
-constraint_y_bounds(ego, T, Y2 - MinL, Y2 + MinL) :-
+% Constraints: one-sided lateral exclusions (S17 attractor fix).
+% Ego at or above the threat (Y >= Y2) keeps at least MinL above it;
+% ego below it keeps at least MinL below it. Centered boxes are
+% forbidden because the optimizer treats them as allowed regions.
+% The conflict body is shared so the two heads ground it once.
+lateral_conflict(ego, V, T, Y, Y2, MinL) :-
     pos(ego, T, X, Y), pos(V, T, X2, Y2), V != ego,
     pos(ego, T2, Xh, Yh), T2 == T + 1, time(T),
     min_lateral_clearance(MinL),
@@ -39,21 +43,31 @@ constraint_y_bounds(ego, T, Y2 - MinL, Y2 + MinL) :-
     DY = HY*((X2-X)/10) - HX*((Y2-Y)/10),
     ML = MinL/10, DY*DY < ML*ML*H2,
     longitudinal_overlap(ego, V, T).
+constraint_y_bounds(ego, T, Y2 + MinL, 1000000) :-
+    lateral_conflict(ego, V, T, Y, Y2, MinL), Y >= Y2.
+constraint_y_bounds(ego, T, -1000000, Y2 - MinL) :-
+    lateral_conflict(ego, V, T, Y, Y2, MinL), Y < Y2.
 
-% Range constraint: lateral corridor for moving threat across consecutive timesteps
-% Emits a corridor [T0, T1] with y-bounds covering the threat's full range
-constraint_y_bounds_range(ego, T0, T1, YMin - MinL, YMax + MinL) :-
+% Range constraint: one-sided lateral corridor for a moving threat.
+% The side is fixed from the ego/threat relation at T0; the open side
+% is +/-1000000 cm. One shared aggregation body feeds both sides.
+lateral_range_conflict(ego, V, T0, T1, Ye0, Yv0, YMin, YMax, MinL) :-
     vehicle(V), V != ego,
     min_lateral_clearance(MinL),
-    % Find the first and last timestep where V longitudinally overlaps ego
     T0 = #min { T : longitudinal_overlap(ego, V, T), time(T) },
     T1 = #max { T : longitudinal_overlap(ego, V, T), time(T) },
-    T0 < T1,  % at least 2 timesteps of overlap
-    % Compute the threat's y-range across the overlap window
+    T0 < T1,
+    pos(ego, T0, _, Ye0), pos(V, T0, _, Yv0),
     YMin = #min { Y2 : pos(V, T, X2, Y2), longitudinal_overlap(ego, V, T),
                  time(T), T >= T0, T <= T1 },
     YMax = #max { Y2 : pos(V, T, X2, Y2), longitudinal_overlap(ego, V, T),
                  time(T), T >= T0, T <= T1 }.
+constraint_y_bounds_range(ego, T0, T1, YMax + MinL, 1000000) :-
+    lateral_range_conflict(ego, V, T0, T1, Ye0, Yv0, YMin, YMax, MinL),
+    Ye0 >= Yv0.
+constraint_y_bounds_range(ego, T0, T1, -1000000, YMin - MinL) :-
+    lateral_range_conflict(ego, V, T0, T1, Ye0, Yv0, YMin, YMax, MinL),
+    Ye0 < Yv0.
 
 % === R4.2 Minimum Longitudinal Clearance (same-lane hard floor) ===
 % Along-track separation (P-4): an adjacent-lane vehicle within 3 m
@@ -116,23 +130,32 @@ hazard(sideswipe_risk, ego, V, T) :-
     S1 = ((X1-X3)/10)*((X1-X3)/10) + ((Y1-Y3)/10)*((Y1-Y3)/10),
     S1 < S0, S1 < 225.
 
-% Constraint: lateral bounds to avoid converging trajectory
-constraint_y_bounds(ego, T, Y2 - 150, Y2 + 150) :-
+% Constraints: one-sided lateral exclusions for converging trajectory.
+sideswipe_conflict(ego, V, T, Y0, Y2) :-
     pos(ego, T, X0, Y0), pos(ego, T2, X1, Y1), T2 == T + 1,
     predicted_pos(V, T, X2, Y2), predicted_pos(V, T2, X3, Y3), time(T),
     S0 = ((X0-X2)/10)*((X0-X2)/10) + ((Y0-Y2)/10)*((Y0-Y2)/10),
     S1 = ((X1-X3)/10)*((X1-X3)/10) + ((Y1-Y3)/10)*((Y1-Y3)/10),
     S1 < S0, S1 < 225.
+constraint_y_bounds(ego, T, Y2 + 150, 1000000) :-
+    sideswipe_conflict(ego, V, T, Y0, Y2), Y0 >= Y2.
+constraint_y_bounds(ego, T, -1000000, Y2 - 150) :-
+    sideswipe_conflict(ego, V, T, Y0, Y2), Y0 < Y2.
 
 % === Default bare-trajectory collision rule (no map facts needed) ===
 % Any tracked agent within 5m of ego at any timestep.
 violation(collision_avoidance, ego, V, T) :-
     dist2(ego, V, T, D), time(T), D < 250000.
 
-% Constraint: default 5m clearance from any tracked agent
-constraint_x_bounds(ego, T, X2 - 500, X2 + 500) :-
+% Constraints: one-sided 5m clearances from any tracked agent.
+bare_conflict(ego, V, T, X, Y, X2, Y2) :-
     pos(ego, T, X, Y), pos(V, T, X2, Y2), V != ego,
     time(T), D = (X-X2)*(X-X2) + (Y-Y2)*(Y-Y2), D < 250000.
-constraint_y_bounds(ego, T, Y2 - 500, Y2 + 500) :-
-    pos(ego, T, X, Y), pos(V, T, X2, Y2), V != ego,
-    time(T), D = (X-X2)*(X-X2) + (Y-Y2)*(Y-Y2), D < 250000.
+constraint_x_bounds(ego, T, -1000000, X2 - 500) :-
+    bare_conflict(ego, V, T, X, Y, X2, Y2), X <= X2.
+constraint_x_bounds(ego, T, X2 + 500, 1000000) :-
+    bare_conflict(ego, V, T, X, Y, X2, Y2), X > X2.
+constraint_y_bounds(ego, T, Y2 + 500, 1000000) :-
+    bare_conflict(ego, V, T, X, Y, X2, Y2), Y >= Y2.
+constraint_y_bounds(ego, T, -1000000, Y2 - 500) :-
+    bare_conflict(ego, V, T, X, Y, X2, Y2), Y < Y2.

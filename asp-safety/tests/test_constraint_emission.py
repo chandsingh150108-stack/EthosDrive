@@ -135,7 +135,38 @@ def test_constraint_collision_default():
                         include_constraints=True)
     assert len(con['x_bounds']) > 0 and len(con['y_bounds']) > 0, \
         f"expected clearance boxes, got {con}"
-    print("  [PASS] R4 default clearance boxes emitted")
+    # D2: every emitted clearance must be one-sided, never centered on
+    # the threat. T=0 ego is behind/below the threat.
+    assert (0, -1000000, -300) in con['x_bounds'], con['x_bounds']
+    assert (0, -1000000, -450) in con['y_bounds'], con['y_bounds']
+    for _, lo, hi in con['x_bounds'] + con['y_bounds']:
+        assert lo == -1000000 or hi == 1000000, \
+            f"centered clearance box remained: {(lo, hi)}"
+    print("  [PASS] R4 default one-sided clearance boxes emitted")
+
+
+def test_constraint_collision_range():
+    """R4.1 range corridor survives the atom parser (D1 regression).
+
+    A threat travelling alongside ego for T=0..4 emits
+    constraint_y_bounds_range/5. Before the parser branch this family
+    was silently dropped even though _group_constraints expected it.
+    """
+    c = _checker()
+    ego = np.array([[5 * t, 0] for t in range(6)], dtype=np.float32)
+    other = np.array([[5 * t + 2, 0.5] for t in range(6)],
+                     dtype=np.float32)
+    ok, v = c.check(ego, other_vehicles=[other])
+    assert not ok and any(d['rule'] == 'lateral_clearance' for d in v), \
+        f"expected lateral_clearance, got {v}"
+    _, _, con = c.check(ego, other_vehicles=[other],
+                        include_constraints=True)
+    assert len(con['y_bounds_range']) > 0, \
+        f"range atoms must survive the parser, got {con['y_bounds_range']}"
+    assert any(t0 == 0 and t1 == 4
+               for t0, t1, _, _ in con['y_bounds_range']), \
+        f"expected overlap window T0=0..T1=4, got {con['y_bounds_range']}"
+    print("  [PASS] R4.1 range atom parsed into y_bounds_range")
 
 
 def test_constraint_red_hold():
@@ -201,7 +232,13 @@ def test_constraint_predicted_collision():
     _, _, con = c.check(ego, extras=extra, include_constraints=True)
     assert len(con['x_bounds']) > 0 and len(con['y_bounds']) > 0, \
         f"expected predicted-collision boxes, got {con}"
-    print("  [PASS] R13.1 clearance boxes emitted")
+    # D2: predictive clearance is also one-sided.
+    assert (2, -1000000, -300) in con['x_bounds'], con['x_bounds']
+    assert (2, 500, 1000000) in con['y_bounds'], con['y_bounds']
+    for _, lo, hi in con['x_bounds'] + con['y_bounds']:
+        assert lo == -1000000 or hi == 1000000, \
+            f"centered predictive box remained: {(lo, hi)}"
+    print("  [PASS] R13.1 one-sided clearance boxes emitted")
 
 
 def test_constraint_onesided_bounds():

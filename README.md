@@ -56,15 +56,17 @@ wget https://github.com/swc-17/SparseDrive/releases/download/v1.0/sparsedrive_st
 
 ## Project Structure
 
+`README.md` at the repository root is canonical; the tree below documents the
+`asp-safety/` package.
+
 ```
 asp-safety/
-├── README.md                 # This file
 ├── requirements.txt          # Python dependencies
 ├── setup_env.sh             # Environment setup script
 ├── pyproject.toml           # Project metadata
 ├── .github/workflows/       # CI (Clingo-only fast suites)
 ├── configs/                 # Configuration files
-│   ├── default.yaml
+│   ├── default.yaml         # documentation-only mirror (no loader)
 │   └── correction_strategies.yaml  # corrector tuning params
 ├── rules/                   # ASP traffic rules (63-rule catalog, R1-R15)
 │   ├── helpers.lp           # shared predicates (in_lane, speed, arrival, ...)
@@ -94,28 +96,35 @@ asp-safety/
 │   ├── data_loader.py       # nuScenes loading + real map extraction
 │   ├── evaluation.py        # Metrics calculation
 │   ├── pipeline.py          # End-to-end pipeline
-│   └── utils.py             # Utility functions
+│   └── utils.py             # legacy helpers (no importers)
 ├── experiments/             # Harnesses (calibration, replay, ablations)
 │   ├── run_evaluation.py    # placeholder batch demo
 │   ├── run_calibration.py   # real-data baseline + trajectory dumps
 │   ├── run_temporal.py      # warm-vs-cold harness
 │   ├── replay_eval.py       # tracked-annotation replay baseline
-│   ├── cmd_sweep.py         # nav-command semantics probe
+│   ├── cmd_probe.py         # nav-command head probe
+│   ├── cmd_sweep.py         # nav-command semantics sweep
 │   ├── sweep_thresholds.py  # GPU-free threshold sweeps
 │   ├── ablate_corrector.py  # corrector/QP bound-family ablation
 │   ├── sweep_qp_params.py   # QP optimizer 12-combo sweep
 │   ├── cap_ab.py            # map-tile cap A/B probe
+│   ├── plan_axis_check.py   # model plan axis-semantics probe
 │   ├── carla_launch.py      # CARLA server lifecycle (S12)
+│   ├── carla_smoke.py       # CARLA camera smoke test
 │   ├── carla_probe.py       # 6-cam rig + projection sanity (P25-A)
+│   ├── carla_sanity.py      # warm-plan stability probe
+│   ├── carla_box_check.py   # detector mirror-sign check
+│   ├── carla_vram_probe.py  # VRAM gate for visible-window runs
 │   ├── carla_context.py     # CARLA facts -> checker context (P25-B)
 │   ├── carla_bridge.py      # closed-loop shield bridge (P25-B/D)
 │   ├── carla_scenarios.py   # S1-S5 scripted scenarios (P25-D)
 │   ├── run_closed_loop.py   # scenario runner CLI (P25-D)
+│   ├── run_matrix.py        # multi-seed CARLA matrix driver
 │   ├── carla_sign_test.py   # steer-sign calibration probe
 │   ├── carla_metrics.py     # frozen-matrix aggregator (P25-C)
 │   ├── sign_test.py         # steering sign harness
 │   └── coverage_probe.py    # registry tripwire helper
-├── tests/                   # Unit tests (120 green)
+├── tests/                   # Unit tests (134 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -140,7 +149,10 @@ asp-safety/
 │   ├── test_coverage.md     # suite-by-suite coverage map
 │   ├── environment.md       # canonical env record
 │   ├── carla_harness.md     # CARLA closed-loop deviations ledger
-│   └── replay_eval_design.md
+│   ├── replay_eval_design.md
+│   ├── IMPLEMENTATION_PLAN_ASP_CONSTRAINTS.md # constraint/QP design
+│   ├── implementation_plan_p23.md # horizon-joint plan + increments
+│   └── repository_deep_dive.md
 └── SparseDrive/             # SparseDrive model (cloned)
 ```
 
@@ -156,21 +168,28 @@ survives (0 collisions, 0 give-ups); deviations ledger in
 (2026-10-03, S13-S17): constraint emission in all 15 rule files,
 `check(include_constraints=True)`, pure-NumPy QP corrector
 (`CorrectorQP`), pipeline `corrector_mode`, bound-family +
-param-sweep ablations. 120 tests green, 63-rule catalog with 73/73
-firing coverage, warm calibration baseline (L2 10.18 m vs 11.54 m
-cold; GT 0.3 / pred 0.2 / fixed 0.5). Details: `whatodo.md`,
-`session.md`, `futuretodoist.md`. Targets below are design goals,
-not claims — measured values live in `experiments/` verdicts and
-JSONs.
+param-sweep ablations. P-23 horizon-joint increments 1-3 shipped
+(S25-S27, 2026-10-23; joint projection, moving-box projection,
+coupled range emission), with the measured ceiling traced to
+constraint-emission coverage rather than projection convergence.
+The corrector audit D1-D7 is also closed (range parser, one-sided
+threat bounds, disjoint intersections, accel alignment, drift-aware stagnation,
+safe-following tail, invariant-fact cache). 134 tests green, 63-rule
+catalog with 73/73 firing coverage, warm
+calibration baseline (L2 10.18 m vs 11.54 m cold; GT 0.3 / pred 0.2 /
+fixed 0.5). Details: `whatodo.md`, `session.md`, `futuretodoist.md`.
+Targets below are design goals, not claims — measured values live in
+`experiments/` verdicts and JSONs.
 
 ## Timeline
 
 Done: environment + SparseDrive integration, 63-rule catalog,
 checker/corrector/pipeline, real-data calibration, coverage battery,
 ASP-constrained QP correction track (S13-S17), CARLA closed-loop
-pilot (bridge + scenarios + frozen matrix, S19-S22). Remaining:
-horizon-joint QP work (P-23) and scaling the CARLA pilot beyond the
-single-seed 15-run matrix.
+pilot (bridge + scenarios + frozen matrix, S19-S22), P-23
+horizon-joint increments 1-3 (S25-S27). Remaining: multi-seed CARLA
+matrix (seeds 2-3), P-13 nav-command/ego-status remainder, and
+emission-side coverage refinement for the moving-threat class.
 
 ## Evaluation Metrics
 
@@ -194,4 +213,4 @@ This project is for educational purposes (course project).
 
 ---
 
-*Last Updated: October 22, 2026*
+*Last Updated: October 28, 2026*

@@ -9,8 +9,9 @@ Clingo only supports integer arithmetic; no floats or sqrt.
 """
 
 import clingo
+import hashlib
 import numpy as np
-from typing import List, Dict, Tuple, Optional, Any
+from typing import List, Dict, Optional, Any
 from pathlib import Path
 
 # Scale factor for converting meters to integers for Clingo
@@ -39,6 +40,35 @@ class _FactBatcher:
         if self._buf:
             self._ctrl.add("base", [], "\n".join(self._buf))
             self._buf = []
+
+
+class _FactCollector:
+    """Collect fact strings without a Control (D7 static-fact cache)."""
+
+    def __init__(self) -> None:
+        self.lines: List[str] = []
+
+    def add(self, part, params, program: str) -> None:
+        self.lines.append(program)
+
+
+def _stable_value(value: Any):
+    """Recursively normalize cache inputs to a hashable value."""
+    if isinstance(value, np.ndarray):
+        return ("nd", value.shape,
+                hashlib.sha1(value.tobytes()).hexdigest())
+    if isinstance(value, dict):
+        return tuple(sorted((str(k), _stable_value(v))
+                            for k, v in value.items()))
+    if isinstance(value, (list, tuple)):
+        return tuple(_stable_value(v) for v in value)
+    return repr(value)
+
+
+def _stable_hash(value: Any) -> str:
+    """Content hash for cache keys (never use object identity)."""
+    return hashlib.sha1(repr(_stable_value(value)).encode()).hexdigest()
+
 
 # Canonical timestep between consecutive trajectory waypoints, seconds
 # (P-1). Every ASP speed/gap threshold below is derived for STEP_DT=1.0:
@@ -87,6 +117,14 @@ class TrajectoryChecker:
         # per check costs ~70ms of parsing; a single cached blob parses
         # in ~5ms.
         self._program_blob = self._build_blob()
+
+        # D7: one-entry content-keyed caches for loop-invariant facts.
+        # The corrector re-checks with the same map and background
+        # agents on every iteration; only the ego trajectory changes.
+        self._map_facts_key: Optional[str] = None
+        self._map_facts_cache_text = ""
+        self._agent_lane_key: Optional[str] = None
+        self._agent_lane_cache_text = ""
     
     def _build_blob(self) -> Optional[str]:
         """Concatenate the catalog into one program string.
@@ -176,15 +214,18 @@ class TrajectoryChecker:
                 any_violation -> {'rule': 'any_violation', type 'any'}
 
             With include_constraints=True, ASP-emitted correction bounds
-            (P1: constraint_v_max/v_min/x_bounds/y_bounds/a_max/
-            lane_center, see rules/helpers.lp #show block) are collected
-            into a constraints dict and returned as a third tuple
-            element (default False keeps the legacy 2-tuple):
+            (P1/P-23: constraint_v_max/v_min/x_bounds/y_bounds/
+            x_bounds_range/y_bounds_range/a_max/lane_center, see
+            rules/helpers.lp #show block) are collected into a
+            constraints dict and returned as a third tuple element
+            (default False keeps the legacy 2-tuple):
                 constraints_dict = {
                     'v_max': [(t, limit_cm_per_step), ...],
                     'v_min': [(t, limit_cm_per_step), ...],
                     'x_bounds': [(t, min_cm, max_cm), ...],
                     'y_bounds': [(t, min_cm, max_cm), ...],
+                    'x_bounds_range': [(t0, t1, min_cm, max_cm), ...],
+                    'y_bounds_range': [(t0, t1, min_cm, max_cm), ...],
                     'a_max': [(t, limit_cm_per_step2), ...],
                     'lane_center': [(t, y_cm), ...],
                 }
@@ -249,18 +290,24 @@ class TrajectoryChecker:
         self._add_derived_facts_to(
             facts, trajectory, other_vehicles, map_data, ego_intent, extras)
 
-        # Add map data
+        # Add map data (D7: map facts are loop-invariant during a
+        # corrector fixpoint; reuse the content-keyed block).
         if map_data:
-            self._add_map_data_to(facts, map_data)
+            map_text = self._map_facts_text(map_data)
+            if map_text:
+                facts.add("base", [], map_text)
 
         # Python-side lane membership, any segment orientation
-        # (MC-1 option C). Complements the axis-aligned ASP derivation.
+        # (MC-1 option C). Background agents are invariant; only the
+        # ego row is recomputed per check.
         if map_data and map_data.get('lanes'):
-            vehtraj = {'ego': trajectory}
             if other_vehicles:
-                for i, veh in enumerate(other_vehicles):
-                    vehtraj[f"vehicle_{i}"] = veh
-            self._add_lane_membership_to(facts, vehtraj, map_data)
+                agent_text = self._agent_lane_facts_text(
+                    other_vehicles, map_data)
+                if agent_text:
+                    facts.add("base", [], agent_text)
+            self._add_lane_membership_to(
+                facts, {'ego': trajectory}, map_data)
 
         # Add traffic lights
         if traffic_lights:
@@ -360,6 +407,16 @@ class TrajectoryChecker:
                 return {"rule": name, "vehicle": str(args[0]),
                         "time": args[1].number, "min": args[2].number,
                         "max": args[3].number, "type": "constraint"}
+            return None
+        if name in ("constraint_x_bounds_range",
+                    "constraint_y_bounds_range"):
+            if not include_constraints:
+                return None
+            if len(args) == 5:
+                return {"rule": name, "vehicle": str(args[0]),
+                        "t0": args[1].number, "t1": args[2].number,
+                        "min": args[3].number, "max": args[4].number,
+                        "type": "constraint"}
             return None
         if name == "constraint_lane_center":
             if not include_constraints:
@@ -511,6 +568,34 @@ class TrajectoryChecker:
                 f"pos({vehicle_id}, {t}, {x_scaled}, {y_scaled}).")
         ctrl.add("base", [], f"vehicle({vehicle_id}).")
     
+    def _map_facts_text(self, map_data: Dict) -> str:
+        """Return cached map fact strings (D7; content-keyed)."""
+        key = _stable_hash(map_data)
+        if key != self._map_facts_key:
+            collector = _FactCollector()
+            self._add_map_data_to(collector, map_data)
+            self._map_facts_key = key
+            self._map_facts_cache_text = "\n".join(collector.lines)
+        return self._map_facts_cache_text
+
+    def _agent_lane_facts_text(self, other_vehicles: List[np.ndarray],
+                               map_data: Dict) -> str:
+        """Return cached background-agent lane facts (D7).
+
+        Ego membership stays variant and is computed separately. The
+        key covers both map content and agent trajectories, so culling
+        or input changes invalidate it without relying on object ids.
+        """
+        key = _stable_hash((map_data, other_vehicles))
+        if key != self._agent_lane_key:
+            collector = _FactCollector()
+            vehtraj = {f"vehicle_{i}": veh
+                       for i, veh in enumerate(other_vehicles)}
+            self._add_lane_membership_to(collector, vehtraj, map_data)
+            self._agent_lane_key = key
+            self._agent_lane_cache_text = "\n".join(collector.lines)
+        return self._agent_lane_cache_text
+
     def _add_map_data_to(self, ctrl, map_data: Dict):
         """Add lane geometry and metadata as ASP facts.
         

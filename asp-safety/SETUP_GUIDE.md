@@ -424,9 +424,11 @@ see `docs/environment.md`).
 
 ## Step 11 (Optional): CARLA Install + Smoke Setup
 
-Closed-loop work is scoped to install + setup only (S11/S12); no bridge
-or scenarios yet. 6 GB VRAM is the stated minimum — Low quality,
-synchronous fixed-timestep when the bridge lands.
+This step covers CARLA install + smoke setup only. The closed-loop
+harness (bridge, S1-S5 scenarios, frozen 15-run matrix) is shipped
+(P-25, 2026-10-22); see `docs/carla_harness.md` and
+`experiments/carla_metrics.json`. 6 GB VRAM is the stated minimum —
+use Low quality with synchronous fixed timestep.
 
 ```bash
 conda activate asp-safety

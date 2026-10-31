@@ -171,13 +171,22 @@ class ConstraintOptimizer:
             if lo > hi:
                 lo, hi = hi, lo
             lo_m, hi_m = lo / _CM, hi / _CM
-            raw[t] = (lo_m, hi_m)
-            if lo > hi:
-                lo, hi = hi, lo
-            lo_m, hi_m = lo / _CM, hi / _CM
+            # Only finite two-sided corridors qualify for moving-box
+            # tracking; one-sided obstacle half-spaces (+/-10 km) are
+            # exclusions, not lane corridors.
+            if hi_m - lo_m < 100.0:
+                raw[t] = (lo_m, hi_m)
             if t in out:
                 plo, phi = out[t]
-                out[t] = (max(plo, lo_m), min(phi, hi_m))
+                nlo, nhi = max(plo, lo_m), min(phi, hi_m)
+                if nlo > nhi:
+                    # Conflicting bounds: collapse to the midpoint so an
+                    # empty intersection cannot lock _jointly_feasible
+                    # into a permanent False.
+                    mid = 0.5 * (nlo + nhi)
+                    out[t] = (mid, mid)
+                else:
+                    out[t] = (nlo, nhi)
             else:
                 out[t] = (lo_m, hi_m)
 
@@ -245,7 +254,12 @@ class ConstraintOptimizer:
             for t in range(max(1, t0), t1 + 1):
                 if t in out:
                     _, _, plo, phi = out[t]
-                    out[t] = (t0, t1, max(plo, lo_m), min(phi, hi_m))
+                    nlo, nhi = max(plo, lo_m), min(phi, hi_m)
+                    if nlo > nhi:
+                        mid = 0.5 * (nlo + nhi)
+                        out[t] = (t0, t1, mid, mid)
+                    else:
+                        out[t] = (t0, t1, nlo, nhi)
                 else:
                     out[t] = (t0, t1, lo_m, hi_m)
         return out
@@ -308,7 +322,7 @@ class ConstraintOptimizer:
         for t in range(2, len(work)):
             dv = float(np.linalg.norm(
                 (work[t] - work[t - 1]) - (work[t - 1] - work[t - 2])))
-            cap = a_max.get(t, a_max.get(t - 1, None))
+            cap = a_max.get(t - 1, a_max.get(t, None))
             if cap is not None and cap >= 0 and dv > cap + tol_m:
                 return False
         return True
@@ -393,27 +407,50 @@ class ConstraintOptimizer:
         Range constraints couple timesteps by enforcing a single lateral/
         longitudinal offset across the entire window.
         """
-        # Y-range corridors (lateral)
+        # Y-range corridors (lateral). Each (t0, t1) window is applied
+        # once; pinned T=0 is excluded from the shift and the target.
+        seen_y = set()
         for t in range(1, len(work)):
             if t in y_ranges:
                 t0, t1, lo, hi = y_ranges[t]
-                lo_shift = max(lo - work[tt, 1] for tt in range(t0, min(t1 + 1, len(work))))
-                hi_shift = min(hi - work[tt, 1] for tt in range(t0, min(t1 + 1, len(work))))
+                if (t0, t1) in seen_y:
+                    continue
+                seen_y.add((t0, t1))
+                span = range(max(1, t0), min(t1 + 1, len(work)))
+                if not span:
+                    continue
+                lo_shift = max(lo - work[tt, 1] for tt in span)
+                hi_shift = min(hi - work[tt, 1] for tt in span)
                 if lo_shift <= hi_shift:
                     d = (lo_shift + hi_shift) * 0.5
-                    for tt in range(max(1, t0), min(t1 + 1, len(work))):
+                    for tt in span:
                         work[tt, 1] += d
+                else:
+                    # Trajectory span is wider than the corridor: clamp
+                    # each point instead of leaving the range unsatisfied.
+                    for tt in span:
+                        work[tt, 1] = min(max(work[tt, 1], lo), hi)
 
         # X-range corridors (longitudinal)
+        seen_x = set()
         for t in range(1, len(work)):
             if t in x_ranges:
                 t0, t1, lo, hi = x_ranges[t]
-                lo_shift = max(lo - work[tt, 0] for tt in range(t0, min(t1 + 1, len(work))))
-                hi_shift = min(hi - work[tt, 0] for tt in range(t0, min(t1 + 1, len(work))))
+                if (t0, t1) in seen_x:
+                    continue
+                seen_x.add((t0, t1))
+                span = range(max(1, t0), min(t1 + 1, len(work)))
+                if not span:
+                    continue
+                lo_shift = max(lo - work[tt, 0] for tt in span)
+                hi_shift = min(hi - work[tt, 0] for tt in span)
                 if lo_shift <= hi_shift:
                     d = (lo_shift + hi_shift) * 0.5
-                    for tt in range(max(1, t0), min(t1 + 1, len(work))):
+                    for tt in span:
                         work[tt, 0] += d
+                else:
+                    for tt in span:
+                        work[tt, 0] = min(max(work[tt, 0], lo), hi)
 
     @staticmethod
     def _clamp_accel(work: np.ndarray, a_max: Dict[int, float]) -> None:
@@ -428,7 +465,7 @@ class ConstraintOptimizer:
             v_cur = work[t] - work[t - 1]
             dv = v_cur - v_prev
             mag = float(np.linalg.norm(dv))
-            cap = a_max.get(t, a_max.get(t - 1, None))
+            cap = a_max.get(t - 1, a_max.get(t, None))
             if cap is None or cap < 0 or mag <= cap:
                 continue
             v_new = v_prev + dv * (cap / mag)

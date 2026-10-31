@@ -1059,3 +1059,125 @@ out by the 3/5/10-rounds evidence).
   rule side instead of post-hoc.
 - Next: multi-seed CARLA matrix (seeds 2-3, 45-row), then P-13
   remainder (nav-command/ego-state wiring).
+
+## S28. Corrector audit closeout: D1-D7 implementation (2026-10-28)
+
+Implemented the combined `corrector.md` remediation list. No frozen
+artifacts were overwritten.
+
+### Core fixes
+
+- **D1 range constraints**: `_shown_atom_to_dict` now parses
+  `constraint_x_bounds_range/5` and `constraint_y_bounds_range/5`;
+  `CorrectorQP._filter_bounds` keeps both families under `boxes`; the
+  `check()` schema docstring lists them. New tests prove range atoms
+  reach `y_bounds_range` and the optimizer projects a coupled window.
+- **D4 acceleration alignment**: `_jointly_feasible` and
+  `_clamp_accel` look up `a_max[t-1]` first, so an emergency override
+  at timestep `t-1` is not overwritten by the comfort cap at `t`.
+- **D5 stagnation**: replaced period-1-only `last_sig` with a
+  `(finding-set, plan-bytes)` state counter. This catches period-2
+  cycles without breaking while the plan is still moving toward a fix
+  (an earlier signature-only counter regressed scenes 7/8 to
+  unfixed). Period-1 and period-2 tests are green.
+- **D6 safe following**: `_correct_safe_following` now scales the whole
+  tail from `t-1`, matching `_correct_speed_limit` and avoiding a
+  `[t, t+1]` speed spike.
+- **D2 threat-centered bounds**: R4.1, R4.1-range, R4.5, default
+  collision, R13.1, R8.4, and R11.4 now emit signed one-sided
+  exclusions. Shared conflict predicates (`lateral_conflict`,
+  `bare_conflict`, `predicted_conflict`, `overtake_conflict`,
+  `worker_conflict`, `sideswipe_conflict`, `lateral_range_conflict`)
+  keep the bare-check budget under 50 ms. Exact one-sided tuples are
+  asserted; centered boxes are absent.
+- **D3 empty intersections / range projection**: `_index_box` and
+  `_index_range` collapse conflicting bounds to the midpoint; one-sided
+  half-spaces are excluded from moving-box detection;
+  `_project_ranges` deduplicates `(t0,t1)` windows, excludes pinned
+  T=0 from shifts, and clamps per point when the span exceeds the
+  corridor. Regression tests cover disjoint boxes and wide spans.
+- **D7 invariant-fact cache**: added content-keyed one-entry caches for
+  map facts and background-agent lane membership (`_stable_hash`,
+  never `id()`); ego membership remains per-check. Mutation
+  invalidation is tested.
+
+### Verification
+
+- `pytest -q`: **132 passed** (122 + 10 new regression tests).
+- `python tests/test_all.py`: 7/7 PASS.
+- `tests/test_performance.py`: bare and 20-agent budgets pass; the
+  split one-sided rules initially pushed bare over 50 ms, fixed by
+  sharing conflict bodies.
+- P-23 protocol: `experiments/ablate_corrector.py --out
+  experiments/qp_ablation_p23_parserfix.json` — heuristic 0.375 = QP
+  0.375 on 8 unsafe scenes (same pure fixes). Range atoms now reach the
+  optimizer but the aggregate rate is unchanged, so the
+  emission-coverage diagnosis stands with clean evidence.
+- Flake8 full-file remains blocked by pre-existing W293/E12x/E402 and
+  long-line debt; new code was checked against the 90-column limit.
+  Do not weaken the lint gate.
+
+### Docs updated
+
+`corrector.md` (checkboxes + closeout), `README.md`,
+`docs/test_coverage.md`, `docs/repository_deep_dive.md`,
+`docs/evaluation_design_asp_correction.md`, `docs/rule_divergences.md`,
+`docs/implementation_plan_p23.md`, `docs/conventions.md`,
+`docs/api_reference.md`, `docs/testdoc.md`, `docs/usage.md`,
+`futuretodoist.md`, `whatodo.md`, `nextstep.md`.
+
+## S29. D5 correction: drift-aware periodic cycle + tail-rigid lane (2026-10-28)
+
+The S28 `(sig, plan-bytes)` stagnation key was insufficient: collision
+shifts the tail and lane keeping corrected only point `t`, so the plan
+drifted `+2, +4, +6 ...` and bytes never repeated. The period-2 test
+was vacuous because `group_cap=0` prevented any trajectory change.
+
+### Implementation
+
+- `_correct_lane_keeping` is now tail-rigid:
+  `trajectory[t:, 1] += lane_center - trajectory[t, 1]` for `t > 0`;
+  `t=0` keeps anchor-only behavior.
+- Stagnation keeps the original period-1 break (3 consecutive identical
+  finding sets) and adds a period-2/3 cycle detector:
+  - signatures must repeat at stride `p`;
+  - drift is `max(abs(corrected - original))`;
+  - drift is compared as **cycle maxima** per `p`-length block, never
+    adjacent steps;
+  - period-2 blocks break when maxima are non-decreasing (bounded
+    exact-return or divergent);
+  - period-3 blocks break only on strictly increasing maxima or the
+    absolute cap, because scene 8 has a bounded p3 cycle that still
+    resolves;
+  - `stagnation_cycles=3`, `max_stagnation_drift_m=10.0`; `group_cap`
+    and `max_iterations` unchanged.
+- `DEFAULT_PARAMS` + `configs/correction_strategies.yaml` carry the two
+  new knobs.
+
+### Tests
+
+- `test_lane_keeping_preserves_tail`: tail differences preserved.
+- `test_periodic_stagnation_stride_alignment`: bounded p2, one-phase
+  growth, divergent drift, and bounded p3 negative case.
+- `test_stagnation_breaks_divergent_drift_cycle`: subclass forces the
+  legacy point-only lane correction so `+2,+4,+6` growth pins the
+  divergent branch even after the tail-rigid fix.
+- Removed the old vacuous `group_cap=0` period-2 test.
+
+### Verification
+
+- `pytest -q`: **134 passed** (132 + 3 new - 1 removed).
+- `python tests/test_all.py`: 7/7 PASS.
+- Flake8 E9/F63/F7/F82 syntax/undefined-name gate: clean.
+- `ablate_corrector.py --scenes 7,8`: heuristic 1/2, QP 1/2; both fix
+  scene 8, so the p3 exemption is working.
+- Full dump (`experiments/qp_ablation_p23_d5.json`): heuristic 0.375 =
+  QP 0.375 on the 8 unsafe scenes; mean heuristic 2194 ms, QP 2333 ms.
+  No fix-rate regression; bounded p2 cycles now break earlier.
+
+### Docs updated
+
+`corrector.md` (R5 algorithm + closeout), `docs/rule_divergences.md`
+(item 47), `docs/conventions.md`, `docs/test_coverage.md`,
+`docs/testdoc.md`, `README.md`, `whatodo.md`, `futuretodoist.md`,
+`nextstep.md`, `docs/implementation_plan_p23.md`.

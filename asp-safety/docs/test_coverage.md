@@ -1,18 +1,21 @@
 # Test Coverage — ASP Safety Layer
 
 Generated 2026-09-26 from `experiments/coverage_probe.py` (73/73),
-refreshed 2026-10-21 (test-count refresh, S13-S17 suites).
+refreshed 2026-10-21 (S13-S17 suites) and 2026-10-28 (P-23
+regression tests).
 The P-9 registry test (`test_rule_registry`) fails the suite if any
 catalog `violation/`/`hazard`/`warning` head lacks a quoted firing
 assertion under `tests/`.
 
 ## Headline
 
-- 120 tests green (collected 2026-10-21): 104 fast (Clingo, no GPU)
-  + 8 sparse_drive + 7 pipeline + 1 `test_all_components()` (RQ-6
-  pytest entry). S13-S17 contributed 26: `test_constraint_emission.py`
-  (12), `test_qp_feasibility.py` (13, incl. bound-family + one-sided
-  pins), `test_pipeline_corrector_modes` (1, in pipeline file).
+- 134 tests green (collected 2026-10-28): 116 fast (Clingo, no GPU;
+  104 baseline + 10 S28 + 2 S29) + 8 sparse_drive + 7 pipeline
+  + 1 `test_all_components()` (RQ-6 pytest entry) + 2 P-23 regression
+  tests in `test_qp_feasibility.py`. S13-S17 contributed 26:
+  `test_constraint_emission.py` (12), `test_qp_feasibility.py`
+  (13, incl. bound-family + one-sided pins),
+  `test_pipeline_corrector_modes` (1, in pipeline file).
 - 73/73 catalog findings fire on demand; every family has firing +
   quiet pairs except where noted.
 - Solver-internal atoms (`ttc_band`, `threat_level`,
@@ -43,10 +46,10 @@ assertion under `tests/`.
 | R13 predictive | collisionecast, 3 TTC bands, arbitration cascade, horizon agg | cascade pinned single-label |
 | R14 environment | wet, headlights, visibility (+weather variants) | caps via weather dict |
 | R15 complex | platoon x2, merge, wave, multiway | merge order is a labeled heuristic |
-| Checker | shape/cull/warnings/times/determinism/aliasing/duplicates/conflict-cull | edges file |
-| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation | 10 tests |
+| Checker | shape/cull/warnings/times/determinism/aliasing/duplicates/conflict-cull/static-cache invalidation | edges file |
+| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation/drift, lane tail, safe-following tail | 14 tests |
 | Constraints | contract, head-coverage self-check, R1-R5/R6.5/R12/R13 firing+emission, exemption pin | emission file (S13) |
-| QP corrector | exact v_max/a_max/box/spring projections, fail-loud, safe passthrough, speed+red re-validation, bounds families (full/caps/boxes), one-sided hold-back | test_qp_feasibility.py (S14-S17) |
+| QP corrector | exact v_max/a_max/box/spring projections, fail-loud, safe passthrough, speed+red re-validation, bounds families (full/caps/boxes), one-sided hold-back, joint-feasibility cycle, range corridor, disjoint/wide range, t-1 accel lookup, boxes-range filter | test_qp_feasibility.py (S14-S17 + P-23 + S28) |
 | Loader | placeholder schema/determinism/hostile-9/reachable-red | real path via calibration |
 | Metrics | formulas + yaw/validation/FDR/keys + real outputs | T-10 |
 | Planner | shapes/golden/fail-loud/STEP_DT/determinism/temporal/status | GPU paths via harnesses |
@@ -64,5 +67,7 @@ assertion under `tests/`.
 - Real-scene perf headroom — tile caps shipped (S10, real-scene
   checks ~100 ms); corrector latency under heavy agent load stays
   open (multi-shot deferred with reasons, S7/S8).
-- Horizon-joint QP solving — open as P-23 (static per-timestep
-  boxes whack-a-mole moving threats at high rounds, scene-8 class).
+- Horizon-joint QP solving — P-23 increments 1-3 shipped (joint
+  projection, moving boxes, range emission); the remaining gap is
+  emission coverage for the moving-threat class (projection_cycle
+  from accumulated bounds), not projection convergence.

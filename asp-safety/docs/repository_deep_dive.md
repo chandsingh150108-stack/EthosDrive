@@ -10,9 +10,11 @@ The **ASP Safety Layer for Autonomous Vehicles** is a neuro-symbolic safety shie
 
 ```
 EDI/
+├── README.md                                   # Canonical project overview, quickstart, roadmap
 ├── AGENTS.md                                   # Master specification blueprint (Subdivisions 1-11)
 ├── asp_traffic_rules.md                        # Full 63-rule ASP catalog specifications across 15 families
-├── INSTALL.md                                  # OpenCode control plane configuration guide
+├── _archive/README.md                          # Archived historical docs index
+├── _archive/repo-knowledge.md                  # Superseded build spec (implemented)
 ├── opencode.json                               # Tool permissions & agent configurations
 ├── setup_env.sh                                # Root conda setup script
 ├── requirements.txt                            # Root dependencies
@@ -24,17 +26,16 @@ EDI/
     ├── pyproject.toml                          # Package metadata & build configuration
     ├── requirements.txt                        # Strict dependency pins (Python 3.10, PyTorch 2.1.0+cu118)
     ├── setup_env.sh                            # Canonical environment setup
-    ├── README.md                               # Project overview, quickstart, roadmap
     ├── SETUP_GUIDE.md                          # 11-step hardware & GPU setup guide (RTX 4050 / CARLA)
     ├── whatodo.md                              # Living task board and execution progress log
     ├── futuretodoist.md                        # Comprehensive itemized backlog (T, P, N, PR, RQ tracks)
-    ├── session.md                              # Historical chronological development log (Sessions S0-S17)
+    ├── session.md                              # Historical chronological development log (Sessions S0-S29)
     │
     ├── .github/workflows/
     │   └── fast-tests.yml                      # CI workflow for Clingo-only test suites
     │
     ├── configs/
-    │   ├── default.yaml                        # Master system configuration parameters
+    │   ├── default.yaml                        # Documentation-only mirror (no loader reads it)
     │   └── correction_strategies.yaml          # Trajectory correction tuning knobs & caps
     │
     ├── docs/                                   # Architectural Contracts & Technical References
@@ -54,7 +55,7 @@ EDI/
     │
     ├── paper/
     │   ├── literature.md                       # 12 annotated peer-reviewed foundational literature reviews
-    │   └── report.tex                          # Course report & workshop paper LaTeX manuscript skeleton
+    │   └── report.tex                          # Course report & workshop paper (rewritten with measured tables)
     │
     ├── rules/                                  # 63 ASP Traffic Rules (Integer-cm Arithmetic)
     │   ├── helpers.lp                          # Shared predicates, spatial conversions, #show declarations
@@ -85,9 +86,9 @@ EDI/
     │   ├── neural_planner.py                   # SparseDrivePlanner: Model wrapper with warm temporal sequence API
     │   ├── pipeline.py                         # SafetyLayerPipeline: End-to-end integration orchestrator
     │   ├── evaluation.py                       # MetricsCalculator: L2 error, yaw-aware collisions, detection rates
-    │   └── utils.py                            # Vector math, kinematics, and coordinate transforms
+    │   └── utils.py                            # Legacy helpers (no importers)
     │
-    ├── tests/                                  # Comprehensive Test Suite (119 Green Tests)
+    ├── tests/                                  # Comprehensive Test Suite (134 Green Tests)
     │   ├── test_all.py                         # Fast 7-component system smoke test
     │   ├── test_checker.py                     # Safety discrimination & non-vacuity assertions
     │   ├── test_checker_edges.py               # Cull radius, temporal guards, warning isolation
@@ -112,14 +113,23 @@ EDI/
     │   ├── sweep_qp_params.py                  # QP optimizer hyperparameter grid search
     │   ├── ablate_corrector.py                 # 4-engine corrector ablation (Heuristic vs QP variants)
     │   ├── cmd_probe.py / cmd_sweep.py         # SparseDrive navigation command conditioning probes
+    │   ├── plan_axis_check.py                  # Model plan axis-semantics probe
     │   ├── coverage_probe.py                   # Registry coverage audit tripwire
     │   ├── cap_ab.py                           # Map tile querying and culling optimization probe
     │   ├── carla_launch.py / carla_smoke.py    # CARLA 0.9.15 simulator lifecycle & camera smoke tests
+    │   ├── carla_probe.py / carla_sanity.py / carla_box_check.py # Rig + planner diagnostics
+    │   ├── carla_context.py / carla_bridge.py  # Closed-loop fact mapping + shield bridge
+    │   ├── carla_scenarios.py / run_closed_loop.py / run_matrix.py # S1-S5 + matrix drivers
+    │   ├── carla_metrics.py                    # Frozen-matrix aggregator
     │   ├── calibration_baseline.json           # Measured baseline (Warm: GT 0.3 / Pred 0.2 / Fixed 0.5)
     │   ├── calibration_extrapolated.json       # Evidence showing CV trajectory extrapolation failed
+    │   ├── calibration_qp.json                 # Warm QP A/B (fix parity 0.50 = 0.50)
     │   ├── qp_ablation.json                    # Benchmark comparing Full vs Caps vs Boxes vs Heuristic
+    │   ├── qp_ablation_p23*.json               # P-23 increments 1-3 ablation ledgers
     │   ├── qp_sweep.json                       # 12-combination QP optimizer parameter grid results
     │   ├── replay_baseline.json                # Replay metrics on 184 tracked agents
+    │   ├── replay_warm_heuristic.json / replay_warm_qp.json # Warm tracked-replay A/B
+    │   ├── carla_metrics.json                  # Frozen 15-run CARLA pilot metrics
     │   ├── sweep_results.json                  # Detection threshold sweep data
     │   ├── trajs.json                          # Frozen 10-scene dataset dump for GPU-free experimentation
     │   ├── cmd_sweep_results.md                # Analysis of planner navigation head conditioning
@@ -150,7 +160,7 @@ EDI/
 - [whatodo.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/whatodo.md):
   The live engineering workboard tracking day-to-day delivery. Documents the completion of Month 1 (Weeks 1 to 4) and the October 2026 ASP constraint emission and continuous QP optimization phases.
 - [session.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/session.md):
-  A granular 768-line chronological log documenting sessions S0 through S17. Detailed milestones include pure-PyTorch fallbacks for non-MSVC Windows environments, CUDA 2.4s inference on RTX 4050, nuScenes map extraction, warm temporal queue caching, CARLA 0.9.15 installation, and QP bound-family ablations.
+  A granular 1,183-line chronological log documenting sessions S0 through S29. Detailed milestones include pure-PyTorch fallbacks for non-MSVC Windows environments, CUDA 2.4s inference on RTX 4050, nuScenes map extraction, warm temporal queue caching, the CARLA closed-loop pilot (S19-S24), and P-23 horizon-joint increments (S25-S27) and the corrector audit closeout (S28) and drift-aware stagnation fix (S29).
 - [futuretodoist.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/futuretodoist.md):
   The unified historical backlog cross-referencing task IDs (T-2 to T-13, P-1 to P-20, N-1 to N-4, PR-1 to PR-3) with their completion status and technical artifacts.
 
@@ -187,12 +197,14 @@ EDI/
 | **Parked vs Live Vehicles (S10)** | Tracking agent series over time explains **~60% of collision violations** as parked vehicles; solved without neural box classes | `experiments/replay_baseline.json` |
 | **ASP-Constrained QP Optimizer (S14-S17)** | Pure QP solves lane violations **10x faster** (228ms vs 2872ms); joint bound solving (`full` 0.38) outperforms isolated bound subsets (`caps` 0.00, `boxes` 0.12) | `experiments/qp_ablation.json` |
 | **Official Benchmark Baseline** | Ground-Truth Safe: **0.30** / Raw Pred Safe: **0.20** / Post-Shield Fixed: **0.50** / L2 Error: **10.18 m** | `experiments/calibration_baseline.json` |
+| **Corrector Audit Closeout (S28)** | D1-D7 fixed; range atoms reach the optimizer; P-23 dump fix rate stays **0.375 = 0.375** (no rate gain, diagnosis confirmed) | `experiments/qp_ablation_p23_parserfix.json`, `corrector.md` |
+| **D5 Drift-Aware Stagnation (S29)** | Tail-rigid lane correction + period-2/3 cycle-maximum drift detection; scene 8 still fixes; dump stays **0.375 = 0.375** | `experiments/qp_ablation_p23_d5.json`, `corrector.md` |
 
 ---
 
 ## 4. Current System State & Recommended Next Actions
 
-1. **Test Suite Status**: **119 passing unit & integration tests** covering Clingo ASP reasoning, spatial math, QP optimization, and pipeline data contracts.
-2. **Simulation Status**: CARLA 0.9.15 server installed and smoke-tested on Town10HD_Opt (`C:\CARLA`); closed-loop reactive bridge remains future work.
-3. **Paper Manuscript**: `paper/report.tex` is currently a 5-rule skeleton; ready to be upgraded to reflect the full 63-rule catalog, warm temporal inference, and QP constraint optimization results.
+1. **Test Suite Status**: **134 passing unit & integration tests** covering Clingo ASP reasoning, spatial math, QP optimization, and pipeline data contracts.
+2. **Simulation Status**: CARLA 0.9.15 closed-loop harness shipped (P-25, 2026-10-22): 6-camera bridge, S1-S5 scenarios, and a frozen 15-run pilot matrix (`experiments/carla_metrics.json`; caveats in `docs/carla_harness.md`). Multi-seed runs remain.
+3. **Paper Manuscript**: `paper/report.tex` has been rewritten with the 63-rule catalog, warm temporal inference, and QP constraint results; it is no longer a 5-rule skeleton.
 
