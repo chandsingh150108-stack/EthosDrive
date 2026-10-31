@@ -43,6 +43,10 @@ node_modules/
 # --- Generated experiment outputs (bulk, regenerable) ---
 asp-safety/experiments/probe_out/
 asp-safety/experiments/runs/
+asp-safety/experiments/runs_multiseed/
+asp-safety/experiments/runs_smoke/
+asp-safety/experiments/matrix_*.out
+asp-safety/experiments/matrix_*.err
 asp-safety/experiments/__pycache__/
 
 # --- CARLA server artifacts (server lives outside repo at C:\CARLA) ---

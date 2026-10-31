@@ -1,29 +1,34 @@
 # Future TODO - ASP Safety Layer
 
-> **STATUS 2026-10-28: correction track + P-25 + P-23 increments 1-3 shipped.**
+> **STATUS 2026-10-31: correction track + P-25 + P-23 frozen + S30 matrix shipped.**
 > All 15 rule files emit constraint atoms (6 heads); `check(
 > include_constraints=True)`; pure-NumPy `src/constraint_optimizer.py`;
 > `CorrectorQP` (3 solve/re-validate rounds + flagged heuristic
 > fallback); pipeline `corrector_mode='heuristic'|'qp'` (heuristic
 > default); `--corrector` calibration flag; bound-family ablation;
-> param sweep; one-sided hold-back fix. **134 tests green** (116 fast +
+> param sweep; one-sided hold-back fix. **135 tests green** (117 fast +
 > 8 sparse_drive + 7 pipeline + 1 test_all + 2 P-23 regression; incl.
-> 26 S13-S17 + 10 S28). Heuristic path unchanged.
+> 26 S13-S17 + 10 S28 + 1 A4). Heuristic path unchanged.
 > Evidence: session.md S13-S17 + day summary 2026-10-03,
 > experiments/{qp_ablation,qp_sweep}.json,
 > tests/{test_constraint_emission,test_qp_feasibility}.py.
 > Closed 2026-10-21/22: P-21, P-22, P-24, P-25, T-14, RQ-6, N-5, DC-5.
-> P-23 increments 1-3 shipped 2026-10-23 (S25-S27); the measured
-> ceiling is constraint-emission coverage, not projection convergence.
+> P-23 increments 1-3 shipped 2026-10-23 (S25-S27); FROZEN S30 with
+> the conjunction/geometric proof (maneuver boundary, not emission
+> coverage).
 > S28 (2026-10-28): combined corrector audit D1-D7 implemented
 > (range parser, one-sided threat bounds, disjoint intersections,
 > accel alignment, period-2 stagnation, safe-following tail,
 > content-keyed fact cache); 134 tests green. S29 replaced the
 > state-bytes stagnation key with drift-aware period-2/3 detection
 > and made lane keeping tail-rigid.
-> Open: §2 unmarked items (P-13 rem, PR-3/P-8 rem, RQ-5 rem) + §5
-> (P-23 follow-up emission coverage, multi-seed CARLA seeds 2-3, P-26
-> backlog).
+> S30 (2026-10-31): warm S29 refresh (replay fix 0.50 -> 0.60;
+> corrector -51/-53%), A4 no-revalidation (8/8 returned, 0/8 safe,
+> false-fix 1.00), P-23 FROZEN with the conjunction/geometric proof,
+> and the 45-run CARLA multi-seed matrix (seeds 1-3; QP 0/15
+> collisions, off 6/15). 135 tests green.
+> Open: §2 unmarked items (P-13 rem, PR-3/P-8 rem, RQ-5 rem) + P-26
+> backlog. P-23 and the multi-seed CARLA item are closed.
 > Month-run (2026-09-26) status: 93 tests green (79 fast + 8 sparse/all
 > + 6 pipeline); closed S8/S9/S10 — P-6/P-16, T-9/P-14, T-10/T-11,
 > P-17, P-18, PR/P-8 (109->37 ms), N-3(c) KILLED, RQ-4 splits,
@@ -327,7 +332,7 @@ give-ups (0,1,4,5,6) — corrector 7435.4 vs 6747.5 ms
 parity on real warm planner output + real agent histories; the QP
 latency edge stays dump-side (pure lane cases only).
 
-#### P-23. Horizon-joint / stale-constraint solving (HIGH) — INCREMENTS 1-3 SHIPPED (S25-S27); follow-up = emission coverage
+#### P-23. Horizon-joint / stale-constraint solving (HIGH) — **FROZEN S30 (2026-10-31)**; increments 1-3 shipped (S25-S27)
 `qp_ablation.json` scene 8 fails at 3/5/10 rounds: static per-timestep
 boxes whack-a-mole a moving CV-projected threat while tail coupling
 cascades new violations. **Fix:** solve jointly over the horizon with
@@ -368,6 +373,16 @@ regression at 3r (scene 7 regressed). Accumulated bounds hit
 range projection or emit coupled corridor constraints directly from
 rules. Evidence: `experiments/qp_ablation_p23_final.json`, design +
 measurement ledger in `docs/implementation_plan_p23.md`.
+— S30 FROZEN (2026-10-31): the conjunction diagnostic
+(`experiments/p23_conjunctive_diagnostic.json`) shows X+Y emissions in
+scenes 0,2,6 but a true empty intersection only in scene 6 at T=2,3;
+X-only/Y-only/dominant-axis counterfactuals add no fix. The three-step
+geometric proof (hold-back forces reverse -> wrong_way; forbidding
+reverse leaves a stop inside 5 m; lateral escape closed) makes the
+0.375 ceiling a maneuver boundary. A4 no-revalidation:
+8/8 raw candidates returned, 0/8 safe, false-fix 1.00
+(`experiments/qp_ablation_a4.json`). No further bound family is
+planned; next is P-13/PR-3.
 
 ### 5.2 Evaluation / evidence
 
@@ -407,6 +422,13 @@ S2–S5 scenarios + 15-run pilot matrix).
   whack-a-mole persists in QP; heuristic got sign-blinded fixes
   documented); replan wall (3.4-5.5 s) on adversarial geometry is
   sim-time-frozen (sync mode).
+— S30 MULTI-SEED EXTENSION (2026-10-31): 45 runs (seeds 1-3 x S1-S5 x
+off/heuristic/qp) into `experiments/runs_multiseed/`, aggregate
+`experiments/carla_metrics_multiseed.json`. Collision 17.8% (off 40.0%,
+heuristic 13.3%, QP 0/15); route completion 37.8%; safe hazard hold
+44.4%; stalled 13.3%; intervention 0.505; replan wall 437 ms. Metrics
+now split by status/outcome/scenario-engine/seed; see
+`docs/carla_harness.md`. Frozen S24 15-run artifact untouched.
 
 ### 5.3 Testing / CI
 

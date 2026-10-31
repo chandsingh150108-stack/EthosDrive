@@ -214,12 +214,11 @@ If you get grounding errors in ASP rules:
 
 ## Next Steps
 
-1. Multi-seed CARLA matrix (seeds 2-3) on the shipped P-25 harness
-   (`carla_bridge.py`, `carla_scenarios.py`, `run_matrix.py`).
-2. Refine emission-side coverage for the moving-threat class
-   (P-23 follow-up; see `docs/implementation_plan_p23.md`).
-3. P-13 remainder: nav-command/ego-status semantics (currently
+1. P-13 remainder: nav-command/ego-status semantics (currently
    unverified; default `[1,0,0]`).
+2. PR-3/P-8 culling headroom; RQ-5 typing remainder.
+3. P-23 is frozen (maneuver boundary, not emission coverage); the
+   45-run CARLA matrix is in `experiments/carla_metrics_multiseed.json`.
 
 ---
 

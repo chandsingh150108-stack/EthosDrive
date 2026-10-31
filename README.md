@@ -124,7 +124,7 @@ asp-safety/
 │   ├── carla_metrics.py     # frozen-matrix aggregator (P25-C)
 │   ├── sign_test.py         # steering sign harness
 │   └── coverage_probe.py    # registry tripwire helper
-├── tests/                   # Unit tests (134 green)
+├── tests/                   # Unit tests (135 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -158,38 +158,38 @@ asp-safety/
 
 ## Status
 
-CARLA closed-loop pilot complete (2026-10-22, P-25, S19-S22):
-6-camera bridge, S1-S5 scripted scenarios, frozen 15-run matrix
-(5 scenarios x off/heuristic/qp) with
-`experiments/carla_metrics.json` — the two adversarial unshielded
-arms collide (13.3% collision rate) while every shielded arm
-survives (0 collisions, 0 give-ups); deviations ledger in
-`docs/carla_harness.md`. ASP-constrained correction track complete
-(2026-10-03, S13-S17): constraint emission in all 15 rule files,
-`check(include_constraints=True)`, pure-NumPy QP corrector
-(`CorrectorQP`), pipeline `corrector_mode`, bound-family +
-param-sweep ablations. P-23 horizon-joint increments 1-3 shipped
-(S25-S27, 2026-10-23; joint projection, moving-box projection,
-coupled range emission), with the measured ceiling traced to
-constraint-emission coverage rather than projection convergence.
-The corrector audit D1-D7 is also closed (range parser, one-sided
-threat bounds, disjoint intersections, accel alignment, drift-aware stagnation,
-safe-following tail, invariant-fact cache). 134 tests green, 63-rule
-catalog with 73/73 firing coverage, warm
-calibration baseline (L2 10.18 m vs 11.54 m cold; GT 0.3 / pred 0.2 /
-fixed 0.5). Details: `whatodo.md`, `session.md`, `futuretodoist.md`.
-Targets below are design goals, not claims — measured values live in
-`experiments/` verdicts and JSONs.
+CARLA multi-seed matrix complete (2026-10-31, S30): 45 runs
+(seeds 1-3 x S1-S5 x off/heuristic/qp) at
+`experiments/carla_metrics_multiseed.json` — collision 17.8%
+(unshielded 40.0%, heuristic 13.3%, QP **0/15**), route completion
+37.8%, safe hazard hold 44.4%; per-status split and caveats in
+`docs/carla_harness.md`. The S24 15-run pilot remains frozen at
+`experiments/carla_metrics.json`.
+
+Corrector audit D1-D7 and S29 stagnation shipped; warm S29 benchmarks
+gave tracked-replay fix 0.50 -> 0.60 with corrector latency -51/-53%
+(`experiments/replay_warm_*_s29.json`). A4 no-revalidation returned
+8/8 candidates, 0/8 safe, false-fix 1.00. P-23 is FROZEN with the
+conjunction/geometric proof: the 0.375 pure-QP ceiling is a maneuver
+boundary, not an emission bug (`docs/implementation_plan_p23.md`,
+`experiments/p23_conjunctive_diagnostic.json`). 135 tests green, 63-rule
+catalog with 73/73 firing coverage, warm calibration baseline (L2 10.18
+m vs 11.54 m cold; GT 0.3 / pred 0.2 / fixed 0.5). Details:
+`whatodo.md`, `session.md`, `futuretodoist.md`. Targets below are design
+goals, not claims — measured values live in `experiments/` verdicts and
+JSONs.
 
 ## Timeline
 
 Done: environment + SparseDrive integration, 63-rule catalog,
 checker/corrector/pipeline, real-data calibration, coverage battery,
 ASP-constrained QP correction track (S13-S17), CARLA closed-loop
-pilot (bridge + scenarios + frozen matrix, S19-S22), P-23
-horizon-joint increments 1-3 (S25-S27). Remaining: multi-seed CARLA
-matrix (seeds 2-3), P-13 nav-command/ego-status remainder, and
-emission-side coverage refinement for the moving-threat class.
+pilot (S19-S22), P-23 horizon-joint increments 1-3 (S25-S27),
+corrector audit + drift-aware stagnation (S28-S29), warm refresh + A4
++ P-23 freeze (S30), and the 45-run multi-seed CARLA matrix (S30).
+Remaining: P-13 nav-command/ego-status remainder, PR-3/P-8 culling
+headroom, and RQ-5 typing remainder. P-26 remains backlogged (>=8 GB
+GPU).
 
 ## Evaluation Metrics
 
@@ -213,4 +213,4 @@ This project is for educational purposes (course project).
 
 ---
 
-*Last Updated: October 28, 2026*
+*Last Updated: October 31, 2026*

@@ -86,6 +86,14 @@ physical impulses); evidence limited to seed 1 for the pilot; Lane
 plan engine (not the OOD neural plan) drives EGO relative to the
 CARLA imagery — neural plans remain logged in the run JSONs.
 
+S30 extended the pilot to seeds 1-3 (45 runs; artifact
+`experiments/carla_metrics_multiseed.json`): collision 17.8% overall
+(unshielded 40.0%, heuristic 13.3%, QP 0/15), route completion 37.8%,
+safe hazard hold 44.4%, stalled 13.3%. Per-status and per-run evidence
+(including the static-environment collisions on seeds 2-3) is in
+`docs/carla_harness.md`; do not quote the aggregate violations/mile,
+which is dominated by near-zero-distance holds.
+
 ## C. Measured numbers for the report (warm official baseline, 10 mini scenes)
 
 Source of truth: `experiments/calibration_baseline.json` (warm,
@@ -96,16 +104,18 @@ Source of truth: `experiments/calibration_baseline.json` (warm,
 | Planner L2 (cold / warm) | 11.54 m / 10.18 m | replay / calibration |
 | GT safe rate | 0.30 (residuals ledgered) | calibration_baseline.json |
 | Pred safe rate | 0.20 | same |
-| Pred fixed rate | 0.50 (agent-free 0.90 on the earlier cold run) | same |
-| Planner / checker / corrector ms | ~13026 / ~60 / ~2562 | same (loaded laptop) |
+| Pred fixed rate (calibration) | 0.50 | calibration_s29_heuristic.json |
+| Planner / checker / corrector ms | ~13269 / ~83 / ~2407 | calibration_s29_heuristic.json |
 | 20-agent check (synthetic) | 37 ms min | test_performance |
 | Catalog coverage | 73/73 findings fire | test_rule_registry |
 | Nav-command conditioning | weak (no mappable semantics) | cmd_sweep_results.md |
 | Horizon | 3 s verified shield, blind beyond | N-3(a); extrapolation dropped |
 | Corrector A/B (mini, unsafe=8) | heuristic 0.375 = QP 0.375 | qp_ablation.json |
+| A4 no re-validation | 8/8 returned, 0/8 safe, false-fix 1.00 | qp_ablation_a4.json |
 | Bound-family ablation | full 0.375 > boxes 0.125 > caps 0.0 | qp_ablation.json |
-| Warm GPU A/B (calibration) | fixed 0.50 = 0.50 | calibration_qp.json |
-| Warm tracked-replay A/B | fixed 0.50 = 0.50, same scene sets (5 fixed / 5 give-ups) | replay_warm_heuristic.json / replay_warm_qp.json |
+| Warm GPU A/B (calibration) | fixed 0.50 = 0.50 | calibration_s29_qp.json |
+| Warm tracked-replay A/B | fixed 0.60 = 0.60 (fixed 2,3,6,7,8,9; 4 give-ups) | replay_warm_*_s29.json |
+| CARLA 45-run matrix | collision 17.8% (off 40.0%, heur 13.3%, QP 0/15); route 37.8% | carla_metrics_multiseed.json |
 
 `paper/report.tex` now reflects the 63-rule catalog and these measured
 numbers; the numbers are mini-split evidence, not a safety claim.

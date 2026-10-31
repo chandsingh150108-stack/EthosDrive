@@ -9,13 +9,14 @@ assertion under `tests/`.
 
 ## Headline
 
-- 134 tests green (collected 2026-10-28): 116 fast (Clingo, no GPU;
-  104 baseline + 10 S28 + 2 S29) + 8 sparse_drive + 7 pipeline
+- 135 tests green (collected 2026-10-31): 117 fast (Clingo, no GPU;
+  104 baseline + 10 S28 + 2 S29 + 1 A4) + 8 sparse_drive + 7 pipeline
   + 1 `test_all_components()` (RQ-6 pytest entry) + 2 P-23 regression
   tests in `test_qp_feasibility.py`. S13-S17 contributed 26:
   `test_constraint_emission.py` (12), `test_qp_feasibility.py`
   (13, incl. bound-family + one-sided pins),
-  `test_pipeline_corrector_modes` (1, in pipeline file).
+  `test_pipeline_corrector_modes` (1, in pipeline file). S30 added the
+  `revalidate=False` A4 pin (`test_qp_revalidate_flag_skips_check`).
 - 73/73 catalog findings fire on demand; every family has firing +
   quiet pairs except where noted.
 - Solver-internal atoms (`ttc_band`, `threat_level`,
@@ -67,7 +68,7 @@ assertion under `tests/`.
 - Real-scene perf headroom — tile caps shipped (S10, real-scene
   checks ~100 ms); corrector latency under heavy agent load stays
   open (multi-shot deferred with reasons, S7/S8).
-- Horizon-joint QP solving — P-23 increments 1-3 shipped (joint
-  projection, moving boxes, range emission); the remaining gap is
-  emission coverage for the moving-threat class (projection_cycle
-  from accumulated bounds), not projection convergence.
+- Horizon-joint QP solving — P-23 is FROZEN (S30): increments 1-3 plus
+  the conjunction diagnostic show the 0.375 ceiling is a maneuver
+  boundary (hold-back forces reverse -> wrong_way), not an emission
+  bug; no further bound family is planned.

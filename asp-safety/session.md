@@ -1181,3 +1181,77 @@ was vacuous because `group_cap=0` prevented any trajectory change.
 (item 47), `docs/conventions.md`, `docs/test_coverage.md`,
 `docs/testdoc.md`, `README.md`, `whatodo.md`, `futuretodoist.md`,
 `nextstep.md`, `docs/implementation_plan_p23.md`.
+
+## S30. Warm refresh, A4, P-23 freeze, multi-seed CARLA matrix (2026-10-31)
+
+Checkpoints: S28/S29 committed at `0681b1c`; Phase 1/2 committed at
+`3f1dace`. Test suite at closeout: 135 passed.
+
+### Phase 0/1 — S29 warm benchmarks (GPU)
+
+Re-ran the S18 protocols on the S29 code into new dated artifacts:
+`calibration_s29_heuristic.json`, `calibration_s29_qp.json`,
+`replay_warm_heuristic_s29.json`, `replay_warm_qp_s29.json`.
+- Calibration: fixed 0.50 = 0.50, L2 10.184; corrector 2407/2588 ms
+  (S18: 2562/3211; -6%/-19%); checker 83/83 ms.
+- Tracked replay: fixed 0.50 -> **0.60** for both engines (scene 6
+  gained; fixed set 2,3,6,7,8,9); corrector 3199/3645 ms
+  (S18: 6748/7435; **-52.6%/-51.0%**); checker 141/126 ms.
+- D5 stagnation + D7 content-keyed facts are the plausible latency
+  source; no profiling was done. Calibration checker rose, replay
+  checker fell; reported as measured, not attributed.
+
+### Phase 2 — A4 and P-23 conjunction diagnostic (GPU-free)
+
+- `CorrectorQP(revalidate=True)` opt-in flag added; default behavior
+  unchanged. Test `test_qp_revalidate_flag_skips_check` pins the
+  ablation path (135 tests).
+- `ablate_corrector.py` gains `qp_norevalid`: on 8 unsafe dump scenes,
+  raw solve returned 8/8 candidates, 0/8 actually safe, false-fix
+  rate **1.00** (`qp_ablation_a4.json`). Re-validation is mandatory.
+- `diagnose_constraints.py` (`p23_conjunctive_diagnostic.json`): the
+  500 cm X+Y conjunction occurs in scenes 0, 2, 6; a true empty
+  intersection only in scene 6 at T=2,3 (Y) and T=3 (X). Counterfactual
+  X-only/Y-only/dominant-axis (3 filtered rounds) add no fix beyond
+  scene 7; X-only leaves scene 6 with collision + discontinuous_path +
+  lane_keeping + longitudinal_clearance + wrong_way.
+- P-23 frozen with the three-step geometric argument (hold-back forces
+  reverse -> wrong_way/discontinuous_path; forbidding reverse leaves a
+  stop inside 5 m; scene-6 lateral escape is closed -> brake takeover).
+  Recorded in `docs/implementation_plan_p23.md`, report failure
+  analysis, and evaluation design.
+
+### Phase 5 — CARLA multi-seed matrix (45 runs)
+
+- Extended `experiments/carla_metrics.py` with outcome classification
+  (`route_completed` / `safe_hazard_hold` / `collision` / `stalled`),
+  route-completion and safe-hold rates, and `by_status`,
+  `by_outcome`, `by_scenario_engine`, `by_seed` slices.
+- Ran seeds 1-3 x S1-S5 x off/heuristic/qp into
+  `experiments/runs_multiseed/`; frozen S24 `carla_metrics.json`
+  untouched. Aggregate: collision 17.8% (8/45), route completion
+  37.8%, safe hold 44.4%, stalled 13.3%, intervention 0.505, replan
+  wall 437 ms.
+- By engine: off 40.0% (6/15; scripted S3/S5 + one static road),
+  heuristic 13.3% (2/15; static building/motorcycle), **QP 0/15**.
+  Seeds: 13.3/20.0/20.0% collisions; route 46.7/33.3/33.3%; hold
+  40.0/46.7/46.7%.
+- Status split: distance_reached 18 runs (1 static-road collision;
+  17 route-completed outcomes), wall_cap 21 runs (1 static-building
+  collision; 20 safe holds), stalled 6 runs (all collided). Per-status
+  violations/mile: distance 127.4, stalled 1068.2, wall-cap holds
+  ~5.3e7; the aggregate 2.46e7 is a tiny-distance artifact and is not
+  a headline.
+- Artifact: `experiments/carla_metrics_multiseed.json`; caveats and
+  per-run table in `docs/carla_harness.md`.
+
+### Phase 6 — verification and docs
+
+- CARLA server killed; `pytest -q`: **135 passed**; `test_all.py`
+  7/7; `test_performance.py` 2/2. The earlier full-suite run hit the
+  known perf flake (51.8 ms > 50) once; standalone and the rerun
+  passed.
+- Docs updated: `docs/implementation_plan_p23.md`,
+  `docs/evaluation_design_asp_correction.md`, `docs/carla_harness.md`,
+  `paper/report.tex`, `whatodo.md`, `futuretodoist.md`,
+  `docs/test_coverage.md`, `README.md`.

@@ -28,6 +28,11 @@
 > no physical collision events), lane plan engine drives the ego,
 > ego-follow window at Low (Epic infeasible on 6 GB VRAM, backlog
 > P-26). D3 rows below updated accordingly.
+> **S30 extension (2026-10-31)**: 45-run multi-seed matrix (seeds 1-3)
+> in `experiments/carla_metrics_multiseed.json`: collision 17.8%
+> (off 40.0%, heuristic 13.3%, QP 0/15), route completion 37.8%,
+> safe hazard hold 44.4%; per-status caveats in `docs/carla_harness.md`.
+> The S24 15-run pilot artifact remains frozen.
 
 **Status**: Shipped (A1 loop + B1/B2 ablations on the D2 dump); the plan below is design context only.  
 **Objective**: Provide experimental evidence that ASP-emitted structured correction constraints + continuous optimizer (QP/projected gradient) + symbolic re-validation outperforms the current heuristic dispatch-table corrector.
@@ -73,7 +78,7 @@ All baselines share:
 |---------|------|------------|---------|
 | **D1: nuScenes mini tracked-annotation replay (primary)** | 10 scenes, 184 tracked agents (92 moving / 92 parked) | Ground-truth tracked boxes from `sample_annotation` series | **Main evidence** — true agent histories eliminate parked-car hallucination noise; R3/R4/R13 verdicts become evidence |
 | **D2: Calibration dump** | 10 scenes, frozen `trajs.json` (GT + pred_1s + map + boxes) | GPU-free sweep source | Threshold sweeps, ablations without GPU |
-| **D3: CARLA closed-loop (P-25, shipped 2026-10-22)** | 5 scenarios (free drive, red-light run, cut-in, jaywalker, oncoming left turn) x 3 engines x 1 seed = 15-run frozen matrix | Scripted CARLA actors (kinematic) | **Safety-case numbers open-loop cannot provide**: violation rate/mile, intervention rate 0.518, collision rate 13.3% off vs 0% shielded (`experiments/carla_metrics.json`) |
+| **D3: CARLA closed-loop (P-25 + S30)** | 5 scenarios (free drive, red-light run, cut-in, jaywalker, oncoming left turn) x 3 engines x 3 seeds = 45-run matrix (S30; S24 15-run pilot frozen) | Scripted CARLA actors (kinematic) | **Safety-case numbers open-loop cannot provide**: collision 17.8% (off 40.0%, heuristic 13.3%, QP 0/15), route completion 37.8%, safe hold 44.4%, intervention 0.505 (`experiments/carla_metrics_multiseed.json`) |
 
 **Scenario tags** (for per-scenario analysis):
 - `high_speed` (ego > 15 m/s at any T)
@@ -168,18 +173,19 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 - ✅ 20-agent synthetic checker: **37 ms** (`test_performance`)
 
 ### Experiment Status
-- ✅ B2 (ASP-constrained corrector) end-to-end — shipped S14/S15; warm A/B fix parity 0.50 = 0.50 (`calibration_qp.json`, `replay_warm_qp.json`)
+- ✅ B2 (ASP-constrained corrector) end-to-end — shipped S14/S15; warm A/B fix parity measured on the S29 code: `calibration_s29_qp.json` 0.50 = 0.50 and `replay_warm_qp_s29.json` 0.60 = 0.60 (legacy S18 artifacts retained)
 - ✅ A1 full constraint set + bound-family analog A2/A3 — shipped S14-S17 (`qp_ablation.json`)
 - ✅ Constraint emission coverage — all rule families emit ≥1 constraint atom or carry a documented exemption (`test_constraint_emission.py`)
-- ✅ QP feasibility rate across scenes — measured; `projection_cycle` ceiling traced to emission coverage (P-23)
-- ⬜ A4 no re-validation, A6 slack weights, A7 stale-constraint cache, B3 oracle
-- ✅ CARLA closed-loop safety-case metrics (D3) — DONE 2026-10-22: 15-run matrix, intervention 0.518, collision 13.3% off vs 0% shielded (`experiments/carla_metrics.json`)
+- ✅ QP feasibility rate across scenes — measured; P-23 frozen as a geometric impossibility boundary, not an emission gap (`p23_conjunctive_diagnostic.json`; proof in `implementation_plan_p23.md`)
+- ✅ **A4 no re-validation** — done S30: `qp_ablation_a4.json`, 8/8 unsafe raw solves returned, 0/8 actually safe, false-fix 1.00. Re-validation is load-bearing.
+- ⬜ A6 slack weights, A7 stale-constraint cache, B3 oracle
+- ✅ CARLA closed-loop safety-case metrics (D3) — 15-run S24 pilot frozen (`experiments/carla_metrics.json`); S30 seed-1/2/3 matrix in `experiments/carla_metrics_multiseed.json` (see `docs/carla_harness.md`)
 
 ### Unsupported Claims (would require new evidence)
 - ❌ "ASP correction reduces collisions by X%" — needs B2 measurement
 - ❌ "Constraint-based correction is faster" — needs B2 latency
-- ❌ "Symbolic re-validation catches Y% of optimizer failures" — needs A4
-- ✅ "CARLA closed-loop intervention rate is Z" — D3 done: measured 0.518 (single seed, kinematic actors; `experiments/carla_metrics.json`)
+- ✅ "Symbolic re-validation catches optimizer failures" — A4 done S30: 8/8 raw candidates unsafe, false-fix 1.00 (`qp_ablation_a4.json`)
+- ✅ "CARLA closed-loop intervention rate is Z" — 45-run matrix: 0.505 (seeds 1-3; kinematic actors, lane engine; `experiments/carla_metrics_multiseed.json`)
 
 ---
 
@@ -192,7 +198,7 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 | **Multi-step consequences** | Not observed | Observed |
 | **Metrics** | L2, rule violations, fix rate | Violations/mile, interventions, min TTC |
 | **Safety case strength** | "Layer flags/corrects logged plans" | "Layer prevents accidents in sim" |
-| **Status** | **Implemented, evidence collected** | **Implemented 2026-10-22 (P-25): bridge + S1-S5 scenarios + frozen 15-run matrix (`experiments/carla_metrics.json`, caveats in `docs/carla_harness.md`)** |
+| **Status** | **Implemented, evidence collected** | **Implemented 2026-10-22 (P-25), extended 2026-10-31 (S30): bridge + S1-S5 scenarios + 45-run multi-seed matrix (`experiments/carla_metrics_multiseed.json`; S24 15-run pilot frozen; caveats in `docs/carla_harness.md`)** |
 
 **Recommendation**: Publish open-loop evidence (D1 + ablation table) as primary contribution. Closed-loop is now implemented as a single-seed lane-engine pilot; cite it with the seed, kinematic-actor, and replan-gap caveats. Do not overclaim.
 

@@ -85,8 +85,9 @@ replan wall mean 1395 ms, frame drops 0, give-up 0 on every arm.
 
 ## Caveats (evidence honesty)
 
-- **Single seed**: the frozen matrix is n=15 at seed 1; collision-rate
-  confidence intervals are wide. Seed extension (seeds 2-3) is planned.
+- **Seed coverage**: the S24 pilot is n=15 at seed 1; the S30
+  multi-seed matrix adds seeds 1-3 (45 runs) in the section above.
+  Collision-rate confidence intervals remain wide at n=45.
 - **Kinematic scripted actors**: VRUs and NPCs are kinematic, so the S4
   off arm drives through the walker with no collision event; S4's
   evidence is shield-hold behavior, not collision rate. S3/S5 NPCs do
@@ -222,6 +223,69 @@ segment direction; (b) junction speed cap raised 3.5 -> 5.0 m/s in
 Sync mode freezes simulation time during replans: a 5.3 s corrector
 fixpoint (S3/S5 adversarial geometry) charges wall cost but zero sim
 time; the reported `replan_wall_ms_mean` includes those decision pauses.
+
+## S30 multi-seed matrix (seeds 1-3, 45 runs)
+
+Executed 2026-10-31 on the S29/S30 code (D1-D7 + drift-aware stagnation)
+with the same lane plan engine and scripted scenarios, into a fresh
+`experiments/runs_multiseed/` directory. The frozen S24 pilot
+(`experiments/runs/`, `experiments/carla_metrics.json`) is untouched.
+
+Command:
+```
+python experiments/run_matrix.py --seeds 1,2,3 --scenarios S1,S2,S3,S4,S5 \
+    --engines off,heuristic,qp --plan-engine lane \
+    --log-dir experiments/runs_multiseed
+```
+
+Artifact: `experiments/carla_metrics_multiseed.json` (45 runs).
+Aggregate (all runs): collision 17.8% (8/45), route completion 37.8%
+(17/45), safe hazard hold 44.4% (20/45), stalled 13.3% (6/45),
+intervention 0.505, replan wall mean 437 ms, frame drops 0.
+
+Per engine (15 runs each):
+
+| Engine | Collisions | Collision % | Route completion % | Safe hold % |
+|---|---|---|---|---|
+| off | 6 | 40.0 | 60.0 | 0.0 |
+| heuristic | 2 | 13.3 | 20.0 | 66.7 |
+| qp | 0 | 0.0 | 33.3 | 66.7 |
+
+Collision events (the useful per-run evidence; do not quote the mean
+alone):
+- `S3_1 off`, `S3_2 off`: scripted cut-in (stalled, 0.03 km).
+- `S5_1/2/3 off`: scripted oncoming turn conflict (stalled, ~0.03 km).
+- `S4_3 off`: `static.road` at 5.95 s (`distance_reached`, 0.60 km);
+  not the scripted walker.
+- `S3_2 heuristic`: `static.building` at 135.25 s (wall_cap, 0.194 km).
+- `S4_3 heuristic`: `static.motorcycle` at 37.9 s (stalled, 0.139 km).
+- QP: no collision events in any of the 15 runs.
+
+Per seed (15 runs each): collision 13.3 / 20.0 / 20.0%; route
+completion 46.7 / 33.3 / 33.3%; safe hold 40.0 / 46.7 / 46.7%. The
+seed changes spawn selection (and therefore route geometry); hazard
+choreography is ego-arc-relative.
+
+Status/outcome split (`carla_metrics.py` now emits `by_status`,
+`by_outcome`, `by_scenario_engine`, `by_seed`):
+- `distance_reached`: 18 runs by status; 1 collided (the S4_3 off
+  static-road event), so 17 are route-completed outcomes (37.8% of 45).
+- `wall_cap`: 21 runs, 1 collision (4.8%) — the S3_2 heuristic
+  static-building event; 20 are safe hazard holds by construction.
+- `stalled`: 6 runs, all collided.
+
+`violations_per_mile` is only meaningful per status/run: distance
+reached 127.4, stalled 1068.2, wall-cap holds ~5.3e7 (tiny sim
+distances). The 45-run aggregate mean (2.46e7) is an artifact of
+0.00-0.03 km holds and must not be quoted as a headline.
+
+Caveats carried forward: lane plan engine (neural plan still OOD),
+kinematic scripted actors, single rule version per matrix, seed
+variation is spawn-based, wall_cap means survival of the scripted
+hazard rather than route completion, and static-environment collisions
+are controller/route events, not shield-vs-hazard failures. The QP
+0/15 result is strong but small-n; the multi-seed matrix is the current
+behavioral evidence, not a deployment claim.
 
 ## Visible window (S23)
 

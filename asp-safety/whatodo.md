@@ -11,7 +11,9 @@
 > CARLA matrix (seeds 2-3), P-13 nav/ego remainder, and P-26 (Epic
 > window, backlogged). S28 (2026-10-28): corrector audit D1-D7
 > implemented. S29: drift-aware stagnation + tail-rigid lane keeping;
-> 134 tests green.
+> 134 tests green. S30 (2026-10-31): warm S29 refresh, A4
+> no-revalidation, P-23 frozen, 45-run CARLA matrix; 135 tests green;
+> QP 0/15 collisions vs off 6/15.
 > Official baseline: GT 0.3 / pred 0.2 / fixed 0.5 / L2 10.18 (warm;
 > experiments/calibration_baseline.json; cold was GT 0.5 / pred 0.1 /
 > fixed 0.7 / L2 11.54; pre-agent v1 was GT 0.90 / pred 0.00 /
@@ -20,7 +22,7 @@
 > Canonical env: conda `asp-safety` (py3.10, torch 2.1.0+cu118, clingo 5.7.1). Data: `C:/data/sets/nuscenes`.
 > Sources of truth: `session.md` (what's done), `futuretodoist.md` (backlog IDs),
 > `experiments/*.json` + verdict `.md` files (measured numbers).
-> Verify everything with: `pytest` (134), `python tests/test_all.py` (7/7),
+> Verify everything with: `pytest` (135), `python tests/test_all.py` (7/7),
 > `python tests/test_rules.py` (14), perf budgets (bare <50 ms, 20-agent <100 ms).
 
 ## Operating rules for agents
@@ -383,3 +385,24 @@ hit projection_cycle at round 2+ → ceiling is EMISSION COVERAGE.
 Next: multi-seed CARLA matrix (seeds 2-3, 45-row), then P-13
 remainder. Full ledger: session.md S27.
 session.md S26.
+
+## Day log 2026-10-31 (S30 � warm refresh, A4, P-23 freeze, CARLA 45-run)
+
+- Phase 1 warm S29: calibration fixed 0.50 = 0.50 (corrector
+  2407/2588 ms); tracked replay 0.50 -> 0.60 both engines
+  (corrector 3199/3645 ms, -52.6%/-51.0%). Artifacts:
+  experiments/calibration_s29_*.json, replay_warm_*_s29.json.
+- A4: qp_norevalid returned 8/8 candidates, 0/8 safe, false-fix 1.00
+  (experiments/qp_ablation_a4.json). Re-validation is load-bearing.
+- P-23 diagnostic: X+Y conjunction in scenes 0,2,6; empty intersection
+  only scene 6 T=2,3; single-axis counterfactuals add no fix.
+  P-23 frozen with the three-step geometric proof
+  (docs/implementation_plan_p23.md; report failure analysis).
+- CARLA matrix: seeds 1-3 x S1-S5 x off/heuristic/qp = 45 runs
+  (experiments/runs_multiseed; carla_metrics_multiseed.json).
+  collision 17.8% (off 40.0%, heuristic 13.3%, QP 0/15); route
+  completion 37.8%; safe hazard hold 44.4%; stalled 13.3%;
+  intervention 0.505; replan wall 437 ms.
+- Verification: pytest 135 passed, test_all 7/7, perf 2/2 (server off).
+- Next: P-13 nav/ego remainder; PR-3 culling headroom. P-26 remains
+  backlogged (>=8 GB GPU).

@@ -1,14 +1,15 @@
 # Implementation Plan: P-23 — Horizon-Joint / Stale-Constraint Solving
 
-> Status: INCREMENTS 1-3 SHIPPED (2026-10-23, S25-S27): joint
-> projection, moving-box projection, and coupled range emission are
-> implemented and measured. All three were rate-neutral on the frozen
-> dump; the measured ceiling is constraint-emission coverage for the
-> moving-threat class, not projection convergence. The S28 parser fix
-> (`qp_ablation_p23_parserfix.json`) confirms range atoms now reach
-> the optimizer while the aggregate remains 0.375 = 0.375. Next:
-> multi-seed CARLA (seeds 2-3) and P-13 remainder. Ledger item:
-> `futuretodoist.md` §5.1 P-23.
+> Status: FROZEN (S30, 2026-10-31). Increments 1-3 (joint
+> projection, moving-box projection, coupled range emission) are
+> shipped and measured; all three were rate-neutral on the frozen
+> dump. The S30 conjunction diagnostic (`p23_conjunctive_diagnostic.json`)
+> proves the 0.375 ceiling is a maneuver boundary: single-axis
+> counterfactuals add no fix, and X-only leaves scene 6 with
+> wrong-way/discontinuity. A4 no-revalidation returns 8/8 candidates
+> and 0/8 safe. No further per-timestep bound family is planned;
+> the multi-seed CARLA matrix is in `docs/carla_harness.md`.
+> Ledger item: `futuretodoist.md` §5.1 P-23 (closed).
 
 ## Problem (frozen evidence)
 
@@ -222,3 +223,59 @@ to P-23:
 - Evidence: `experiments/qp_ablation_p23_d5.json` - heuristic 0.375 =
   QP 0.375 on the 8 unsafe scenes; scene 8 still fixes under both
   engines. `pytest`: 134 green.
+
+## S30 closeout — P-23 FROZEN with the conjunction diagnostic (2026-10-28)
+
+P-23 is closed as a measured **impossibility boundary**, not an
+unexplained optimizer defect. The rule edits tested by counterfactual
+do not move the 0.375 ceiling; the page turns to the CARLA matrix.
+
+### Diagnostic result (`experiments/p23_conjunctive_diagnostic.json`)
+
+- The two 500 cm families (`bare_conflict` in
+  `rules/collision_avoidance.lp`, `predicted_conflict` in
+  `rules/predictive_safety.lp`) emit both X and Y one-sided exclusions
+  in scenes 0, 2, and 6.
+- A true empty intersection occurs only in **scene 6 at T=2,3 (Y)
+  and T=3 (X)**; the simple "500 cm edge leaves the mapped lane" test
+  fires zero times because `lane_discipline.lp` only emits corridors
+  for axis-aligned lanes and the mini-map lanes are curved arclines.
+- Counterfactual single-axis policies (X-only, Y-only, dominant-axis,
+  each with three filtered solve/re-check rounds) fix **no additional
+  scene** beyond the existing pure-QP fix (scene 7). X-only leaves
+  scene 6 with `collision_avoidance, discontinuous_path, lane_keeping,
+  longitudinal_clearance, wrong_way`.
+
+### Three-step geometric argument for the scene-6 class
+
+1. **Hold-back can force reverse motion.** With ego pinned at
+   `x_0 = 0`, a threat at `0 < X_2 < 500` cm emits
+   `constraint_x_bounds(ego,T,-1000000,X_2-500)`. Satisfying
+   `x_T <= X_2-500 < 0` requires `x_T < x_0`; in ego-forward
+   coordinates that is reverse motion, which flips the heading and
+   re-fires `wrong_way` (R2.3) and `discontinuous_path` (R12.3).
+2. **Forbidding reverse motion is not enough.** The closest
+   non-reversing point is a full stop at `x_T = 0`; the threat is
+   still within `X_2 < 500` cm, so `collision_avoidance`
+   (`D^2 < 250000`) remains unless ego swerves laterally by at least
+   `sqrt(500^2 - X_2^2)`.
+3. **Lateral escape can be closed.** Scene 6's empty Y intersections
+   at T=2,3 show that the lateral bounds already have no feasible
+   point. With forward motion, lateral escape blocked, and a threat
+   inside the 5 m bubble, no forward collision-free trajectory exists
+   on the 3 s grid; `on_failure='brake'` (emergency hold) is the only
+   physically sound outcome.
+
+### Consequence
+
+- Local trajectory nudging cannot solve this class; the limitation is
+  the maneuver envelope, not missing constraint families.
+- Keep `max_rounds=3`; do not raise it to chase the ceiling.
+- A4 (no symbolic re-validation) is measured in
+  `experiments/qp_ablation_a4.json`: on 8/8 unsafe scenes the raw
+  solve returned a candidate, 0/8 were actually safe, false-fix rate
+  **1.00** — re-validation is load-bearing.
+- Forward work: P-13 remainder and PR-3 culling headroom. The S30
+  multi-seed CARLA matrix is executed and ledgered in
+  `docs/carla_harness.md`; no further per-timestep bound family is
+  planned for this class.

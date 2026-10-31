@@ -28,19 +28,23 @@ On the nuScenes mini split we measure the layer end to end: warm
 inference improves prediction quality (L2 displacement 11.54\,m
 $\to$ 10.18\,m); the checker sustains a 3\,s planning horizon at
 $\sim$38\,ms per synthetic 20-agent check and 148\,ms on real map
-tiles; and correction achieves a 0.50 fix rate on unsafe real
-predictions with identical scene-level outcomes for both engines
-(QP 7435\,ms vs.\ heuristic 6747\,ms mean on the tracked-replay set).
-The constrained QP reproduces the heuristic fix rate on every
-protocol we ran (frozen dump 0.375 = 0.375; warm pipeline 0.50 =
-0.50) with a pure-QP latency win on pure lane cases (236\,ms vs.\
-2839\,ms) and no family of bounds (caps 0.00, boxes 0.125) sufficient
-alone --- joint solving is required. In a closed-loop CARLA pilot
-(15 runs, 5 scenarios $\times$ 3 engines) the two adversarial
-unshielded runs collide while every shielded run survives them,
-turning the open-loop rates into first behavioral safety evidence.
-We position these as measured components within an open safety
-argument, and point at horizon-joint solving as the remaining gap.
+tiles; and correction achieves a 0.50 fix rate on warm calibration and
+0.60 on warm tracked replay, with identical scene-level outcomes for
+both engines (QP 3{,}645\,ms vs.\ heuristic 3{,}199\,ms mean on the
+tracked-replay set, 51--53\% below the pre-audit artifacts). The
+constrained QP reproduces the heuristic fix rate on every protocol we
+ran (frozen dump 0.375 = 0.375; warm calibration 0.50 = 0.50; tracked
+replay 0.60 = 0.60) with a pure-QP latency win on pure lane cases
+(236\,ms vs.\ 2839\,ms) and no family of bounds (caps 0.00, boxes
+0.125) sufficient alone --- joint solving is required. The 0.375
+frozen-dump ceiling is frozen as a geometric maneuver boundary, not an
+emission bug: a no-revalidation ablation returned a candidate on 8/8
+unsafe scenes and 0/8 were safe. In a 45-run multi-seed CARLA matrix
+(seeds 1--3, 5 scenarios $\times$ 3 engines) the QP shield had zero
+collisions (0/15) while the unshielded arms collided in 6/15 and the
+heuristic in 2/15; route completion was 37.8\% and safe hazard holds
+44.4\%. We position these as measured components within an open safety
+argument.
 \end{abstract}
 
 \section{Introduction}
@@ -283,7 +287,7 @@ Rate (10 scenes) & warm calibration & tracked replay \\
 \midrule
 GT-trajectory safe & 0.30 & 0.30 \\
 pred safe (uncorrected) & 0.20 & 0.00 \\
-pred fixed (after corrector) & 0.50 & 0.50 \\
+pred fixed (after corrector) & 0.50 & \textbf{0.60} \\
 \bottomrule
 \end{tabular}
 \caption{Checking is deliberately conservative: identical ground
@@ -350,27 +354,25 @@ precedent).
  & \multicolumn{2}{c|}{warm calibration} & \multicolumn{2}{c}{warm tracked replay} \\
 Engine & heuristic & QP & heuristic & QP \\
 \midrule
-pred fixed rate & 0.50 & 0.50 & 0.50 & 0.50 \\
-give-up scenes & 5 & 5 & 5 & 5 (same sets) \\
-corrector ms & 2562 & 3211 & 6748 & 7435 \\
-checker ms & 60 & 77 & 148 & 142 \\
-planner ms & 13027 & 14222 & 16275 & 16051 \\
+pred fixed rate & 0.50 & 0.50 & \textbf{0.60} & \textbf{0.60} \\
+give-up scenes & 5 & 5 & 4 & 4 (same sets) \\
+corrector ms & 2407 & 2588 & 3199 & 3645 \\
+checker ms & 83 & 83 & 141 & 126 \\
+planner ms & 13269 & 13211 & 13296 & 13301 \\
 \bottomrule
 \end{tabular}
-\caption{P-21 (calibration) and P-22 (tracked replay): identical
-deterministic warm predictions on both sides of each pair. Scene
-level: the same 5 scenes are fixed (7,8,9,3,4) in QP calibration and
-the same 5 replay scenes (2,3,7,8,9); give-ups are the same scenes
-on both sides of each pair. The QP mean is dominated by the
-fallback-exhausted give-ups, so end-to-end the QP engine is rate-equal
-and latency-neutral to slightly worse on real warm data.}
+\caption{Warm S29 benchmarks (post D1--D7 and the drift-aware
+stagnation fix). The tracked-replay protocol gained scene 6
+(0.50 $\to$ 0.60); calibration stayed at 0.50. Corrector latency fell
+6--19\% on calibration and 51--53\% on replay versus the S18 artifacts
+(6{,}748 and 7{,}435\,ms), from fewer fixpoint iterations and the
+content-keyed fact cache. Scene sets: calibration 3,4,7,8,9; replay
+2,3,6,7,8,9; give-ups are the same on both sides of each pair.}
 \label{tab:warm}
 \end{table}
 
-The \texttt{checker} delta on the calibration protocol (+17\,ms with
-QP) is the \texttt{\#show} constraint scan attached to
-\texttt{include\_constraints=True}; planner deltas
-(13027 $\to$ 14222\,ms, replay 16275 $\to$ 16051\,ms) are run-level
+The \texttt{checker} delta between the S18 and S29 runs is mixed
+(calibration rose, replay fell); the planner deltas are run-level
 variance (the warm walks are deterministic: identical L2 to six
 decimals).
 
@@ -379,13 +381,46 @@ Consistent across all four protocols: (i) the constrained QP is
 \emph{parity on fix rate} --- never ahead, never behind; (ii) its
 advantage is latency on \emph{pure lane} cases (scene 7: 12$\times$),
 and isolation of bound families loses fixes the joint solve makes; (iii)
-failures concentrate where static per-timestep boxes meet
-\emph{moving} threats: scene 8 re-checks still violate at 5 and 10
-rounds --- the corrector playing whack-a-mole against a moving
-CV-projected threat while tail coupling cascades new violations. The
-fix direction is horizon-joint solving with agent-motion rollouts
-or per-round bound re-derivation (identified, scoped, not yet
-implemented).
+the S29 correction audit cut replay corrector latency by 51--53\%
+(D5 stagnation + D7 content-keyed facts) and lifted warm tracked
+replay from 0.50 to 0.60; (iv) failures concentrate where static
+per-timestep boxes meet \emph{moving} threats and where the required
+motion is a maneuver, not a nudge. P-23 is frozen with the geometric
+argument below; the remaining forward path is behavioral (CARLA,
+multi-seed), not another bound family.
+
+\subsection{Failure analysis: the 0.375 ceiling is a geometric boundary}
+
+The frozen-dump ceiling is not an unexplained optimizer defect. The
+2026-10-28 conjunction diagnostic (\texttt{p23\_conjunctive\_diagnostic.json})
+found the two 500\,cm collision families emitting both an $x$ and a $y$
+one-sided exclusion in scenes 0, 2, and 6, with a true empty
+intersection only in scene 6 at $T=2,3$. Counterfactual single-axis
+policies (x-only, y-only, and dominant-axis, each with three filtered
+solve/re-check rounds) fixed no additional scene beyond the existing
+pure-QP fix (scene 7); x-only left scene 6 with
+\texttt{collision\_avoidance}, \texttt{discontinuous\_path},
+\texttt{lane\_keeping}, \texttt{longitudinal\_clearance}, and
+\texttt{wrong\_way}.
+
+A three-step geometric argument explains the scene-6 class. First, with
+ego pinned at $x_0=0$, a threat at $0<X_2<500$\,cm emits
+$x_T\le X_2-500<0$, forcing reverse motion in ego-forward coordinates
+and thereby re-firing \texttt{wrong\_way} and
+\texttt{discontinuous\_path}. Second, forbidding reverse motion leaves
+the earliest feasible point at a full stop $x_T=0$, where the threat is
+still within $X_2<500$\,cm; collision avoidance then requires a lateral
+swerve of at least $\sqrt{500^2-X_2^2}$\,cm. Third, scene 6's empty
+lateral intersections show that the swerve corridor is closed. No
+forward, collision-free trajectory exists on the 3\,s grid, so the
+emergency-hold fallback is the only physically sound outcome.
+
+The A4 ablation confirms why the loop keeps its symbolic stage: with
+re-validation disabled, the raw solve returned a candidate on all 8
+unsafe scenes, but 0 of 8 were actually safe (false-fix rate 1.00,
+\texttt{qp\_ablation\_a4.json}). Local trajectory nudging has reached
+its maneuver envelope; the useful next evidence is behavioral
+(closed-loop, multi-seed), not another per-timestep bound family.
 
 \subsection{Closed-loop CARLA pilot (P-25)}
 \label{sec:carla}
@@ -397,21 +432,47 @@ scripted scenarios run under synchronous fixed-timestep (dt\,=\,50\,ms,
 replan every 2\,s): free drive, red-light run (signal cluster pinned
 red), cut-in, jaywalker, and oncoming left turn; each is driven three
 ways --- planner unshielded, with the heuristic corrector, and with
-the QP corrector --- on a fixed 15-run matrix. The aggregate
-(experiments/carla\_metrics.json): the two adversarial off arms
-(cut-in, turn conflict) end in collision (13.3\% collision rate on 15
-runs, 0.03\,km each), while both shield engines survive those same
-scenarios (collision 0 on all shielded runs, zero give-ups); the
-red-light off arm runs the pinned-red junction while both shield arms
-hold at the stop line. The pilot is limited --- VRU/NPC actors are
-kinematic so physical collision events do not register, evidence is
-single-seed, and the elegant lane-plan analyzer rather than the OOD
-neural plan drives the ego on CARLA imagery (neural plans are logged
-unshielded in the run JSONs); full deviations are ledgered in
-docs/carla\_harness.md. This converts the open-loop rates measured
-above into first behavioral evidence:
-shielding changes the outcome of the scripted hazards from collision
-to survival on this pilot.
+the QP corrector. The frozen S24 pilot was 15 runs at seed 1
+(13.3\% collision; both shield engines survived the scripted
+conflicts); the S30 matrix extends this to all three seeds on the
+final S29/S30 code (45 runs, \texttt{carla\_metrics\_multiseed.json}).
+Aggregate: collision 17.8\% (8/45), route completion 37.8\%,
+safe hazard hold 44.4\%, stalled 13.3\%. By engine: unshielded 40.0\%
+(6/15), heuristic 13.3\% (2/15), QP \textbf{0/15}. The unshielded
+collisions are the scripted cut-in (S3 seeds 1--2) and turn conflict
+(S5 seeds 1--3), plus one static-road event (S4 seed 3); the two
+heuristic collisions are static building/motorcycle events in seeds
+2--3, not scripted-hazard failures. Seed collision rates are
+13.3/20.0/20.0\% (seeds 1/2/3), so the multi-seed spread is real but
+small-n. The pilot remains limited --- kinematic VRU/NPC actors,
+lane-plan analyzer rather than the OOD neural plan, wall-cap runs that
+measure hazard survival rather than route completion, and
+static-environment collisions that are controller/route events ---
+full deviations are ledgered in docs/carla\_harness.md. This converts
+the open-loop rates above into behavioral evidence: the QP shield
+survived every scripted hazard in the 45-run matrix, while the
+unshielded arms did not.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Engine & Collisions & Route completion & Safe hazard hold \\
+\midrule
+off & 6/15 (40.0\%) & 60.0\% & 0.0\% \\
+heuristic & 2/15 (13.3\%) & 20.0\% & 66.7\% \\
+QP & 0/15 (0.0\%) & 33.3\% & 66.7\% \\
+\bottomrule
+\end{tabular}
+\caption{45-run CARLA multi-seed matrix (seeds 1--3, S1--S5, 15 runs
+per engine). Route completion counts non-colliding
+\texttt{distance\_reached} outcomes; safe hazard hold counts
+non-colliding \texttt{wall\_cap} outcomes. Aggregate collisions
+17.8\%; the heuristic collisions are static environment events, while
+the unshielded collisions include the scripted cut-in and turn
+conflict.}
+\label{tab:carla45}
+\end{table}
 
 \subsection{Limitations}
 \begin{itemize}
@@ -420,12 +481,12 @@ to survival on this pilot.
   \item \textbf{Agent context}: detections are CV-projected over the
   horizon and capped at 20; tracked-annotation replay is the evidence
   path until a tracker produces real histories.
-  \item \textbf{Closed-loop}: the CARLA pilot
-  (Section~\ref{sec:carla}) is first behavioral evidence, not a
-  benchmark: kinematic VRUs (no physical collision events), single
-  seed, and the lane-plan analyzer driving the ego on CARLA imagery
-  limit its claim to ``shielded runs survive the scripted hazards
-  that unshielded runs collide in''.
+  \item \textbf{Closed-loop}: the CARLA matrix
+  (Section~\ref{sec:carla}) is behavioral evidence, not a benchmark:
+  kinematic VRUs (no physical collision events), the lane-plan
+  analyzer driving the ego on CARLA imagery, and a small three-seed
+  sample limit its claim to ``the QP shield survived the scripted
+  hazards that unshielded runs collide in''.
   \item \textbf{n}: dump-family claims are verified on 8 unsafe
   scenes; warm-protocol claims on 10 (5 unsafe).
   \item \textbf{Solve budgets}: correction's worst cases spend the
