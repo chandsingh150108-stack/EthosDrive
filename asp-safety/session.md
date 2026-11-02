@@ -1187,7 +1187,7 @@ was vacuous because `group_cap=0` prevented any trajectory change.
 Checkpoints: S28/S29 committed at `0681b1c`; Phase 1/2 committed at
 `3f1dace`. Test suite at closeout: 135 passed.
 
-### Phase 0/1 — S29 warm benchmarks (GPU)
+### Phase 0/1 ï¿½ S29 warm benchmarks (GPU)
 
 Re-ran the S18 protocols on the S29 code into new dated artifacts:
 `calibration_s29_heuristic.json`, `calibration_s29_qp.json`,
@@ -1201,7 +1201,7 @@ Re-ran the S18 protocols on the S29 code into new dated artifacts:
   source; no profiling was done. Calibration checker rose, replay
   checker fell; reported as measured, not attributed.
 
-### Phase 2 — A4 and P-23 conjunction diagnostic (GPU-free)
+### Phase 2 ï¿½ A4 and P-23 conjunction diagnostic (GPU-free)
 
 - `CorrectorQP(revalidate=True)` opt-in flag added; default behavior
   unchanged. Test `test_qp_revalidate_flag_skips_check` pins the
@@ -1221,7 +1221,7 @@ Re-ran the S18 protocols on the S29 code into new dated artifacts:
   Recorded in `docs/implementation_plan_p23.md`, report failure
   analysis, and evaluation design.
 
-### Phase 5 — CARLA multi-seed matrix (45 runs)
+### Phase 5 ï¿½ CARLA multi-seed matrix (45 runs)
 
 - Extended `experiments/carla_metrics.py` with outcome classification
   (`route_completed` / `safe_hazard_hold` / `collision` / `stalled`),
@@ -1245,7 +1245,7 @@ Re-ran the S18 protocols on the S29 code into new dated artifacts:
 - Artifact: `experiments/carla_metrics_multiseed.json`; caveats and
   per-run table in `docs/carla_harness.md`.
 
-### Phase 6 — verification and docs
+### Phase 6 ï¿½ verification and docs
 
 - CARLA server killed; `pytest -q`: **135 passed**; `test_all.py`
   7/7; `test_performance.py` 2/2. The earlier full-suite run hit the
@@ -1255,3 +1255,69 @@ Re-ran the S18 protocols on the S29 code into new dated artifacts:
   `docs/evaluation_design_asp_correction.md`, `docs/carla_harness.md`,
   `paper/report.tex`, `whatodo.md`, `futuretodoist.md`,
   `docs/test_coverage.md`, `README.md`.
+
+## S31. Open-item closeout: P-13, P-8/PR-3 headroom, RQ-5 (2026-11-01)
+
+### P-13 â€” nav-command + ego-status
+
+- Reconciled the command layout from the upstream converter
+  (`nuscenes_converter.py`): `[1,0,0]=Right`, `[0,1,0]=Left`,
+  `[0,0,1]=Straight`; `decoder.py` selects the head by argmax. Fixed
+  the stale `[straight,left,right]` comments in `neural_planner.py`.
+- `experiments/cmd_sweep.py` gained a warm N-2 mode (default; `--cold`
+  reproduces the old sweep) and JSON output. 10-scene CUDA sweep:
+  means cmd0 10.18 / cmd1 10.93 / cmd2 9.80; wins cmd0 7, cmd1 0,
+  cmd2 3; expected-layout matches 3/10. Warm inference did not sharpen
+  head selection (the one left-turn scene is won by cmd0), so the
+  default `[1,0,0]` is kept for baseline provenance.
+  Artifacts: `experiments/cmd_sweep_warm_results.md`,
+  `experiments/cmd_sweep_warm.json`.
+- Documented `estimate_ego_status` observability (planar vx/vy at
+  indices 6,7 only; rest zero; dt<=0 -> zeros; cold ignores it) in
+  `docs/data_contracts.md` Â§2a, `docs/api_reference.md`,
+  `docs/sparsedrive_integration.md`.
+
+### P-8/PR-3 â€” corrector headroom + fail-safe timeout
+
+- `TrajectoryCorrector.last_stats` / `CorrectorQP.last_stats`
+  (iterations/checks/group_counts/elapsed_ms; rounds/status).
+  `ablate_corrector.py --group-cap` and `replay_eval.py --group-cap`
+  plus `per_scene` rows.
+- Optional `TrajectoryChecker(timeout_s=...)` using
+  `ctrl.solve(..., async_=True)` + `handle.wait(timeout)` (not a
+  Control flag). On timeout a `solver_timeout` sentinel
+  (`type=violation`, time=1) makes the verdict unsafe; both correctors
+  short-circuit to `on_failure` (`SolverTimeoutError(RuntimeError)` or
+  flagged brake hold), so the timeout cannot multiply across
+  iterations/rounds. Default `None` preserves frozen results.
+- group_cap sweep (new artifacts `qp_ablation_groupcap{40,20,12}.json`,
+  `replay_warm_heuristic_s31_cap{40,20,12}.json`):
+  cold dump 3/8 at every cap; warm replay 6/10 at 40 and 12, but
+  **0.50 at 20 (loses Scene 6)**. Non-monotone and cap-12 sits exactly
+  on the per-group cap for Scenes 6/7, so `group_cap: 40` stays.
+  Verdict: `experiments/corrector_headroom_verdict.md`.
+- Tests: `test_solver_timeout_is_fail_safe`,
+  `test_solver_timeout_terminal_contracts`,
+  `test_corrector_records_stats` (3 new).
+
+### RQ-5 â€” decomposition + annotations
+
+- `TrajectoryChecker.check` delegates to `_validate_trajectory`,
+  `_build_context_facts`, `_solve`.
+- `TrajectoryCorrector.correct` delegates to `_advisory_entries`,
+  `_stagnation_break`, `_apply_grouped`. Public signatures and behavior
+  unchanged; large rule-fact builders left untouched by scope.
+
+### Verification
+
+- `pytest tests -q`: first run 137 passed + 1 perf-budget flake
+  (52.6 ms > 50; the known load-sensitive gate); that file standalone
+  2/2; clean rerun **138 passed** (217.83 s). `test_all.py` 7/7;
+  `test_rules.py` all pass.
+- flake8 syntax/undefined gate clean on touched files; touched
+  experiment/test files clean at `--max-line-length=90` (checker's one
+  pre-existing 91-char docstring line wrapped).
+- Docs/ledgers updated: README, whatodo, futuretodoist, session,
+  test_coverage, testdoc, repository_deep_dive, api_reference,
+  data_contracts, sparsedrive_integration, conventions,
+  rule_divergences.

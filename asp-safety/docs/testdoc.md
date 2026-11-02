@@ -75,6 +75,10 @@ python tests/test_corrector.py
   cycles break via cycle-maximum drift at stride `p`; a legacy
   point-only subclass pins the divergent branch; period-3 bounded
   cycles remain allowed to resolve (scene 8).
+- S31: a timed-out solve is fail-safe (`solver_timeout` sentinel,
+  `SolverTimeoutError` on `'raise'`, flagged hold on `'brake'`), both
+  correctors short-circuit it, and `last_stats` records iterations/
+  checks/group counts.
 
 **What it demonstrates:** The fixpoint loop converges on the canonical speed
 case and is a no-op when already safe, with honest failure modes and
@@ -335,3 +339,19 @@ T=0, it re-validates through ASP after updating, and it falls back
 to the heuristic with a flagged head entry; the fallback never sees
 `include_constraints`/`include_internal` (legacy 2-tuple contract
 preserved by a pinned test).
+
+---
+
+## 15. S31 fail-safe timeout + stats (`tests/test_corrector.py`)
+
+**What we are doing:** `TrajectoryChecker(timeout_s=1e-9)` must return
+unsafe with a `solver_timeout` sentinel (2- and 3-tuple forms); with
+`on_failure='brake'` both correctors return a flagged
+`emergency_hold_uncorrectable` hold after one check (no fixpoint /
+round multiplication); with `'raise'` they raise `SolverTimeoutError`
+(a `RuntimeError` subclass). `last_stats` records iterations, checks,
+group counts and elapsed ms.
+
+**What it demonstrates:** A timed-out solve can never be reported as
+safe and cannot burn the correction budget; existing callers that catch
+`RuntimeError` keep working.

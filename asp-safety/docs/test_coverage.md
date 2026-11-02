@@ -9,10 +9,12 @@ assertion under `tests/`.
 
 ## Headline
 
-- 135 tests green (collected 2026-10-31): 117 fast (Clingo, no GPU;
-  104 baseline + 10 S28 + 2 S29 + 1 A4) + 8 sparse_drive + 7 pipeline
-  + 1 `test_all_components()` (RQ-6 pytest entry) + 2 P-23 regression
-  tests in `test_qp_feasibility.py`. S13-S17 contributed 26:
+- 138 tests green (collected 2026-11-01): 120 fast (Clingo, no GPU;
+  104 baseline + 10 S28 + 2 S29 + 1 A4 + 3 S31 timeout/stats) + 8
+  sparse_drive + 7 pipeline + 1 `test_all_components()` (RQ-6 pytest
+  entry) + 2 P-23 regression tests in `test_qp_feasibility.py`.
+  S31 added the fail-safe timeout contract, terminal-contract and
+  `last_stats` tests. S13-S17 contributed 26:
   `test_constraint_emission.py` (12), `test_qp_feasibility.py`
   (13, incl. bound-family + one-sided pins),
   `test_pipeline_corrector_modes` (1, in pipeline file). S30 added the
@@ -48,7 +50,7 @@ assertion under `tests/`.
 | R14 environment | wet, headlights, visibility (+weather variants) | caps via weather dict |
 | R15 complex | platoon x2, merge, wave, multiway | merge order is a labeled heuristic |
 | Checker | shape/cull/warnings/times/determinism/aliasing/duplicates/conflict-cull/static-cache invalidation | edges file |
-| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation/drift, lane tail, safe-following tail | 14 tests |
+| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation/drift, lane tail, safe-following tail, solver-timeout fail-safe + terminal contracts, `last_stats` | 17 tests |
 | Constraints | contract, head-coverage self-check, R1-R5/R6.5/R12/R13 firing+emission, exemption pin | emission file (S13) |
 | QP corrector | exact v_max/a_max/box/spring projections, fail-loud, safe passthrough, speed+red re-validation, bounds families (full/caps/boxes), one-sided hold-back, joint-feasibility cycle, range corridor, disjoint/wide range, t-1 accel lookup, boxes-range filter | test_qp_feasibility.py (S14-S17 + P-23 + S28) |
 | Loader | placeholder schema/determinism/hostile-9/reachable-red | real path via calibration |
@@ -56,6 +58,14 @@ assertion under `tests/`.
 | Planner | shapes/golden/fail-loud/STEP_DT/determinism/temporal/status | GPU paths via harnesses |
 | Pipeline | run/batch/red-E2E/detections/errors/raise/timing/modes | real inference (slow); `corrector_mode` pin S15 |
 | Perf | bare <50 ms (best-of-5 min, two-tier breach retry; runs FIRST via tests/conftest.py cold-machine ordering) | 3 hardenings; full-suite flake fixed 2026-10-21 |
+
+## S31 open-item closeout
+
+- P-13 warm nav-command sweep: `experiments/cmd_sweep_warm_results.md`
+  (no consistent physical mapping; default `[1,0,0]` kept).
+- P-8/PR-3: fail-safe `solver_timeout` + `SolverTimeoutError`; no
+  robust lower `group_cap` (`experiments/corrector_headroom_verdict.md`).
+- RQ-5: `check()`/`correct()` decomposed into annotated private helpers.
 
 ## Known gaps (not coverage debt)
 

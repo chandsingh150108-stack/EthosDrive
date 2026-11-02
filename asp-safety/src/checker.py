@@ -11,12 +11,17 @@ Clingo only supports integer arithmetic; no floats or sqrt.
 import clingo
 import hashlib
 import numpy as np
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional, Any, Tuple
 from pathlib import Path
 
 # Scale factor for converting meters to integers for Clingo
 # 100 means centimeter precision
 SCALE_FACTOR = 100
+
+# Finding name emitted when solve() exceeds the configured timeout.
+# It is a sentinel, not a catalog rule: type "violation" makes the
+# verdict unsafe so a timeout can never be reported as safe.
+SOLVER_TIMEOUT_RULE = "solver_timeout"
 
 
 class _FactBatcher:
@@ -94,7 +99,8 @@ class TrajectoryChecker:
     """
     
     def __init__(self, rules_dir: str = "rules",
-                 max_agent_range_m: float = 150.0):
+                 max_agent_range_m: float = 150.0,
+                 timeout_s: Optional[float] = None):
         """Initialize the checker.
 
         Args:
@@ -102,6 +108,11 @@ class TrajectoryChecker:
             max_agent_range_m: Cull radius for tracked agents (GAP-10).
                 Agents farther than this from ego at T=0 are skipped
                 so High-impact rules never ground distant VxT pairs.
+            timeout_s: Optional wall-clock budget for solve() (not
+                ground()). On timeout the check returns unsafe with a
+                SOLVER_TIMEOUT_RULE sentinel so callers never treat a
+                timed-out solve as safe. None (default) preserves the
+                unbounded behavior and frozen artifacts.
 
         Raises:
             FileNotFoundError: If rules_dir doesn't exist
@@ -109,6 +120,7 @@ class TrajectoryChecker:
         """
         self.rules_dir = Path(rules_dir)
         self.max_agent_range_m = max_agent_range_m
+        self.timeout_s = timeout_s
 
         if not self.rules_dir.exists():
             raise FileNotFoundError(f"Rules directory not found: {rules_dir}")
@@ -200,8 +212,10 @@ class TrajectoryChecker:
                 
         Returns:
             Tuple of (is_safe, violations) where violations is a list of dicts:
-                {'rule': str, 'vehicle': str, 'time': int} for violation/3
-                {'rule': str, 'vehicle': str, 'vehicle2': str, 'time': int} for violation/4
+                {'rule': str, 'vehicle': str, 'time': int}
+                    for violation/3
+                {'rule': str, 'vehicle': str, 'vehicle2': str,
+                 'time': int} for violation/4
             With include_internal=True, solver-internal arbitration atoms
             are appended too (never count toward unsafe; for threshold
             tuning and the P-6 priority pipeline):
@@ -233,24 +247,12 @@ class TrajectoryChecker:
             violation/hazard/insufficient do) and never appear in the
             violations list.
         """
-        if trajectory.ndim != 2 or trajectory.shape[1] != 2:
-            raise ValueError(
-                f"Expected trajectory shape (T, 2), got {trajectory.shape}"
-            )
-        
-        if trajectory.shape[0] > 6:
-            raise ValueError(
-                f"Maximum 6 timesteps allowed, got {trajectory.shape[0]}"
-            )
-        
+        self._validate_trajectory(trajectory)
+
         # GAP-10 + conflict-aware culling (P-8/PR-3): pre-filter
         # tracked agents outside the cull radius (default 150 m at T=0)
         # so High-impact rules never ground the full VxT product for
-        # distant agents. Distance-only culling drops fast closers a
-        # 160 m agent closing 20 m/s covers 120 m over the horizon --
-        # so an agent is also kept when its endpoint-implied closing
-        # rate would bring it inside the radius within 6 steps.
-        # Malformed/empty entries are skipped (never crash the check).
+        # distant agents. Malformed/empty entries are skipped.
         if other_vehicles:
             other_vehicles = self._cull_agents(trajectory, other_vehicles)
 
@@ -259,19 +261,60 @@ class TrajectoryChecker:
         ctrl = clingo.Control(["--warn=none"])
         self._load_rules_to(ctrl)
         facts = _FactBatcher(ctrl)
+        self._build_context_facts(
+            facts, trajectory, other_vehicles, map_data, traffic_lights,
+            zones, pedestrians, weather, ego_intent, extras)
+        facts.flush()
+        ctrl.ground([("base", [])])
 
-        # Add ego vehicle trajectory
+        violations, constraints = self._solve(
+            ctrl, include_internal, include_constraints)
+        # Warnings (R2.5 advisory) and internal arbitration atoms are
+        # reported but never count toward unsafe; only
+        # violation/hazard/insufficient atoms do.
+        hard = [v for v in violations
+                if v.get("type", "violation") in
+                ("violation", "hazard", "insufficient")]
+        if include_constraints:
+            return (len(hard) == 0, violations,
+                    TrajectoryChecker._group_constraints(constraints))
+        return len(hard) == 0, violations
+
+    def _validate_trajectory(self, trajectory: np.ndarray) -> None:
+        """Validate the (T, 2) trajectory contract (T <= 6)."""
+        if trajectory.ndim != 2 or trajectory.shape[1] != 2:
+            raise ValueError(
+                f"Expected trajectory shape (T, 2), got {trajectory.shape}"
+            )
+        if trajectory.shape[0] > 6:
+            raise ValueError(
+                f"Maximum 6 timesteps allowed, got {trajectory.shape[0]}"
+            )
+
+    def _build_context_facts(
+        self,
+        facts: _FactBatcher,
+        trajectory: np.ndarray,
+        other_vehicles: Optional[List[np.ndarray]],
+        map_data: Optional[Dict],
+        traffic_lights: Optional[Dict],
+        zones: Optional[List[Dict]],
+        pedestrians: Optional[List[Dict]],
+        weather: Optional[Dict],
+        ego_intent: Optional[Dict],
+        extras: Optional[Dict],
+    ) -> None:
+        """Emit ego, agent, map and context facts into the batcher.
+
+        Order matches the historical check() body exactly; demand gates
+        keep the V*T grounding product minimal.
+        """
         self._add_trajectory_to(facts, "ego", trajectory)
-
-        # Add other vehicles
         if other_vehicles:
             for i, veh in enumerate(other_vehicles):
                 self._add_trajectory_to(facts, f"vehicle_{i}", veh)
 
         # Derived proximity facts for R3/R4/R13/R15 (GAP-5).
-        # Demand gates (same pattern as want_conflict below): skip fact
-        # families no rule can consume without their companion inputs,
-        # so the V*T grounding product stays minimal.
         _extra_text = ""
         if extras:
             try:
@@ -284,22 +327,15 @@ class TrajectoryChecker:
             want_approaching='emergency_vehicle' in _extra_text,
             want_rolling=bool((ego_intent or {}).get('lead_vehicle')))
 
-        # Derived conflict facts for R6.3/R7.2/R8.1/R8.2/R10.3 (IF-2):
-        # oncoming agents, time-to-conflict, maneuver durations,
-        # sightlines, lane membership aliases.
+        # Derived conflict facts for R6.3/R7.2/R8.1/R8.2/R10.3 (IF-2).
         self._add_derived_facts_to(
             facts, trajectory, other_vehicles, map_data, ego_intent, extras)
 
-        # Add map data (D7: map facts are loop-invariant during a
-        # corrector fixpoint; reuse the content-keyed block).
+        # Map facts (D7 content-keyed cache) and lane membership.
         if map_data:
             map_text = self._map_facts_text(map_data)
             if map_text:
                 facts.add("base", [], map_text)
-
-        # Python-side lane membership, any segment orientation
-        # (MC-1 option C). Background agents are invariant; only the
-        # ego row is recomputed per check.
         if map_data and map_data.get('lanes'):
             if other_vehicles:
                 agent_text = self._agent_lane_facts_text(
@@ -309,48 +345,36 @@ class TrajectoryChecker:
             self._add_lane_membership_to(
                 facts, {'ego': trajectory}, map_data)
 
-        # Add traffic lights
+        # Context inputs, in the historical order.
         if traffic_lights:
             self._add_traffic_lights_to(facts, traffic_lights)
-
-        # Add zones (R1.3, R11.4, R9.2)
         if zones:
             self._add_zones_to(facts, zones)
-
-        # Add pedestrians/VRUs (R6.5, R9.1, R1.5)
         if pedestrians:
             self._add_pedestrians_to(facts, pedestrians)
-
-        # Add weather/environmental context (R14.x)
         if weather:
             self._add_weather_to(facts, weather)
-
-        # Add ego intent (turns, maneuvers)
         if ego_intent:
             self._add_ego_intent_to(facts, ego_intent)
-
-        # Add extras (custom facts)
         if extras:
             self._add_extras_to(facts, extras)
-            # ASP lane-geometry fallback (perf): the axis-aligned
-            # in_lane/3 clauses ground over every segment x position.
-            # Array trajectories are covered by exact in_lane_fact/3,
-            # so assert the fallback flag only when extras carry
-            # hand-written pos/4 facts that need it.
+            # Only hand-written pos/4 facts need the axis-aligned
+            # in_lane/3 fallback; array trajectories use in_lane_fact/3.
             if 'pos(' in _extra_text:
                 facts.add("base", [], "use_asp_in_lane.")
 
-        # Single parse of all buffered facts, then ground.
-        facts.flush()
-        ctrl.ground([("base", [])])
-        
-        # Solve and collect violations (shown atoms only -- see the
-        # #show block in helpers.lp; keeps the per-solve Python scan
-        # to dozens of atoms instead of thousands of facts).
-        violations = []
+    def _solve(self, ctrl, include_internal: bool,
+               include_constraints: bool) -> Tuple[List[Dict], List[Dict]]:
+        """Ground-complete solve; collect shown findings and constraints.
+
+        A timeout appends the SOLVER_TIMEOUT_RULE sentinel so the caller
+        can never treat a timed-out solve as safe. Only solve() is
+        bounded; ground() is not.
+        """
+        violations: List[Dict] = []
         constraints: List[Dict] = []
 
-        def on_model(model):
+        def on_model(model) -> None:
             for atom in model.symbols(shown=True):
                 entry = TrajectoryChecker._shown_atom_to_dict(
                     atom, include_internal, include_constraints)
@@ -360,18 +384,21 @@ class TrajectoryChecker:
                     else:
                         violations.append(entry)
 
-        ctrl.solve(on_model=on_model)
+        if self.timeout_s is not None and self.timeout_s > 0:
+            with ctrl.solve(on_model=on_model, async_=True) as handle:
+                finished = handle.wait(float(self.timeout_s))
+                if not finished:
+                    handle.cancel()
+                    violations.append({
+                        "rule": SOLVER_TIMEOUT_RULE,
+                        "vehicle": "ego",
+                        "time": 1,
+                        "type": "violation",
+                    })
+        else:
+            ctrl.solve(on_model=on_model)
+        return violations, constraints
 
-        # Warnings (R2.5 advisory) and internal arbitration atoms are
-        # reported but never count toward unsafe; only
-        # violation/hazard/insufficient atoms do.
-        hard = [v for v in violations
-                if v.get("type", "violation") in
-                ("violation", "hazard", "insufficient")]
-        if include_constraints:
-            return len(hard) == 0, violations, TrajectoryChecker._group_constraints(constraints)
-        return len(hard) == 0, violations
-    
     # === Fact addition methods ===
 
     @staticmethod

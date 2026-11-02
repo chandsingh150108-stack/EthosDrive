@@ -111,3 +111,11 @@ Every new `violation/`/`hazard/` head needs a firing test or
 | 45 | Stagnation watched only period-1; S28 state-bytes key did not catch cumulative drift | SUPERSEDED by item 47 |
 | 46 | `_correct_safe_following` scaled only point `t`; now scales the whole tail; map/agent invariant facts use content-keyed caches | NEW (fix), tested (tail shape + cache mutation invalidation) |
 | 47 | Stagnation is drift-aware: period-2 compares cycle-maximum drift (bounded or growing); period-3 only breaks on growing drift/cap to preserve scene 8; lane keeping is tail-rigid | NEW (fix), tested (lane tail, stride alignment, legacy divergent subclass) |
+
+## Corrector headroom (2026-11-01, P-8/PR-3)
+
+| # | Item | Disposition |
+|---|---|---|
+| 48 | `timeout_s` bounds `solve()` only via the async Clingo handle (`--time-limit` is not a `Control` option); timeout emits a `solver_timeout` violation sentinel and both correctors short-circuit to `on_failure` | NEW (fail-safe), tested (`test_solver_timeout_*`) |
+| 49 | `SolverTimeoutError` subclasses `RuntimeError` so existing pipeline/tests that catch `RuntimeError` keep working; `'brake'` still holds | KEEP, tested |
+| 50 | `group_cap` stays 40: cold 3/8 and warm 6/10 parity pass at cap 12, but cap 20 loses Scene 6 (non-monotone) and cap 12 sits exactly on the cap for Scenes 6/7; gain is ~10% mean latency only | KEEP (documented null; `experiments/corrector_headroom_verdict.md`) |

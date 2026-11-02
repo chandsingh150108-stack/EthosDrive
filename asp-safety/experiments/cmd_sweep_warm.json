@@ -1,0 +1,153 @@
+{
+  "warm_predictions": true,
+  "device": "cuda",
+  "scenes": 10,
+  "command_layout": {
+    "0": "right",
+    "1": "left",
+    "2": "straight"
+  },
+  "l2_means": [
+    10.184079999999998,
+    10.92761,
+    9.80443
+  ],
+  "win_counts": [
+    7,
+    0,
+    3
+  ],
+  "expected_matches": 3,
+  "rows": [
+    {
+      "scene": 0,
+      "gt_y3": 3.672593355178833,
+      "intent": "left",
+      "l2": [
+        7.784,
+        9.4167,
+        8.114
+      ],
+      "winner": 0,
+      "expected_cmd": 1,
+      "match_expected": false
+    },
+    {
+      "scene": 1,
+      "gt_y3": -0.09640368074178696,
+      "intent": "straight",
+      "l2": [
+        6.2795,
+        7.5078,
+        6.4272
+      ],
+      "winner": 0,
+      "expected_cmd": 2,
+      "match_expected": false
+    },
+    {
+      "scene": 2,
+      "gt_y3": -1.2517273262346862e-06,
+      "intent": "straight",
+      "l2": [
+        2.3935,
+        2.2687,
+        0.0035
+      ],
+      "winner": 2,
+      "expected_cmd": 2,
+      "match_expected": true
+    },
+    {
+      "scene": 3,
+      "gt_y3": 0.3070572018623352,
+      "intent": "straight",
+      "l2": [
+        11.4102,
+        12.9654,
+        11.9762
+      ],
+      "winner": 0,
+      "expected_cmd": 2,
+      "match_expected": false
+    },
+    {
+      "scene": 4,
+      "gt_y3": -0.003238979959860444,
+      "intent": "straight",
+      "l2": [
+        2.3091,
+        1.4346,
+        0.0051
+      ],
+      "winner": 2,
+      "expected_cmd": 2,
+      "match_expected": true
+    },
+    {
+      "scene": 5,
+      "gt_y3": 0.043624285608530045,
+      "intent": "straight",
+      "l2": [
+        21.3126,
+        22.2588,
+        21.4194
+      ],
+      "winner": 0,
+      "expected_cmd": 2,
+      "match_expected": false
+    },
+    {
+      "scene": 6,
+      "gt_y3": -0.4722216725349426,
+      "intent": "straight",
+      "l2": [
+        8.94,
+        10.2241,
+        8.9998
+      ],
+      "winner": 0,
+      "expected_cmd": 2,
+      "match_expected": false
+    },
+    {
+      "scene": 7,
+      "gt_y3": 0.16216138005256653,
+      "intent": "straight",
+      "l2": [
+        24.6543,
+        26.5975,
+        26.0073
+      ],
+      "winner": 0,
+      "expected_cmd": 2,
+      "match_expected": false
+    },
+    {
+      "scene": 8,
+      "gt_y3": 0.3494308888912201,
+      "intent": "straight",
+      "l2": [
+        13.9836,
+        15.6703,
+        14.5634
+      ],
+      "winner": 0,
+      "expected_cmd": 2,
+      "match_expected": false
+    },
+    {
+      "scene": 9,
+      "gt_y3": -0.05676814541220665,
+      "intent": "straight",
+      "l2": [
+        2.774,
+        0.9322,
+        0.5284
+      ],
+      "winner": 2,
+      "expected_cmd": 2,
+      "match_expected": true
+    }
+  ]
+}

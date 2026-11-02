@@ -29,7 +29,7 @@ def _l2(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.mean(np.linalg.norm(a[:n] - b[:n], axis=1)))
 
 
-def run_ablation(dump_path: str, scenes=None):
+def run_ablation(dump_path: str, scenes=None, group_cap=None):
     base_dir = Path(__file__).parent.parent
     dump = json.loads(Path(dump_path).read_text())
     ids = sorted(dump.keys(), key=int)
@@ -37,7 +37,9 @@ def run_ablation(dump_path: str, scenes=None):
         ids = [str(i) for i in scenes]
 
     checker = TrajectoryChecker(str(base_dir / "rules"))
-    heur = TrajectoryCorrector(checker)
+    heur_params = (None if group_cap is None
+                   else {'group_cap': int(group_cap)})
+    heur = TrajectoryCorrector(checker, params=heur_params)
     qp = CorrectorQP(checker)
     # Bound-family variants run WITHOUT heuristic fallback so the fix
     # rate measures the family's own power (a fallback fix would be
@@ -89,6 +91,7 @@ def run_ablation(dump_path: str, scenes=None):
                 row[f'{name}_ms'] = ms
                 row[f'{name}_l2'] = _l2(fixed, gt[:len(fixed)])
                 row[f'{name}_entries'] = len(entries)
+                row[f'{name}_stats'] = getattr(eng, 'last_stats', {})
                 row[f'{name}_residual'] = sorted(
                     {v['rule'] for v in v_f})
             except RuntimeError as e:
@@ -98,6 +101,7 @@ def run_ablation(dump_path: str, scenes=None):
                 row[f'{name}_ms'] = ms
                 row[f'{name}_l2'] = None
                 row[f'{name}_entries'] = 0
+                row[f'{name}_stats'] = getattr(eng, 'last_stats', {})
                 row[f'{name}_residual'] = [f'GAVE_UP:{e}']
         rows.append(row)
         print(f"  scene {sid}: unsafe={row['pred_unsafe']} "
@@ -130,6 +134,7 @@ def run_ablation(dump_path: str, scenes=None):
 
     summary = {
         'scenes': len(rows),
+        'group_cap': group_cap,
         'pred_unsafe': len(unsafe),
         'heuristic_fixed_rate': _rate('heuristic_fixed'),
         'qp_fixed_rate': _rate('qp_fixed'),
@@ -166,10 +171,12 @@ if __name__ == "__main__":
     ap.add_argument("--scenes", default=None,
                     help="comma-separated scene ids, default all")
     ap.add_argument("--out", default=None, help="JSON summary path")
+    ap.add_argument("--group-cap", type=int, default=None,
+                    help="override per-group correction cap (default: 40)")
     args = ap.parse_args()
     scenes = ([int(x) for x in args.scenes.split(",")]
               if args.scenes else None)
-    summary = run_ablation(args.dump, scenes)
+    summary = run_ablation(args.dump, scenes, group_cap=args.group_cap)
     if args.out:
         Path(args.out).write_text(json.dumps(summary, indent=2))
         print(f"wrote {args.out}")

@@ -40,11 +40,16 @@ class SparseDrivePlanner:
     EGO_FUT_TS = 6       # number of planning timesteps
     EGO_FUT_INTERVAL = 0.5  # seconds between timesteps
     EGO_FUT_MODES = 6    # number of planning modes
-    NUM_COMMANDS = 3      # navigation command heads; index Convention
-    # UNVERIFIED (cmd sweep 2026-09-26: no consistent left/straight/right
-    # mapping -- all heads curve +y on the scene-0 left turn, cmd2 wins
-    # straight scenes, cmd1 never wins). Keep default [1,0,0]; revisit
-    # under N-2 warm inference, which may sharpen head selection.
+    NUM_COMMANDS = 3      # command heads; converter layout (see below)
+    # Upstream nuScenes converter (nuscenes_converter.py) labels the
+    # one-hot by final-step offset:
+    #   [1,0,0] = Turn Right, [0,1,0] = Turn Left, [0,0,1] = Go Straight.
+    # The checkpoint selects the planning head by argmax (decoder.py), so
+    # the index is authoritative even though the physical direction
+    # labels are empirically weak under cold inference. Default stays
+    # [1,0,0] for baseline provenance; evidence in
+    # experiments/cmd_sweep_results.md (cold) and
+    # experiments/cmd_sweep_warm_results.md (N-2 warm).
     
     def __init__(self, model_path: str, device: str = "cuda"):
         """Initialize the planner.
@@ -324,8 +329,10 @@ class SparseDrivePlanner:
             assert ego_status.shape == (18,), \
                 f"ego_status must be (18,), got {ego_status.shape}"
 
-        # Navigation command: one-hot over [straight, left, right].
-        # Selects the planning head; hardcoded straight by default.
+        # Navigation command: one-hot in the upstream converter layout
+        # [right, left, straight] (nuscenes_converter.py). Selects the
+        # planning head by argmax; default [1,0,0] (right) is kept for
+        # baseline provenance.
         if nav_cmd is None:
             gt_ego_fut_cmd = np.array([1, 0, 0], dtype=np.float32)
         else:

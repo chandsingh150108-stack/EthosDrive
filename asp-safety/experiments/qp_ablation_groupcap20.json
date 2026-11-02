@@ -1,0 +1,788 @@
+{
+  "scenes": 10,
+  "group_cap": 20,
+  "pred_unsafe": 8,
+  "heuristic_fixed_rate": 0.375,
+  "qp_fixed_rate": 0.375,
+  "qp_caps_fixed_rate": 0.0,
+  "qp_boxes_fixed_rate": 0.0,
+  "qp_norevalid_fixed_rate": 0.0,
+  "qp_norevalid_returned_rate": 1.0,
+  "qp_norevalid_false_fix_rate": 1.0,
+  "heuristic_ms_mean": 1866.1151700012852,
+  "qp_ms_mean": 3193.619880004553,
+  "qp_caps_ms_mean": 313.0017499963287,
+  "qp_boxes_ms_mean": 319.22331998939626,
+  "qp_norevalid_ms_mean": 93.57546999817714,
+  "rows": [
+    {
+      "scene": 0,
+      "pred_unsafe": true,
+      "l2_before": 6.608119964599609,
+      "pred_rules": [
+        "collision_avoidance",
+        "lane_departure",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "sidewalk_encroachment",
+        "wrong_way"
+      ],
+      "heuristic_fixed": false,
+      "heuristic_returned": false,
+      "heuristic_ms": 1972.9097000090405,
+      "heuristic_l2": null,
+      "heuristic_entries": 0,
+      "heuristic_stats": {
+        "iterations": 20,
+        "checks": 23,
+        "group_counts": {
+          "collision": 10,
+          "lane": 10
+        },
+        "elapsed_ms": 1972.8918999899179
+      },
+      "heuristic_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_fixed": false,
+      "qp_returned": false,
+      "qp_ms": 2699.1101000458,
+      "qp_l2": null,
+      "qp_entries": 0,
+      "qp_stats": {},
+      "qp_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 391.32279995828867,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 391.28909999271855
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 427.47529997723177,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "projection_cycle",
+        "elapsed_ms": 427.4423000169918
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (projection_cycle)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 113.18619997473434,
+      "qp_norevalid_l2": 7497.563264269518,
+      "qp_norevalid_entries": 3,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "projection_cycle",
+        "elapsed_ms": 113.12759999418631
+      },
+      "qp_norevalid_residual": [
+        "collision_avoidance",
+        "lane_departure",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "sidewalk_encroachment",
+        "uncontrolled_priority"
+      ]
+    },
+    {
+      "scene": 1,
+      "pred_unsafe": true,
+      "l2_before": 5.409309387207031,
+      "pred_rules": [
+        "lane_keeping",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "heuristic_fixed": false,
+      "heuristic_returned": false,
+      "heuristic_ms": 836.2806999939494,
+      "heuristic_l2": null,
+      "heuristic_entries": 0,
+      "heuristic_stats": {
+        "iterations": 5,
+        "checks": 8,
+        "group_counts": {
+          "lane": 16,
+          "stop": 1
+        },
+        "elapsed_ms": 836.2578999949619
+      },
+      "heuristic_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_fixed": false,
+      "qp_returned": false,
+      "qp_ms": 1210.936000046786,
+      "qp_l2": null,
+      "qp_entries": 0,
+      "qp_stats": {},
+      "qp_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 421.7659999849275,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 421.73219996038824
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 403.17380003398284,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 403.1320000067353
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 100.1098999986425,
+      "qp_norevalid_l2": 5.010368730463789,
+      "qp_norevalid_entries": 3,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "optimal",
+        "elapsed_ms": 100.0493000028655
+      },
+      "qp_norevalid_residual": [
+        "collision_avoidance",
+        "lane_departure",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "wrong_way"
+      ]
+    },
+    {
+      "scene": 2,
+      "pred_unsafe": true,
+      "l2_before": 2.1266608238220215,
+      "pred_rules": [
+        "collision_avoidance",
+        "longitudinal_clearance",
+        "unsafe_lane_change_gap"
+      ],
+      "heuristic_fixed": false,
+      "heuristic_returned": false,
+      "heuristic_ms": 4004.7239999985322,
+      "heuristic_l2": null,
+      "heuristic_entries": 0,
+      "heuristic_stats": {
+        "iterations": 31,
+        "checks": 34,
+        "group_counts": {
+          "collision": 20,
+          "stop": 2,
+          "lane": 4,
+          "unknown": 16
+        },
+        "elapsed_ms": 4004.704100021627
+      },
+      "heuristic_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_fixed": false,
+      "qp_returned": false,
+      "qp_ms": 7742.853000003379,
+      "qp_l2": null,
+      "qp_entries": 0,
+      "qp_stats": {},
+      "qp_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 466.2284000078216,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 466.19429998099804
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 478.82699995534495,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "projection_cycle",
+        "elapsed_ms": 478.796900017187
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (projection_cycle)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 102.57869999622926,
+      "qp_norevalid_l2": 4.4285330970108365,
+      "qp_norevalid_entries": 3,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "projection_cycle",
+        "elapsed_ms": 102.49090002616867
+      },
+      "qp_norevalid_residual": [
+        "collision_avoidance",
+        "lane_departure",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "rear_end_risk",
+        "unsafe_lane_change_gap"
+      ]
+    },
+    {
+      "scene": 3,
+      "pred_unsafe": true,
+      "l2_before": 9.704839706420898,
+      "pred_rules": [
+        "lane_departure",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "heuristic_fixed": true,
+      "heuristic_returned": true,
+      "heuristic_ms": 377.64590000733733,
+      "heuristic_l2": 11.59133529663086,
+      "heuristic_entries": 3,
+      "heuristic_stats": {
+        "iterations": 3,
+        "checks": 5,
+        "group_counts": {
+          "collision": 2,
+          "stop": 1
+        },
+        "elapsed_ms": 377.620899991598
+      },
+      "heuristic_residual": [],
+      "qp_fixed": true,
+      "qp_returned": true,
+      "qp_ms": 711.8748999782838,
+      "qp_l2": 11.591335427831766,
+      "qp_entries": 4,
+      "qp_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 711.8381999898702
+      },
+      "qp_residual": [],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 266.36300003156066,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 266.3427999941632
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 315.1802999782376,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 315.14669995522127
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 85.02399997087196,
+      "qp_norevalid_l2": 9.754982493052404,
+      "qp_norevalid_entries": 2,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "optimal",
+        "elapsed_ms": 84.94369999971241
+      },
+      "qp_norevalid_residual": [
+        "lane_departure",
+        "longitudinal_clearance",
+        "wrong_way"
+      ]
+    },
+    {
+      "scene": 4,
+      "pred_unsafe": false,
+      "l2_before": 2.054194927215576,
+      "pred_rules": [],
+      "heuristic_fixed": true,
+      "heuristic_returned": true,
+      "heuristic_ms": 86.22520003700629,
+      "heuristic_l2": 2.054194927215576,
+      "heuristic_entries": 0,
+      "heuristic_stats": {
+        "iterations": 0,
+        "checks": 1,
+        "group_counts": {},
+        "elapsed_ms": 86.18889999343082
+      },
+      "heuristic_residual": [],
+      "qp_fixed": true,
+      "qp_returned": true,
+      "qp_ms": 85.89620003476739,
+      "qp_l2": 2.0541948573918987,
+      "qp_entries": 0,
+      "qp_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 85.85640002274886
+      },
+      "qp_residual": [],
+      "qp_caps_fixed": true,
+      "qp_caps_returned": true,
+      "qp_caps_ms": 82.34989998163655,
+      "qp_caps_l2": 2.0541948573918987,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 82.30680000269786
+      },
+      "qp_caps_residual": [],
+      "qp_boxes_fixed": true,
+      "qp_boxes_returned": true,
+      "qp_boxes_ms": 75.32849995186552,
+      "qp_boxes_l2": 2.0541948573918987,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 75.295599992387
+      },
+      "qp_boxes_residual": [],
+      "qp_norevalid_fixed": true,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 75.15160000184551,
+      "qp_norevalid_l2": 2.0541948573918987,
+      "qp_norevalid_entries": 0,
+      "qp_norevalid_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 75.11620002333075
+      },
+      "qp_norevalid_residual": []
+    },
+    {
+      "scene": 5,
+      "pred_unsafe": true,
+      "l2_before": 18.243755340576172,
+      "pred_rules": [
+        "lane_departure",
+        "lane_keeping"
+      ],
+      "heuristic_fixed": false,
+      "heuristic_returned": false,
+      "heuristic_ms": 3960.7931000064127,
+      "heuristic_l2": null,
+      "heuristic_entries": 0,
+      "heuristic_stats": {
+        "iterations": 39,
+        "checks": 42,
+        "group_counts": {
+          "lane": 12,
+          "comfort": 4,
+          "collision": 20
+        },
+        "elapsed_ms": 3960.7710000127554
+      },
+      "heuristic_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_fixed": false,
+      "qp_returned": false,
+      "qp_ms": 6986.6917000035755,
+      "qp_l2": null,
+      "qp_entries": 0,
+      "qp_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 85.85640002274886
+      },
+      "qp_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 381.9608999765478,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 381.92070001969114
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 335.73679998517036,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 335.70310001960024
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 93.91320002032444,
+      "qp_norevalid_l2": 17.77044083333851,
+      "qp_norevalid_entries": 3,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "projection_cycle",
+        "elapsed_ms": 93.8433000119403
+      },
+      "qp_norevalid_residual": [
+        "collision_avoidance",
+        "cut_in",
+        "discontinuous_path",
+        "excess_accel",
+        "lane_departure",
+        "lane_keeping",
+        "sidewalk_encroachment",
+        "unsafe_lane_change_gap"
+      ]
+    },
+    {
+      "scene": 6,
+      "pred_unsafe": true,
+      "l2_before": 7.644481658935547,
+      "pred_rules": [
+        "collision_avoidance",
+        "lane_keeping",
+        "longitudinal_clearance"
+      ],
+      "heuristic_fixed": false,
+      "heuristic_returned": false,
+      "heuristic_ms": 3055.3083999548107,
+      "heuristic_l2": null,
+      "heuristic_entries": 0,
+      "heuristic_stats": {
+        "iterations": 35,
+        "checks": 38,
+        "group_counts": {
+          "collision": 20,
+          "lane": 8,
+          "comfort": 4
+        },
+        "elapsed_ms": 3055.287799972575
+      },
+      "heuristic_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_fixed": false,
+      "qp_returned": false,
+      "qp_ms": 5771.903599961661,
+      "qp_l2": null,
+      "qp_entries": 0,
+      "qp_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 85.85640002274886
+      },
+      "qp_residual": [
+        "GAVE_UP:Failed to correct trajectory after 100 iterations"
+      ],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 322.3281999817118,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 322.29400001233444
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 334.4344000215642,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "projection_cycle",
+        "elapsed_ms": 334.4012000015937
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (projection_cycle)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 81.96179999504238,
+      "qp_norevalid_l2": 8.500906856865194,
+      "qp_norevalid_entries": 2,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "projection_cycle",
+        "elapsed_ms": 81.88940002582967
+      },
+      "qp_norevalid_residual": [
+        "collision_avoidance",
+        "lane_keeping",
+        "longitudinal_clearance",
+        "wrong_way"
+      ]
+    },
+    {
+      "scene": 7,
+      "pred_unsafe": true,
+      "l2_before": 21.0955810546875,
+      "pred_rules": [
+        "lane_keeping"
+      ],
+      "heuristic_fixed": true,
+      "heuristic_returned": true,
+      "heuristic_ms": 968.7511000083759,
+      "heuristic_l2": 19.964271545410156,
+      "heuristic_entries": 8,
+      "heuristic_stats": {
+        "iterations": 8,
+        "checks": 10,
+        "group_counts": {
+          "lane": 3,
+          "comfort": 5
+        },
+        "elapsed_ms": 968.724399979692
+      },
+      "heuristic_residual": [],
+      "qp_fixed": true,
+      "qp_returned": true,
+      "qp_ms": 403.28369999770075,
+      "qp_l2": 20.395609632429032,
+      "qp_entries": 3,
+      "qp_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 403.16149999853224
+      },
+      "qp_residual": [
+        "lane_departure"
+      ],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 343.1773000047542,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 343.1548000080511
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 334.29560001241043,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 334.2689999844879
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 92.91629999643192,
+      "qp_norevalid_l2": 20.979966881195892,
+      "qp_norevalid_entries": 1,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "optimal",
+        "elapsed_ms": 92.84960001241416
+      },
+      "qp_norevalid_residual": [
+        "excess_accel",
+        "lane_departure",
+        "lane_keeping"
+      ]
+    },
+    {
+      "scene": 8,
+      "pred_unsafe": true,
+      "l2_before": 12.00562572479248,
+      "pred_rules": [
+        "lane_keeping",
+        "longitudinal_clearance"
+      ],
+      "heuristic_fixed": true,
+      "heuristic_returned": true,
+      "heuristic_ms": 3294.515000015963,
+      "heuristic_l2": 11.639423370361328,
+      "heuristic_entries": 35,
+      "heuristic_stats": {
+        "iterations": 35,
+        "checks": 37,
+        "group_counts": {
+          "collision": 20,
+          "lane": 12,
+          "comfort": 3
+        },
+        "elapsed_ms": 3294.483500008937
+      },
+      "heuristic_residual": [],
+      "qp_fixed": true,
+      "qp_returned": true,
+      "qp_ms": 6213.117100007366,
+      "qp_l2": 11.639422912386902,
+      "qp_entries": 66,
+      "qp_stats": {
+        "rounds": 3,
+        "status": "projection_cycle",
+        "elapsed_ms": 6213.06880004704
+      },
+      "qp_residual": [],
+      "qp_caps_fixed": false,
+      "qp_caps_returned": false,
+      "qp_caps_ms": 355.3892000345513,
+      "qp_caps_l2": null,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 3,
+        "status": "optimal",
+        "elapsed_ms": 355.36829999182373
+      },
+      "qp_caps_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (optimal)"
+      ],
+      "qp_boxes_fixed": false,
+      "qp_boxes_returned": false,
+      "qp_boxes_ms": 392.4785999697633,
+      "qp_boxes_l2": null,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 3,
+        "status": "projection_cycle",
+        "elapsed_ms": 392.4471000209451
+      },
+      "qp_boxes_residual": [
+        "GAVE_UP:CorrectorQP failed after 3 constrained rounds (projection_cycle)"
+      ],
+      "qp_norevalid_fixed": false,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 95.61369998846203,
+      "qp_norevalid_l2": 11.900734606237513,
+      "qp_norevalid_entries": 3,
+      "qp_norevalid_stats": {
+        "rounds": 1,
+        "status": "projection_cycle",
+        "elapsed_ms": 95.481300028041
+      },
+      "qp_norevalid_residual": [
+        "discontinuous_path",
+        "excess_accel",
+        "lane_keeping",
+        "longitudinal_clearance"
+      ]
+    },
+    {
+      "scene": 9,
+      "pred_unsafe": false,
+      "l2_before": 2.480052947998047,
+      "pred_rules": [],
+      "heuristic_fixed": true,
+      "heuristic_returned": true,
+      "heuristic_ms": 103.99859998142347,
+      "heuristic_l2": 2.480052947998047,
+      "heuristic_entries": 0,
+      "heuristic_stats": {
+        "iterations": 0,
+        "checks": 1,
+        "group_counts": {},
+        "elapsed_ms": 103.96619996754453
+      },
+      "heuristic_residual": [],
+      "qp_fixed": true,
+      "qp_returned": true,
+      "qp_ms": 110.53249996621162,
+      "qp_l2": 2.4800527883339543,
+      "qp_entries": 0,
+      "qp_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 110.49059999641031
+      },
+      "qp_residual": [],
+      "qp_caps_fixed": true,
+      "qp_caps_returned": true,
+      "qp_caps_ms": 99.13180000148714,
+      "qp_caps_l2": 2.4800527883339543,
+      "qp_caps_entries": 0,
+      "qp_caps_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 99.0746000315994
+      },
+      "qp_caps_residual": [],
+      "qp_boxes_fixed": true,
+      "qp_boxes_returned": true,
+      "qp_boxes_ms": 95.30290000839159,
+      "qp_boxes_l2": 2.4800527883339543,
+      "qp_boxes_entries": 0,
+      "qp_boxes_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 95.2695999876596
+      },
+      "qp_boxes_residual": [],
+      "qp_norevalid_fixed": true,
+      "qp_norevalid_returned": true,
+      "qp_norevalid_ms": 95.29930003918707,
+      "qp_norevalid_l2": 2.4800527883339543,
+      "qp_norevalid_entries": 0,
+      "qp_norevalid_stats": {
+        "rounds": 0,
+        "status": null,
+        "elapsed_ms": 95.26510001160204
+      },
+      "qp_norevalid_residual": []
+    }
+  ]
+}

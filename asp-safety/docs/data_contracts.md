@@ -57,6 +57,23 @@
 | run_temporal.py | warm-vs-cold | CLI | planner, loader | scenes | delta table | stdout |
 | sweep_thresholds.py | threshold sweep | CLI | checker + trajs dump | dump path | knees table + JSON | restores .lp files |
 
+## 2a. Ego-status observability (P-13)
+
+`estimate_ego_status(prev_ego2global, ego2global, dt)` returns the
+18-dim upstream layout `[ax,ay,az, wx,wy,wz, vx,vy,vz, steer, 0*8]`,
+but only planar velocity is observable from two poses:
+
+- `status[6] = vx` (forward, m/s) and `status[7] = vy` (left, m/s) from
+  the relative transform divided by `dt`; these are the indices the
+  checkpoint was trained on (`instance_queue` reads index 6 for the ego
+  anchor).
+- Acceleration (0-2), angular rate (3-5), steering (9) and padding
+  (10-17) stay zero — nuScenes-mini has no CAN bus.
+- `dt <= 0` returns all zeros (no NaN).
+- Cold `predict()` ignores `ego_status` (it cold-resets the temporal
+  banks); only the warm `predict_frame()`/`begin_sequence()` path
+  consumes it across frames.
+
 ## 3. "If I change this…" map
 
 - **Planner output format** → `_postprocess` + checker validation break; tests

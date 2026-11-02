@@ -124,7 +124,7 @@ asp-safety/
 │   ├── carla_metrics.py     # frozen-matrix aggregator (P25-C)
 │   ├── sign_test.py         # steering sign harness
 │   └── coverage_probe.py    # registry tripwire helper
-├── tests/                   # Unit tests (135 green)
+├── tests/                   # Unit tests (138 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -172,7 +172,13 @@ gave tracked-replay fix 0.50 -> 0.60 with corrector latency -51/-53%
 8/8 candidates, 0/8 safe, false-fix 1.00. P-23 is FROZEN with the
 conjunction/geometric proof: the 0.375 pure-QP ceiling is a maneuver
 boundary, not an emission bug (`docs/implementation_plan_p23.md`,
-`experiments/p23_conjunctive_diagnostic.json`). 135 tests green, 63-rule
+`experiments/p23_conjunctive_diagnostic.json`). S31 (2026-11-01) closed
+the open code items: warm N-2 nav-command sweep (converter layout
+`0=Right,1=Left,2=Straight`; default `[1,0,0]` kept), ego-status limits
+documented, fail-safe solve timeout (`solver_timeout` sentinel,
+`SolverTimeoutError`), and `check()`/`correct()` decomposition. The
+`group_cap` sweep found no robust lower default (loses Scene 6 at 20;
+12 sits exactly on the cap), so 40 stays. 138 tests green, 63-rule
 catalog with 73/73 firing coverage, warm calibration baseline (L2 10.18
 m vs 11.54 m cold; GT 0.3 / pred 0.2 / fixed 0.5). Details:
 `whatodo.md`, `session.md`, `futuretodoist.md`. Targets below are design
@@ -186,10 +192,11 @@ checker/corrector/pipeline, real-data calibration, coverage battery,
 ASP-constrained QP correction track (S13-S17), CARLA closed-loop
 pilot (S19-S22), P-23 horizon-joint increments 1-3 (S25-S27),
 corrector audit + drift-aware stagnation (S28-S29), warm refresh + A4
-+ P-23 freeze (S30), and the 45-run multi-seed CARLA matrix (S30).
-Remaining: P-13 nav-command/ego-status remainder, PR-3/P-8 culling
-headroom, and RQ-5 typing remainder. P-26 remains backlogged (>=8 GB
-GPU).
++ P-23 freeze (S30), the 45-run multi-seed CARLA matrix (S30), and the
++S31 open-item closeout (warm nav-command sweep, ego-status limits,
++fail-safe timeout, check/correct decomposition; group_cap null).
+Remaining: PR-3/P-8 time-to-conflict culling headroom. P-26 remains
+backlogged (>=8 GB GPU).
 
 ## Evaluation Metrics
 
@@ -213,4 +220,4 @@ This project is for educational purposes (course project).
 
 ---
 
-*Last Updated: October 31, 2026*
+*Last Updated: November 1, 2026*

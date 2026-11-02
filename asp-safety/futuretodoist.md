@@ -27,8 +27,14 @@
 > false-fix 1.00), P-23 FROZEN with the conjunction/geometric proof,
 > and the 45-run CARLA multi-seed matrix (seeds 1-3; QP 0/15
 > collisions, off 6/15). 135 tests green.
-> Open: §2 unmarked items (P-13 rem, PR-3/P-8 rem, RQ-5 rem) + P-26
-> backlog. P-23 and the multi-seed CARLA item are closed.
+> S31 (2026-11-01): P-13 warm nav-command sweep (converter layout
+> 0=Right/1=Left/2=Straight; default [1,0,0] kept) + ego-status limits;
+> fail-safe solve timeout (`solver_timeout`, `SolverTimeoutError`);
+> group_cap sweep (no robust lower default; 40 kept); check()/correct()
+> decomposition + 3 new tests. 138 tests green.
+> Open: PR-3/P-8 time-to-conflict culling + P-26 backlog. P-13, the
+> corrector-headroom portion of P-8/PR-3, RQ-5, P-23 and the multi-seed
+> CARLA item are closed.
 > Month-run (2026-09-26) status: 93 tests green (79 fast + 8 sparse/all
 > + 6 pipeline); closed S8/S9/S10 — P-6/P-16, T-9/P-14, T-10/T-11,
 > P-17, P-18, PR/P-8 (109->37 ms), N-3(c) KILLED, RQ-4 splits,
@@ -201,11 +207,14 @@ Cull validation done; dead correction logic removed. Left: honor
 worker facts, arity-safe collectors, remove dead `self.control` +
 legacy wrappers, pin check/copy aliasing contract. 3–4 h.
 
-### 2.7 Planner (P-13 remainder, HIGH) — OPEN
-Projection/postprocess/spec-guards done. Left: real navigation
-command + ego-state inputs (`gt_ego_fut_cmd` hardcoded straight,
-`ego_status` zeros) — required before predictions on real scenes
-mean anything. 2–3 h + real data (present).
+### 2.7 Planner (P-13 remainder, HIGH) — CLOSED 2026-11-01 (S31)
+Projection/postprocess/spec-guards done. The converter layout is
+`[1,0,0]=Right, [0,1,0]=Left, [0,0,1]=Straight`; warm N-2 inference
+does not sharpen head selection (cmd1 never wins; scene-0 left turn
+won by cmd0), so `[1,0,0]` is kept for baseline provenance
+(`experiments/cmd_sweep_warm_results.md`, `cmd_sweep_warm.json`).
+`estimate_ego_status` observability (planar vx/vy only, rest zero)
+is documented in `docs/data_contracts.md` §2a.
 
 ### 2.8 Data (P-14 remainder, MEDIUM) — CLOSED 2026-09-26
 Real scene count + dtype contract done. Left: hostile +
@@ -231,10 +240,15 @@ Up to 100 re-grounds per correction; static facts re-grounded per
 check. **Fix:** Clingo incremental mode for the fixpoint loop;
 multi-shot solving separating static/dynamic facts. 4–6 h.
 
-#### P-8/PR-3. Culling + headroom (LOW–MEDIUM) — OPEN (corrector headroom)
+#### P-8/PR-3. Culling + headroom (LOW–MEDIUM) — corrector headroom CLOSED 2026-11-01; culling OPEN
 150 m radius is distance-only (fast agent at 160 m dropped though
-it closes 280 m over horizon). Intent-gating done. Left:
-time-to-conflict-aware culling; per-group corrector caps. 2–4 h.
+it closes 280 m over horizon). Intent-gating done. Corrective
+headroom: `last_stats`, opt-in fail-safe `timeout_s`
+(`solver_timeout` sentinel + `SolverTimeoutError`), and a
+cold+warm `group_cap` sweep. No lower cap is robust (20 loses warm
+Scene 6; 12 sits exactly on the cap for Scenes 6/7), so 40 stays
+(`experiments/corrector_headroom_verdict.md`). Remaining: PR-3
+time-to-conflict-aware culling. 2–4 h.
 
 ### 2.11 Refactor
 
@@ -243,9 +257,13 @@ Root vs asp-safety requirements files diverge; conda env pins
 (mmcv index URL, setuptools 75.8.0, numpy 1.26.4) undocumented.
 **Fix:** single file + env export doc. 30 min + N-4 below.
 
-#### RQ-4/RQ-5. Types + method splits (LOW) — RQ-4 CLOSED 2026-09-26; RQ-5 remainder open
-`check()` 200+ lines, `_apply_correction()` 130+ lines; internal
-methods lack type hints. 4–6 h.
+#### RQ-4/RQ-5. Types + method splits (LOW) — CLOSED 2026-11-01 (S31)
+`TrajectoryChecker.check` now delegates to `_validate_trajectory`,
+`_build_context_facts` and `_solve`; `TrajectoryCorrector.correct`
+delegates to `_advisory_entries`, `_stagnation_break` and
+`_apply_grouped`. Extracted helpers carry type annotations; public
+signatures unchanged. Large rule-fact builders were intentionally left
+alone (out of the agreed scope).
 
 #### N-4. Environment record (LOW) — CLOSED 2026-09-26
 Record the working env exactly (conda export + pip freeze +

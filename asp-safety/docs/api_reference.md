@@ -14,9 +14,12 @@ Missing/unloadable weights fall back to the placeholder planner
 ### predict(images, intrinsics, extrinsics, ego2global, timestamp, nav_cmd=None, ego_status=None) -> Dict
 - `images` (6,3,256,704); `intrinsics` (6,3,3); `extrinsics` (6,4,4)
   lidar-to-camera; `ego2global` (4,4); `timestamp` float.
-- `nav_cmd`: optional one-hot (3,) — command-head index convention
-  is UNVERIFIED (see `experiments/cmd_sweep_results.md`); default
-  straight `[1,0,0]`.
+- `nav_cmd`: optional one-hot (3,) in the upstream converter layout
+  `[1,0,0]=Right`, `[0,1,0]=Left`, `[0,0,1]=Straight`
+  (`nuscenes_converter.py`); the checkpoint selects the planning head
+  by argmax. The default `[1,0,0]` is retained for baseline provenance;
+  cold evidence in `experiments/cmd_sweep_results.md`, warm N-2 evidence
+  in `experiments/cmd_sweep_warm_results.md`.
 - `ego_status`: optional (18,) upstream-layout state
   `[ax,ay,az,wx,wy,wz,vx,vy,vz,steer,0*8]`; ignored by cold
   single-frame inference (temporal queue only).
@@ -40,9 +43,12 @@ Clears instance banks/queues (cold state).
 
 ## TrajectoryChecker (`src/checker.py`)
 
-### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0)
+### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0, timeout_s: Optional[float] = None)
 Pre-concatenates the catalog blob once. Raises `FileNotFoundError`
-/ `RuntimeError` for bad/empty rules dir.
+/ `RuntimeError` for bad/empty rules dir. `timeout_s` bounds
+`solve()` only (not `ground()`); on timeout the verdict is unsafe with
+a `solver_timeout` sentinel. `None` (default) is unbounded and keeps
+frozen artifacts reproducible.
 
 ### check(trajectory, other_vehicles=None, map_data=None, traffic_lights=None, zones=None, pedestrians=None, weather=None, ego_intent=None, extras=None, include_internal=False, include_constraints=False) -> Tuple[bool, List[Dict]]
 - `trajectory` (T,2), T <= 6, meters, ego-frame at `STEP_DT=1.0 s`
@@ -67,6 +73,9 @@ Pre-concatenates the catalog blob once. Raises `FileNotFoundError`
   legacy 2-tuple.
 - Agents beyond range are culled (distance + conflict-aware);
   malformed entries skipped. Never mutates inputs.
+- A timed-out solve appends `{'rule': 'solver_timeout', 'time': 1,
+  'type': 'violation'}` so `is_safe` is `False` (never a silent safe
+  result); `include_constraints=True` still returns the 3-tuple.
 
 ### get_safe_trajectory(trajectory, **kwargs) -> np.ndarray
 Delegates to `TrajectoryCorrector`. Safe input returns the
@@ -89,6 +98,11 @@ caps, stagnation break (3 identical sets). Advisory findings
 (`late_signal`/warnings) pass through as `advisory_no_change`.
 Returns `(corrected, applied)` with
 `{rule, timestep, correction_type, original_value, corrected_value}`.
+After each call, `last_stats` holds
+`{iterations, checks, group_counts, elapsed_ms}` (additive profiling).
+A `solver_timeout` finding short-circuits to `on_failure`:
+`'brake'` returns a flagged `emergency_hold_uncorrectable` hold;
+`'raise'` raises `SolverTimeoutError` (a `RuntimeError` subclass).
 
 ---
 
@@ -114,6 +128,9 @@ Returns `(corrected, applied)` with
 ### correct(trajectory, **kwargs) -> Tuple[np.ndarray, List[Dict]]
 Same return schema as `TrajectoryCorrector.correct`. `include_*`
 kwargs are managed internally and never forwarded to the fallback.
+A `solver_timeout` short-circuits before round 1 (rounds=0) to the same
+`on_failure` contract; `last_stats` holds `{rounds, status,
+elapsed_ms}`.
 
 ---
 

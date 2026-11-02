@@ -124,7 +124,7 @@ asp-safety/
 │   ├── sweep_qp_params.py   # QP optimizer 12-combo sweep
 │   ├── sweep_thresholds.py  # GPU-free threshold sweeps
 │   └── carla_*.py, run_closed_loop.py, run_matrix.py # closed-loop harness
-├── tests/                    # Unit tests (134 green)
+├── tests/                    # Unit tests (138 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -214,12 +214,12 @@ If you get grounding errors in ASP rules:
 
 ## Next Steps
 
-1. P-13 remainder: nav-command/ego-status semantics (currently
-   unverified; default `[1,0,0]`).
-2. PR-3/P-8 culling headroom; RQ-5 typing remainder.
-3. P-23 is frozen (maneuver boundary, not emission coverage); the
+1. PR-3/P-8 time-to-conflict-aware culling headroom.
+2. P-23 is frozen (maneuver boundary, not emission coverage); the
    45-run CARLA matrix is in `experiments/carla_metrics_multiseed.json`.
+3. P-13, the corrector-headroom portion of P-8/PR-3, and RQ-5 closed
+   in S31 (see `session.md`); P-26 remains backlogged (>=8 GB GPU).
 
 ---
 
-*Last Updated: October 28, 2026*
+*Last Updated: November 1, 2026*

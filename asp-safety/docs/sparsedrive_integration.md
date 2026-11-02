@@ -33,8 +33,12 @@ nuScenes-normalized (mean `[123.675,116.28,103.53]`, std
 embedded in 4x4 (RQ-2 fix — the old `(4,4)@(3,3)` form was a shape
 crash); `image_wh=[[704,256]]×6`; `ego_status` zeros unless supplied
 (cold inference ignores it); `gt_ego_fut_cmd=[1,0,0]` unless
-`nav_cmd` given (head-selection semantics UNVERIFIED — see
-`experiments/cmd_sweep_results.md`); `timestamp`. Model called as
+`nav_cmd` given. The converter layout is
+`[1,0,0]=Right, [0,1,0]=Left, [0,0,1]=Straight`
+(`nuscenes_converter.py`); the head is selected by argmax
+(`decoder.py`). Default `[1,0,0]` is kept for baseline provenance —
+cold evidence in `experiments/cmd_sweep_results.md`, warm N-2 evidence
+in `experiments/cmd_sweep_warm_results.md`; `timestamp`. Model called as
 `model(**inputs)` under `no_grad`.
 
 Temporal state: the banks need per-frame `img_metas` (`T_global`)
@@ -44,6 +48,11 @@ cold-resets every call. `predict_frame()` (between
 `begin_sequence()`/`end_sequence()`) supplies metas + per-frame
 `ego_status` instead — the N-2 warm path. Never mix state across
 scenes. `ego2global` IS the lidar-frame `T_global`.
+
+`estimate_ego_status` only fills planar velocity (`status[6]=vx`,
+`status[7]=vy`); acceleration, angular rate, steering and padding stay
+zero (nuScenes-mini has no CAN bus) and `dt<=0` returns zeros. See
+`docs/data_contracts.md` §2a.
 
 ## 3. What comes out (and what is actually used)
 

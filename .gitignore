@@ -68,3 +68,6 @@ Thumbs.db
 .env
 *.pem
 *.key
+
+# --- Local scratch dumps (never commit) ---
+Everything*.txt

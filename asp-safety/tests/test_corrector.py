@@ -5,8 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 import numpy as np
-from checker import TrajectoryChecker
-from corrector import TrajectoryCorrector
+from checker import TrajectoryChecker, SOLVER_TIMEOUT_RULE
+from corrector import TrajectoryCorrector, CorrectorQP, SolverTimeoutError
 from correction_strategies import DEFAULT_PARAMS
 
 _RULES_DIR = str(Path(__file__).parent.parent / "rules")
@@ -340,6 +340,80 @@ def test_stagnation_breaks_early():
     print("  [PASS] Stagnation breaks early to flagged hold")
 
 
+def test_solver_timeout_is_fail_safe():
+    """P-8/PR-3: a timed-out solve is never reported as safe."""
+    checker = TrajectoryChecker(_RULES_DIR, timeout_s=1e-9)
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    is_safe, violations = checker.check(fast)
+    assert is_safe is False
+    assert any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations)
+    # include_constraints keeps the 3-tuple contract on timeout.
+    is_safe3, viols3, constraints = checker.check(
+        fast, include_constraints=True)
+    assert is_safe3 is False
+    assert isinstance(constraints, dict)
+    assert any(v['rule'] == SOLVER_TIMEOUT_RULE for v in viols3)
+    print("  [PASS] solver timeout returns unsafe sentinel")
+
+
+def test_solver_timeout_terminal_contracts():
+    """P-8/PR-3: brake holds (RuntimeError subclass) / raise raises."""
+    checker = TrajectoryChecker(_RULES_DIR, timeout_s=1e-9)
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    brake = TrajectoryCorrector(checker, on_failure='brake')
+    corrected, applied = brake.correct(fast)
+    assert applied[0]['rule'] == SOLVER_TIMEOUT_RULE
+    assert applied[0]['correction_type'] == 'emergency_hold_uncorrectable'
+    assert np.allclose(corrected[1:], corrected[1])
+    assert brake.last_stats['checks'] == 1  # short-circuit, no loops
+
+    raising = TrajectoryCorrector(checker, on_failure='raise')
+    try:
+        raising.correct(fast)
+        raise AssertionError("expected SolverTimeoutError")
+    except SolverTimeoutError:
+        pass
+    assert issubclass(SolverTimeoutError, RuntimeError)
+
+    qp_brake = CorrectorQP(checker, on_failure='brake')
+    fixed, entries = qp_brake.correct(fast)
+    assert entries[0]['rule'] == SOLVER_TIMEOUT_RULE
+    assert qp_brake.last_stats['rounds'] == 0
+    qp_raise = CorrectorQP(checker, on_failure='raise')
+    try:
+        qp_raise.correct(fast)
+        raise AssertionError("expected SolverTimeoutError")
+    except SolverTimeoutError:
+        pass
+    print("  [PASS] timeout short-circuits to on_failure contracts")
+
+
+def test_corrector_records_stats():
+    """P-8/PR-3: additive last_stats introspection for profiling."""
+    checker = TrajectoryChecker(_RULES_DIR)
+    corrector = TrajectoryCorrector(checker)
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    corrector.correct(fast)
+    stats = corrector.last_stats
+    assert stats['checks'] >= 2
+    assert stats['elapsed_ms'] >= 0.0
+    assert 'speed' in stats['group_counts']
+    qp = CorrectorQP(checker)
+    qp.correct(fast)
+    assert 'rounds' in qp.last_stats
+    assert 'status' in qp.last_stats
+    print("  [PASS] corrector last_stats recorded")
+
+
 if __name__ == "__main__":
     test_trajectory_corrector()
     test_corrector_raises_when_uncorrectable()
@@ -355,3 +429,6 @@ if __name__ == "__main__":
     test_lane_keeping_preserves_tail()
     test_periodic_stagnation_stride_alignment()
     test_stagnation_breaks_divergent_drift_cycle()
+    test_solver_timeout_is_fail_safe()
+    test_solver_timeout_terminal_contracts()
+    test_corrector_records_stats()

@@ -7,13 +7,15 @@
 > to backlog as P-26. ASP-constrained correction track complete
 > (S13-S17). Closure session ran 2026-10-21. P-23 horizon-joint
 > increments 1-3 shipped 2026-10-23 (S25-S27; measured ceiling is
-> constraint-emission coverage). Remaining open ledger: multi-seed
-> CARLA matrix (seeds 2-3), P-13 nav/ego remainder, and P-26 (Epic
-> window, backlogged). S28 (2026-10-28): corrector audit D1-D7
-> implemented. S29: drift-aware stagnation + tail-rigid lane keeping;
-> 134 tests green. S30 (2026-10-31): warm S29 refresh, A4
+> constraint-emission coverage). S28 (2026-10-28): corrector audit
+> D1-D7 implemented. S29: drift-aware stagnation + tail-rigid lane
+> keeping; 134 tests green. S30 (2026-10-31): warm S29 refresh, A4
 > no-revalidation, P-23 frozen, 45-run CARLA matrix; 135 tests green;
-> QP 0/15 collisions vs off 6/15.
+> QP 0/15 collisions vs off 6/15. S31 (2026-11-01): P-13 warm
+> nav-command sweep + ego-status docs, fail-safe solve timeout,
+> group_cap sweep (40 kept), check()/correct() decomposition;
+> 138 tests green. Remaining open: PR-3 culling + P-26 (Epic window,
+> backlogged).
 > Official baseline: GT 0.3 / pred 0.2 / fixed 0.5 / L2 10.18 (warm;
 > experiments/calibration_baseline.json; cold was GT 0.5 / pred 0.1 /
 > fixed 0.7 / L2 11.54; pre-agent v1 was GT 0.90 / pred 0.00 /
@@ -22,7 +24,7 @@
 > Canonical env: conda `asp-safety` (py3.10, torch 2.1.0+cu118, clingo 5.7.1). Data: `C:/data/sets/nuscenes`.
 > Sources of truth: `session.md` (what's done), `futuretodoist.md` (backlog IDs),
 > `experiments/*.json` + verdict `.md` files (measured numbers).
-> Verify everything with: `pytest` (135), `python tests/test_all.py` (7/7),
+> Verify everything with: `pytest` (138), `python tests/test_all.py` (7/7),
 > `python tests/test_rules.py` (14), perf budgets (bare <50 ms, 20-agent <100 ms).
 
 ## Operating rules for agents
@@ -406,3 +408,23 @@ session.md S26.
 - Verification: pytest 135 passed, test_all 7/7, perf 2/2 (server off).
 - Next: P-13 nav/ego remainder; PR-3 culling headroom. P-26 remains
   backlogged (>=8 GB GPU).
+
+## Day log 2026-11-01 (S31 — open-item closeout)
+
+- P-13: converter layout confirmed (`0=Right,1=Left,2=Straight`); warm
+  N-2 sweep (`cmd_sweep.py --warm`, new artifact) shows no consistent
+  physical mapping (cmd1 never wins; left-turn scene 0 won by cmd0), so
+  `[1,0,0]` stays. `estimate_ego_status` limits documented in
+  `docs/data_contracts.md` §2a.
+- P-8/PR-3 corrector headroom: `last_stats`; opt-in fail-safe
+  `timeout_s` via the async Clingo handle (`solver_timeout` sentinel,
+  `SolverTimeoutError`, short-circuit in both correctors); cold+warm
+  `group_cap` sweep. No lower default is robust (20 loses warm Scene 6;
+  12 sits exactly on the cap), so 40 stays
+  (`experiments/corrector_headroom_verdict.md`).
+- RQ-5: `check()`/`correct()` decomposed into private helpers with
+  annotations; public signatures unchanged.
+- Verification: pytest first run 137 passed + 1 perf-budget flake
+  (known load-sensitive gate; standalone 2/2), clean rerun **138
+  passed**; test_all 7/7; test_rules all pass; flake8 syntax/undefined
+  gate clean, touched experiment/test files clean at 90 cols.

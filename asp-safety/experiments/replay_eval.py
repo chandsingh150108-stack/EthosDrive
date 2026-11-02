@@ -39,7 +39,7 @@ def _count(violations, counts):
 
 def run_replay(data_root, device="cuda", scenes=None,
                rules_dir=None, model_path=None,
-               warm=True, corrector_mode="heuristic"):
+               warm=True, corrector_mode="heuristic", group_cap=None):
     base_dir = Path(__file__).parent.parent
     if rules_dir is None:
         rules_dir = str(base_dir / "rules")
@@ -58,7 +58,9 @@ def run_replay(data_root, device="cuda", scenes=None,
     if corrector_mode == "qp":
         corrector = CorrectorQP(checker)
     elif corrector_mode == "heuristic":
-        corrector = TrajectoryCorrector(checker)
+        heur_params = (None if group_cap is None
+                       else {'group_cap': int(group_cap)})
+        corrector = TrajectoryCorrector(checker, params=heur_params)
     else:
         raise ValueError("corrector_mode must be 'heuristic' or 'qp'")
 
@@ -72,6 +74,7 @@ def run_replay(data_root, device="cuda", scenes=None,
     t_plan, t_check, t_correct = [], [], []
     n_gt_safe = n_pred_safe = n_pred_fixed = 0
     n_parked = n_moving = 0
+    per_scene = []
 
     print(f"Replay eval on {len(scenes)} scenes (device={device}, "
           f"{'warm' if warm else 'cold'} predictions, "
@@ -163,6 +166,17 @@ def run_replay(data_root, device="cuda", scenes=None,
             ok_f = False
             print(f"    corrector gave up: {e}")
         n_pred_fixed += ok_f
+        per_scene.append({
+            'scene': int(idx),
+            'l2': float(l2_errors[-1]),
+            'gt_safe': bool(ok_gt),
+            'pred_safe': bool(ok_p),
+            'pred_rules': sorted({v['rule'] for v in v_p}),
+            'fixed': bool(ok_f),
+            'n_agents': len(all_agents),
+            'n_moving': len(moving),
+            'corrector_stats': getattr(corrector, 'last_stats', {}),
+        })
         print(f"  scene {idx}: L2={l2_errors[-1]:.2f}m "
               f"agents={len(all_agents)} (moving {len(moving)}) "
               f"gt_safe={ok_gt} pred_safe={ok_p} fixed={ok_f}")
@@ -182,6 +196,8 @@ def run_replay(data_root, device="cuda", scenes=None,
         'gt_safe_rate': n_gt_safe / len(scenes),
         'pred_safe_rate': n_pred_safe / len(scenes),
         'pred_fixed_rate': n_pred_fixed / len(scenes),
+        'group_cap': group_cap,
+        'per_scene': per_scene,
         'gt_rule_counts': dict(gt_counts),
         'gt_rule_counts_moving_only': dict(gt_counts_moving),
         'pred_rule_counts': dict(pred_counts),
@@ -230,12 +246,15 @@ if __name__ == "__main__":
                     choices=["heuristic", "qp"],
                     help="correction engine: heuristic fixpoint or "
                          "CorrectorQP constrained solve + re-validation")
+    ap.add_argument("--group-cap", type=int, default=None,
+                    help="override per-group correction cap (default: 40)")
     args = ap.parse_args()
     scenes = ([int(x) for x in args.scenes.split(",")]
               if args.scenes else None)
     summary = run_replay(args.data_root, args.device, scenes,
                          warm=not args.cold,
-                         corrector_mode=args.corrector)
+                         corrector_mode=args.corrector,
+                         group_cap=args.group_cap)
     if args.out:
         Path(args.out).write_text(json.dumps(summary, indent=2))
         print(f"wrote {args.out}")

@@ -29,7 +29,7 @@ EDI/
     ├── SETUP_GUIDE.md                          # 11-step hardware & GPU setup guide (RTX 4050 / CARLA)
     ├── whatodo.md                              # Living task board and execution progress log
     ├── futuretodoist.md                        # Comprehensive itemized backlog (T, P, N, PR, RQ tracks)
-    ├── session.md                              # Historical chronological development log (Sessions S0-S29)
+    ├── session.md                              # Historical chronological development log (Sessions S0-S31)
     │
     ├── .github/workflows/
     │   └── fast-tests.yml                      # CI workflow for Clingo-only test suites
@@ -88,7 +88,7 @@ EDI/
     │   ├── evaluation.py                       # MetricsCalculator: L2 error, yaw-aware collisions, detection rates
     │   └── utils.py                            # Legacy helpers (no importers)
     │
-    ├── tests/                                  # Comprehensive Test Suite (134 Green Tests)
+    ├── tests/                                  # Comprehensive Test Suite (138 Green Tests)
     │   ├── test_all.py                         # Fast 7-component system smoke test
     │   ├── test_checker.py                     # Safety discrimination & non-vacuity assertions
     │   ├── test_checker_edges.py               # Cull radius, temporal guards, warning isolation
@@ -160,7 +160,7 @@ EDI/
 - [whatodo.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/whatodo.md):
   The live engineering workboard tracking day-to-day delivery. Documents the completion of Month 1 (Weeks 1 to 4) and the October 2026 ASP constraint emission and continuous QP optimization phases.
 - [session.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/session.md):
-  A granular 1,183-line chronological log documenting sessions S0 through S29. Detailed milestones include pure-PyTorch fallbacks for non-MSVC Windows environments, CUDA 2.4s inference on RTX 4050, nuScenes map extraction, warm temporal queue caching, the CARLA closed-loop pilot (S19-S24), and P-23 horizon-joint increments (S25-S27) and the corrector audit closeout (S28) and drift-aware stagnation fix (S29).
+  A granular chronological log documenting sessions S0 through S31. Detailed milestones include pure-PyTorch fallbacks for non-MSVC Windows environments, CUDA 2.4s inference on RTX 4050, nuScenes map extraction, warm temporal queue caching, the CARLA closed-loop pilot (S19-S24), P-23 horizon-joint increments (S25-S27), the corrector audit closeout (S28), drift-aware stagnation (S29), the warm/A4/P-23-freeze/45-run matrix (S30), and the S31 open-item closeout (warm nav-command sweep, fail-safe timeout, check/correct decomposition).
 - [futuretodoist.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/futuretodoist.md):
   The unified historical backlog cross-referencing task IDs (T-2 to T-13, P-1 to P-20, N-1 to N-4, PR-1 to PR-3) with their completion status and technical artifacts.
 
@@ -199,12 +199,14 @@ EDI/
 | **Official Benchmark Baseline** | Ground-Truth Safe: **0.30** / Raw Pred Safe: **0.20** / Post-Shield Fixed: **0.50** / L2 Error: **10.18 m** | `experiments/calibration_baseline.json` |
 | **Corrector Audit Closeout (S28)** | D1-D7 fixed; range atoms reach the optimizer; P-23 dump fix rate stays **0.375 = 0.375** (no rate gain, diagnosis confirmed) | `experiments/qp_ablation_p23_parserfix.json`, `corrector.md` |
 | **D5 Drift-Aware Stagnation (S29)** | Tail-rigid lane correction + period-2/3 cycle-maximum drift detection; scene 8 still fixes; dump stays **0.375 = 0.375** | `experiments/qp_ablation_p23_d5.json`, `corrector.md` |
+| **Nav-Command Warm Sweep (S31)** | Converter layout confirmed (0=Right/1=Left/2=Straight); warm means cmd0 10.18 / cmd1 10.93 / cmd2 9.80; no consistent physical mapping, default `[1,0,0]` kept | `experiments/cmd_sweep_warm_results.md` |
+| **Corrector Headroom (S31)** | `group_cap` 40 kept (warm 6/10; cap 20 loses Scene 6; cap 12 sits exactly on the cap); fail-safe timeout shipped | `experiments/corrector_headroom_verdict.md` |
 
 ---
 
 ## 4. Current System State & Recommended Next Actions
 
-1. **Test Suite Status**: **134 passing unit & integration tests** covering Clingo ASP reasoning, spatial math, QP optimization, and pipeline data contracts.
+1. **Test Suite Status**: **138 passing unit & integration tests** covering Clingo ASP reasoning, spatial math, QP optimization, pipeline data contracts, and the fail-safe solve-timeout contract.
 2. **Simulation Status**: CARLA 0.9.15 closed-loop harness shipped (P-25, 2026-10-22): 6-camera bridge, S1-S5 scenarios, and a frozen 15-run pilot matrix (`experiments/carla_metrics.json`; caveats in `docs/carla_harness.md`). Multi-seed runs remain.
 3. **Paper Manuscript**: `paper/report.tex` has been rewritten with the 63-rule catalog, warm temporal inference, and QP constraint results; it is no longer a 5-rule skeleton.
 

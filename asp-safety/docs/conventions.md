@@ -67,6 +67,11 @@ schema is superseded by this + `asp_traffic_rules.md`.
   to keep resolving (scene-8 evidence). Lane keeping is tail-rigid.
   Terminal failure is `RuntimeError` ('raise') or a flagged
   `emergency_hold_uncorrectable` ('brake').
+- `TrajectoryChecker(timeout_s=...)` bounds `solve()` only. A timeout
+  appends the `solver_timeout` sentinel (`time=1`, `type=violation`) so
+  the verdict is unsafe; correctors short-circuit to `on_failure`
+  (`raise` -> `SolverTimeoutError(RuntimeError)`, `brake` -> hold).
+  Default `None` keeps frozen results.
 
 ## Constraint atoms (P1, 2026-10-03)
 

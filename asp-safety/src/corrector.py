@@ -4,15 +4,25 @@ This module provides the TrajectoryCorrector class that fixes
 invalid trajectories to satisfy ASP traffic rules.
 """
 
+import time
 import numpy as np
 from pathlib import Path
 from typing import List, Dict, Tuple, Optional
 
 # Import TrajectoryChecker
 try:
-    from checker import TrajectoryChecker
+    from checker import TrajectoryChecker, SOLVER_TIMEOUT_RULE
 except ImportError:
-    from src.checker import TrajectoryChecker
+    from src.checker import TrajectoryChecker, SOLVER_TIMEOUT_RULE
+
+
+class SolverTimeoutError(RuntimeError):
+    """Raised when a Clingo solve exceeds the checker timeout.
+
+    Subclasses RuntimeError so existing callers/tests that document or
+    catch RuntimeError on uncorrectable trajectories keep working; the
+    distinct type lets timeout tests assert the fail-safe path.
+    """
 
 # Central rule -> strategy mapping (IF-1). This module must be the
 # ONLY place that maps finding names to strategies.
@@ -93,6 +103,8 @@ class TrajectoryCorrector:
         self.params.update(self._load_params(params_file))
         if params:
             self.params.update(params)
+        # Additive introspection for profiling/parity checks (P-8/PR-3).
+        self.last_stats: Dict = {}
     
     @staticmethod
     def _load_params(params_file: Optional[str]) -> Dict:
@@ -194,10 +206,20 @@ class TrajectoryCorrector:
                 (unless on_failure='brake', which holds instead)
         """
         # Check if already valid
+        t_start = time.perf_counter()
+        checks = 1
+        iteration = 0
         is_safe, violations = self.checker.check(trajectory, **kwargs)
 
         if is_safe:
+            self._record_stats(t_start, checks, iteration, {})
             return trajectory.copy(), []
+
+        # Fail-safe timeout: do not run the fixpoint against a solver
+        # that already timed out (every re-check would time out again).
+        if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+            self._record_stats(t_start, checks, iteration, {})
+            return self._timeout_terminal(trajectory, violations)
 
         # Apply corrections iteratively, grouped by timestep. Warnings
         # (advisory) and non-geometric findings (late_signal) are
@@ -222,81 +244,50 @@ class TrajectoryCorrector:
 
         for iteration in range(self.max_iterations):
             # Check current state
+            checks += 1
             is_safe, violations = self.checker.check(corrected, **kwargs)
 
             if is_safe:
+                self._record_stats(t_start, checks, iteration, group_counts)
                 return corrected, applied_corrections
+
+            # Late timeout (first check was fine): stop instead of
+            # burning the remaining iteration budget.
+            if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+                self._record_stats(t_start, checks, iteration, group_counts)
+                return self._timeout_terminal(corrected, violations)
 
             hard = [v for v in violations
                     if v.get("type", "violation") != "warning"
                     and v["rule"] != "late_signal"]
             if not hard:
-                for v in violations:
-                    applied_corrections.append({
-                        'rule': v['rule'],
-                        'timestep': v['time'],
-                        'correction_type': 'advisory_no_change',
-                        'original_value': corrected[v['time']].tolist(),
-                        'corrected_value': corrected[v['time']].tolist(),
-                    })
+                applied_corrections.extend(
+                    self._advisory_entries(violations, corrected))
+                self._record_stats(t_start, checks, iteration, group_counts)
                 return corrected, applied_corrections
 
             sig = frozenset((v['rule'], v.get('vehicle', ''),
                              v.get('vehicle2', ''), v['time'])
                             for v in hard)
-            # Period-1: preserve the original early break on identical
-            # consecutive finding sets (group_cap=0 fixtures).
-            if sig == last_sig:
-                stagnant += 1
-                if stagnant >= 3:
-                    break
-            else:
-                stagnant = 0
-                last_sig = sig
             drift = float(np.max(np.abs(corrected - trajectory)))
-            sig_history.append(sig)
-            drift_history.append(drift)
-            # Keep enough history for period 3 × stagnation_cycles.
-            max_hist = (stagnation_cycles + 1) * 3
-            if len(sig_history) > max_hist:
-                sig_history = sig_history[-max_hist:]
-                drift_history = drift_history[-max_hist:]
-            if any(self._periodic_stagnation(
-                    sig_history, drift_history, p, stagnation_cycles,
-                    max_stagnation_drift_m)
-                   for p in (2, 3)):
+            (stagnant, last_sig, sig_history, drift_history,
+             stalled) = self._stagnation_break(
+                sig, last_sig, stagnant, sig_history, drift_history,
+                drift, stagnation_cycles, max_stagnation_drift_m)
+            if stalled:
                 break
 
-            by_time = {}
-            for v in hard:
-                by_time.setdefault(v['time'], []).append(v)
-            # Stale-snapshot guard (P-16): fixes are computed from one
-            # check, but tail-rewriting strategies (hold/speed/boost)
-            # invalidate later timesteps in the same pass. Track the
-            # rewritten range and skip already-dirty timesteps; they
-            # are revisited next iteration with a fresh check.
-            # Per-group caps bound single-strategy churn (P-6).
-            dirty_from = len(corrected)
-            for t in sorted(by_time):
-                if t >= dirty_from:
-                    continue
-                rule = by_time[t][0]['rule']
-                group, _ = strategy_for(rule)
-                group_key = group or 'advisory'
-                if group_counts.get(group_key, 0) >= group_cap:
-                    continue
-                before = corrected.copy()
-                corrected, correction = self._apply_correction(
-                    corrected, by_time[t][0], **kwargs
-                )
-                applied_corrections.append(correction)
-                group_counts[group_key] = group_counts.get(group_key, 0) + 1
-                if not np.array_equal(before[t:], corrected[t:]):
-                    dirty_from = min(dirty_from, t)
+            corrected = self._apply_grouped(
+                corrected, hard, group_counts, group_cap,
+                applied_corrections, kwargs)
 
         # Final check
+        checks += 1
         is_safe, violations = self.checker.check(corrected, **kwargs)
         if not is_safe:
+            if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+                self._record_stats(t_start, checks, iteration, group_counts)
+                return self._timeout_terminal(corrected, violations)
             if self.on_failure == 'brake':
                 # Maximum-braking fallback: hold from the earliest
                 # remaining violation and flag the plan uncorrectable
@@ -314,16 +305,141 @@ class TrajectoryCorrector:
                         'emergency_hold_uncorrectable',
                     'original_value': trajectory[
                         min(t0, len(trajectory) - 1)].tolist(),
-                    'corrected_value': corrected[
-                        min(t0, len(corrected) - 1)].tolist(),
+                        'corrected_value': corrected[
+                            min(t0, len(corrected) - 1)].tolist(),
                 })
+                self._record_stats(t_start, checks, iteration, group_counts)
                 return corrected, applied_corrections
+            self._record_stats(t_start, checks, iteration, group_counts)
             raise RuntimeError(
                 f"Failed to correct trajectory after {self.max_iterations} iterations"
             )
 
+        self._record_stats(t_start, checks, iteration, group_counts)
         return corrected, applied_corrections
-    
+
+    def _record_stats(self, t_start: float, checks: int, iteration: int,
+                      group_counts: Dict[str, int]) -> None:
+        """Store additive per-call introspection (P-8/PR-3)."""
+        self.last_stats = {
+            'iterations': int(iteration),
+            'checks': int(checks),
+            'group_counts': dict(group_counts),
+            'elapsed_ms': (time.perf_counter() - t_start) * 1000.0,
+        }
+
+    def _timeout_terminal(self, trajectory: np.ndarray,
+                          violations: List[Dict]):
+        """Apply on_failure immediately after a solver timeout.
+
+        A timeout is not a rule violation the fixpoint can repair; the
+        only safe responses are the existing terminal contracts:
+        'brake' holds from the earliest finding (or start), 'raise'
+        raises SolverTimeoutError (a RuntimeError subclass).
+        """
+        t0 = max(min(int(v.get('time', 1)) for v in violations), 1)
+        t0 = min(t0, len(trajectory) - 1)
+        if self.on_failure == 'brake':
+            corrected, _ = self._hold_position(trajectory.copy(), t0)
+            entry = {
+                'rule': SOLVER_TIMEOUT_RULE,
+                'timestep': t0,
+                'correction_type': 'emergency_hold_uncorrectable',
+                'original_value': trajectory[t0].tolist(),
+                'corrected_value': corrected[t0].tolist(),
+            }
+            return corrected, [entry]
+        raise SolverTimeoutError(
+            "solver exceeded timeout_s="
+            f"{getattr(self.checker, 'timeout_s', None)}")
+
+    @staticmethod
+    def _advisory_entries(violations: List[Dict],
+                          corrected: np.ndarray) -> List[Dict]:
+        """Report advisory findings without touching the trajectory."""
+        return [{
+            'rule': v['rule'],
+            'timestep': v['time'],
+            'correction_type': 'advisory_no_change',
+            'original_value': corrected[v['time']].tolist(),
+            'corrected_value': corrected[v['time']].tolist(),
+        } for v in violations]
+
+    def _stagnation_break(
+        self,
+        sig: frozenset,
+        last_sig: Optional[frozenset],
+        stagnant: int,
+        sig_history: List[frozenset],
+        drift_history: List[float],
+        drift: float,
+        stagnation_cycles: int,
+        max_stagnation_drift_m: float,
+    ) -> Tuple[int, Optional[frozenset], List[frozenset], List[float],
+               bool]:
+        """Update period-1/2/3 stagnation state; return whether to break."""
+        # Period-1: preserve the original early break on identical
+        # consecutive finding sets (group_cap=0 fixtures).
+        if sig == last_sig:
+            stagnant += 1
+            if stagnant >= 3:
+                return (stagnant, last_sig,
+                        sig_history, drift_history, True)
+        else:
+            stagnant = 0
+            last_sig = sig
+        sig_history.append(sig)
+        drift_history.append(drift)
+        # Keep enough history for period 3 × stagnation_cycles.
+        max_hist = (stagnation_cycles + 1) * 3
+        if len(sig_history) > max_hist:
+            sig_history = sig_history[-max_hist:]
+            drift_history = drift_history[-max_hist:]
+        stalled = any(
+            self._periodic_stagnation(
+                sig_history, drift_history, p, stagnation_cycles,
+                max_stagnation_drift_m)
+            for p in (2, 3))
+        return (stagnant, last_sig, sig_history, drift_history, stalled)
+
+    def _apply_grouped(
+        self,
+        corrected: np.ndarray,
+        hard: List[Dict],
+        group_counts: Dict[str, int],
+        group_cap: int,
+        applied_corrections: List[Dict],
+        kwargs: Dict,
+    ) -> np.ndarray:
+        """Apply one correction per timestep under the dirty-tail guard.
+
+        Stale-snapshot guard (P-16): tail-rewriting strategies
+        (hold/speed/boost) invalidate later timesteps in the same pass;
+        dirty timesteps are revisited next iteration with a fresh
+        check. Per-group caps bound single-strategy churn (P-6).
+        """
+        by_time: Dict[int, List[Dict]] = {}
+        for v in hard:
+            by_time.setdefault(v['time'], []).append(v)
+        dirty_from = len(corrected)
+        for t in sorted(by_time):
+            if t >= dirty_from:
+                continue
+            rule = by_time[t][0]['rule']
+            group, _ = strategy_for(rule)
+            group_key = group or 'advisory'
+            if group_counts.get(group_key, 0) >= group_cap:
+                continue
+            before = corrected.copy()
+            corrected, correction = self._apply_correction(
+                corrected, by_time[t][0], **kwargs
+            )
+            applied_corrections.append(correction)
+            group_counts[group_key] = group_counts.get(group_key, 0) + 1
+            if not np.array_equal(before[t:], corrected[t:]):
+                dirty_from = min(dirty_from, t)
+        return corrected
+
     def _apply_correction(
         self,
         trajectory: np.ndarray,
@@ -735,6 +851,7 @@ class CorrectorQP:
         self.heuristic_fallback = heuristic_fallback
         self.bounds = bounds
         self.revalidate = bool(revalidate)
+        self.last_stats: Dict = {}
 
     @staticmethod
     def _filter_bounds(constraints: Dict[str, list],
@@ -779,10 +896,17 @@ class CorrectorQP:
         kwargs.pop('include_internal', None)
         orig = np.asarray(trajectory, dtype=float)
 
+        t_start = time.perf_counter()
         is_safe, violations, constraints = self.checker.check(
             orig, include_constraints=True, **kwargs)
         if is_safe:
+            self._qp_record(t_start, 0, None)
             return orig.copy(), []
+        # Fail-safe timeout: skip solve rounds and apply on_failure
+        # directly (never multiply the timeout by max_rounds).
+        if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+            self._qp_record(t_start, 0, None, SOLVER_TIMEOUT_RULE)
+            return self._timeout_via_heuristic(orig, violations)
         constraints = self._filter_bounds(constraints, self.bounds)
 
         current = orig.copy()
@@ -800,13 +924,18 @@ class CorrectorQP:
                 current, accum, params=self.optimizer_params)
             last_info = info
             if not self.revalidate:
+                self._qp_record(t_start, rounds, info)
                 return solved, self._qp_entries(orig, solved, violations,
                                                 rounds, info)
             ok, v2, c2 = self.checker.check(
                 solved, include_constraints=True, **kwargs)
             if ok:
+                self._qp_record(t_start, rounds, info)
                 return solved, self._qp_entries(orig, solved, violations,
                                                 rounds, info)
+            if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in v2):
+                self._qp_record(t_start, rounds, info, SOLVER_TIMEOUT_RULE)
+                return self._timeout_via_heuristic(orig, v2)
             current = solved
             accum = self._merge_constraints(
                 accum, self._filter_bounds(c2, self.bounds))
@@ -829,16 +958,36 @@ class CorrectorQP:
                     min(int(min(v['time'] for v in violations)),
                         len(fixed) - 1)].tolist(),
             }
+            self._qp_record(t_start, rounds, last_info)
             return fixed, [attempt] + entries
         if self.on_failure == 'brake':
             heur = TrajectoryCorrector(
                 self.checker, on_failure='brake')
             fixed, entries = heur.correct(orig, **kwargs)
+            self._qp_record(t_start, rounds, last_info)
             return fixed, entries
+        self._qp_record(t_start, rounds, last_info)
         raise RuntimeError(
             f"CorrectorQP failed after {rounds} constrained rounds "
             f"({last_info.get('status', 'unknown')})"
         )
+
+    def _qp_record(self, t_start: float, rounds: int,
+                   info: Optional[Dict],
+                   status: Optional[str] = None) -> None:
+        """Store additive per-call introspection (P-8/PR-3)."""
+        self.last_stats = {
+            'rounds': int(rounds),
+            'status': status or (info or {}).get('status'),
+            'elapsed_ms': (time.perf_counter() - t_start) * 1000.0,
+        }
+
+    def _timeout_via_heuristic(self, orig: np.ndarray,
+                               violations: List[Dict]):
+        """Apply on_failure directly after a solver timeout."""
+        terminal = TrajectoryCorrector(
+            self.checker, on_failure=self.on_failure)
+        return terminal._timeout_terminal(orig, violations)
 
     @staticmethod
     def _merge_constraints(old: Dict[str, list],
