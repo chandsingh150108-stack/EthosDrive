@@ -24,12 +24,12 @@ import numpy as np
 _CM = 100.0  # cm per meter
 
 DEFAULT_OPT_PARAMS: Dict[str, float] = {
-    'lr': 0.2,          # gradient step toward the original trajectory
-    'steps': 50,        # max projection iterations
-    'tol_cm': 1.0,      # early-stop when max per-point move < tol
-    'lane_pull': 0.05,  # weak spring toward lane_center per iteration
-    'joint_iters': 5,   # P-23: inner alternation passes per iteration
-    'feas_tol_cm': 1.0,  # P-23: joint-feasibility tolerance (cm)
+    "lr": 0.2,  # gradient step toward the original trajectory
+    "steps": 50,  # max projection iterations
+    "tol_cm": 1.0,  # early-stop when max per-point move < tol
+    "lane_pull": 0.05,  # weak spring toward lane_center per iteration
+    "joint_iters": 5,  # P-23: inner alternation passes per iteration
+    "feas_tol_cm": 1.0,  # P-23: joint-feasibility tolerance (cm)
 }
 
 
@@ -76,38 +76,36 @@ class ConstraintOptimizer:
         """
         traj = np.asarray(trajectory, dtype=float)
         if traj.ndim != 2 or traj.shape[1] != 2 or traj.shape[0] == 0:
-            raise ValueError(
-                f"Expected trajectory shape (T, 2), got {traj.shape}")
+            raise ValueError(f"Expected trajectory shape (T, 2), got {traj.shape}")
         if traj.shape[0] > 6:
-            raise ValueError(
-                f"Maximum 6 timesteps allowed, got {traj.shape[0]}")
+            raise ValueError(f"Maximum 6 timesteps allowed, got {traj.shape[0]}")
         if not np.all(np.isfinite(traj)):
             raise ValueError("Trajectory must be finite (no NaN/inf)")
 
         cfg = dict(self.params)
         if params:
             cfg.update(params)
-        lr = float(cfg['lr'])
-        steps = int(cfg['steps'])
-        tol_m = float(cfg['tol_cm']) / _CM
-        lane_pull = float(cfg['lane_pull'])
-        joint_max = max(1, int(cfg.get('joint_iters', 5)))
-        feas_m = float(cfg.get('feas_tol_cm', cfg['tol_cm'])) / _CM
+        lr = float(cfg["lr"])
+        steps = int(cfg["steps"])
+        tol_m = float(cfg["tol_cm"]) / _CM
+        lane_pull = float(cfg["lane_pull"])
+        joint_max = max(1, int(cfg.get("joint_iters", 5)))
+        feas_m = float(cfg.get("feas_tol_cm", cfg["tol_cm"])) / _CM
 
         orig = traj.copy()
         work = traj.copy()
         n = len(work)
 
         # Index constraints per timestep (keep tightest overlapping box).
-        x_bounds = self._index_box(constraints.get('x_bounds', []))[0]
-        y_bounds, moving_boxes = self._index_box(constraints.get('y_bounds', []))
+        x_bounds = self._index_box(constraints.get("x_bounds", []))[0]
+        y_bounds, moving_boxes = self._index_box(constraints.get("y_bounds", []))
         # Range constraints (P-23 inc3): coupled corridors
-        x_ranges = self._index_range(constraints.get('x_bounds_range', []))
-        y_ranges = self._index_range(constraints.get('y_bounds_range', []))
-        v_max = self._index_cap(constraints.get('v_max', []))
-        v_min = self._index_cap(constraints.get('v_min', []))
-        a_max = self._index_cap(constraints.get('a_max', []))
-        lane_c = self._index_cap(constraints.get('lane_center', []))
+        x_ranges = self._index_range(constraints.get("x_bounds_range", []))
+        y_ranges = self._index_range(constraints.get("y_bounds_range", []))
+        v_max = self._index_cap(constraints.get("v_max", []))
+        v_min = self._index_cap(constraints.get("v_min", []))
+        a_max = self._index_cap(constraints.get("a_max", []))
+        lane_c = self._index_cap(constraints.get("lane_center", []))
 
         t0 = time.perf_counter()
         it = 0
@@ -132,23 +130,32 @@ class ConstraintOptimizer:
                 self._project_ranges(work, x_ranges, y_ranges)  # P-23 inc3
                 self._project_speeds(work, v_max, v_min)
                 self._clamp_accel(work, a_max)
-                if self._jointly_feasible(work, x_bounds, y_bounds, y_ranges, x_ranges,
-                                          v_max, v_min, a_max, feas_m):
+                if self._jointly_feasible(
+                    work,
+                    x_bounds,
+                    y_bounds,
+                    y_ranges,
+                    x_ranges,
+                    v_max,
+                    v_min,
+                    a_max,
+                    feas_m,
+                ):
                     break
             work[0] = orig[0]
             if float(np.max(np.abs(work - prev))) < tol_m:
                 break
         solve_ms = (time.perf_counter() - t0) * 1000.0
 
-        joint_feasible = self._jointly_feasible(work, x_bounds, y_bounds, y_ranges, x_ranges,
-                                                v_max, v_min, a_max,
-                                                feas_m)
+        joint_feasible = self._jointly_feasible(
+            work, x_bounds, y_bounds, y_ranges, x_ranges, v_max, v_min, a_max, feas_m
+        )
         info = {
-            'status': 'optimal' if joint_feasible else 'projection_cycle',
-            'iterations': it,
-            'joint_iters': joint_iters,
-            'solve_time_ms': solve_ms,
-            'pinned_t0': True,
+            "status": "optimal" if joint_feasible else "projection_cycle",
+            "iterations": it,
+            "joint_iters": joint_iters,
+            "solve_time_ms": solve_ms,
+            "pinned_t0": True,
         }
         return work, info
 
@@ -226,12 +233,16 @@ class ConstraintOptimizer:
                     t1 = ts[j - 1]
                     center1 = (raw[t1][0] + raw[t1][1]) * 0.5
                     vel = (center1 - center0) / (t1 - t0) if t1 > t0 else 0.0
-                    moving_boxes.append({
-                        't0': t0, 't1': ts[j - 1],
-                        'center0': center0, 'center1': center1,
-                        'vel': vel,
-                        'half_width': (hi0 - lo0) * 0.5
-                    })
+                    moving_boxes.append(
+                        {
+                            "t0": t0,
+                            "t1": ts[j - 1],
+                            "center0": center0,
+                            "center1": center1,
+                            "vel": vel,
+                            "half_width": (hi0 - lo0) * 0.5,
+                        }
+                    )
                 i = j if j > i else i + 1
         return out, moving_boxes
 
@@ -280,15 +291,17 @@ class ConstraintOptimizer:
         return out
 
     @staticmethod
-    def _jointly_feasible(work: np.ndarray,
-                          x_bounds: Dict[int, Tuple[float, float]],
-                          y_bounds: Dict[int, Tuple[float, float]],
-                          y_ranges: Dict[int, Tuple[int, int, float, float]],
-                          x_ranges: Dict[int, Tuple[int, int, float, float]],
-                          v_max: Dict[int, float],
-                          v_min: Dict[int, float],
-                          a_max: Dict[int, float],
-                          tol_m: float) -> bool:
+    def _jointly_feasible(
+        work: np.ndarray,
+        x_bounds: Dict[int, Tuple[float, float]],
+        y_bounds: Dict[int, Tuple[float, float]],
+        y_ranges: Dict[int, Tuple[int, int, float, float]],
+        x_ranges: Dict[int, Tuple[int, int, float, float]],
+        v_max: Dict[int, float],
+        v_min: Dict[int, float],
+        a_max: Dict[int, float],
+        tol_m: float,
+    ) -> bool:
         """True when every constraint family holds at once (P-23).
 
         Mirrors the projection semantics: v_min is skipped for stopped
@@ -316,21 +329,23 @@ class ConstraintOptimizer:
             seg = float(np.linalg.norm(work[t] - work[t - 1]))
             if t in v_max and v_max[t] >= 0 and seg > v_max[t] + tol_m:
                 return False
-            if seg > 0 and t in v_min and v_min[t] > 0 \
-                    and seg < v_min[t] - tol_m:
+            if seg > 0 and t in v_min and v_min[t] > 0 and seg < v_min[t] - tol_m:
                 return False
         for t in range(2, len(work)):
-            dv = float(np.linalg.norm(
-                (work[t] - work[t - 1]) - (work[t - 1] - work[t - 2])))
+            dv = float(
+                np.linalg.norm((work[t] - work[t - 1]) - (work[t - 1] - work[t - 2]))
+            )
             cap = a_max.get(t - 1, a_max.get(t, None))
             if cap is not None and cap >= 0 and dv > cap + tol_m:
                 return False
         return True
 
     @staticmethod
-    def _clip_boxes(work: np.ndarray,
-                    x_bounds: Dict[int, Tuple[float, float]],
-                    y_bounds: Dict[int, Tuple[float, float]]) -> None:
+    def _clip_boxes(
+        work: np.ndarray,
+        x_bounds: Dict[int, Tuple[float, float]],
+        y_bounds: Dict[int, Tuple[float, float]],
+    ) -> None:
         """Clip points into allowed boxes (in place, skips T=0)."""
         for t in range(1, len(work)):
             if t in x_bounds:
@@ -343,8 +358,9 @@ class ConstraintOptimizer:
                     work[t, 1] = min(max(work[t, 1], lo), hi)
 
     @staticmethod
-    def _project_speeds(work: np.ndarray, v_max: Dict[int, float],
-                        v_min: Dict[int, float]) -> None:
+    def _project_speeds(
+        work: np.ndarray, v_max: Dict[int, float], v_min: Dict[int, float]
+    ) -> None:
         """Rescale segments to obey per-step speed caps/floors (in place).
 
         v_max[t] caps |p[t]-p[t-1]|; v_min[t] floors it (skipped when the
@@ -363,8 +379,7 @@ class ConstraintOptimizer:
                 work[t] = work[t - 1] + seg * (v_min[t] / dist)
 
     @staticmethod
-    def _project_moving_boxes(work: np.ndarray,
-                              moving_boxes: List[Dict]) -> None:
+    def _project_moving_boxes(work: np.ndarray, moving_boxes: List[Dict]) -> None:
         """P-23 increment 2: project onto moving box corridors.
 
         For each moving box (consecutive timesteps with linearly moving
@@ -374,11 +389,11 @@ class ConstraintOptimizer:
         accel-clamp vs box whack-a-mole on moving threats.
         """
         for mb in moving_boxes:
-            t0, t1 = mb['t0'], mb['t1']
+            t0, t1 = mb["t0"], mb["t1"]
             if t1 <= t0 or t1 >= len(work):
                 continue
-            center0, center1 = mb['center0'], mb['center1']
-            half_w = mb['half_width']
+            center0, center1 = mb["center0"], mb["center1"]
+            half_w = mb["half_width"]
             # Compute the ideal center at each timestep (linear interpolation)
             centers = np.linspace(center0, center1, t1 - t0 + 1)
             # Current segment y positions
@@ -398,9 +413,11 @@ class ConstraintOptimizer:
                 work[t0:t1 + 1, 1] = centers + offsets + d
 
     @staticmethod
-    def _project_ranges(work: np.ndarray,
-                        x_ranges: Dict[int, Tuple[int, int, float, float]],
-                        y_ranges: Dict[int, Tuple[int, int, float, float]]) -> None:
+    def _project_ranges(
+        work: np.ndarray,
+        x_ranges: Dict[int, Tuple[int, int, float, float]],
+        y_ranges: Dict[int, Tuple[int, int, float, float]],
+    ) -> None:
         """P-23 increment 3: project onto coupled range corridors.
 
         For each timestep, apply the tightest range constraint covering it.

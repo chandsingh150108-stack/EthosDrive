@@ -32,9 +32,32 @@
 > fail-safe solve timeout (`solver_timeout`, `SolverTimeoutError`);
 > group_cap sweep (no robust lower default; 40 kept); check()/correct()
 > decomposition + 3 new tests. 138 tests green.
-> Open: PR-3/P-8 time-to-conflict culling + P-26 backlog. P-13, the
-> corrector-headroom portion of P-8/PR-3, RQ-5, P-23 and the multi-seed
-> CARLA item are closed.
+> S32 (2026-11-01): dead-code pruning (`src/utils.py`, unused pipeline
+> import), full flake8 cleanup, N-1 silence-coverage table, A6/A7/B3
+> closed/declined, PR-3 culling closed. 138 tests green.
+> S33 (2026-11-02, `s32` artifacts): trajectory memoization +
+> context-gated catalog subsetting (exact parity; -22.2% on the probe)
+> + opt-in `--infer-map` / `--infer-lights` (default off). 144 tests
+> green; fix rates unchanged (0.375 dump, 0.60 warm replay).
+> S34 Phase 0 (2026-11-09): opt-in checker profiling (`last_profile`),
+> corrector/QP iteration traces (`last_trace`), replay
+> `--trace-out`/`--dump-contexts`, context dump/restore helpers, and
+> `experiments/profile_iterations_s34.py`. 149 tests green. Gate
+> (frozen 6/7): build_facts 29.8% > 25% -> LaneIndex next;
+> ground+solve 53.1% < 60% -> multi-shot expected null.
+> S34 Phase 1 (2026-11-09): LaneIndex + two-pattern early gate;
+> calibrated off_road_ratio 1.0; 40/40 parity, zero fixed-set trips,
+> fixed rates 0.375/0.600 preserved; 155 tests green.
+> S34 Phase 2 (2026-11-09): scale-out flags (version/start/max/shard/
+> resume), bootstrap CIs + McNemar, mini reproduction with wide CIs,
+> paper/SLR sync. trainval data-blocked; 162 tests green.
+> S34 Phase 3 (2026-11-09): multi-shot spike closed NULL (parse share
+> below the 30% criterion). S34 Phase 4 (2026-11-10): CARLA OOD closed
+> with a fence (nav-command straight fixes open-loop drift; neural
+> closed-loop still collides/stalls; lane engine stays the reference).
+> Open: P-26 backlog only. S34 housekeeping Item #10 is resolved
+> (consolidated table 10/10). P-13, P-8/PR-3, RQ-5, P-23 and the
+> multi-seed CARLA item are closed.
 > Month-run (2026-09-26) status: 93 tests green (79 fast + 8 sparse/all
 > + 6 pipeline); closed S8/S9/S10 — P-6/P-16, T-9/P-14, T-10/T-11,
 > P-17, P-18, PR/P-8 (109->37 ms), N-3(c) KILLED, RQ-4 splits,
@@ -240,15 +263,16 @@ Up to 100 re-grounds per correction; static facts re-grounded per
 check. **Fix:** Clingo incremental mode for the fixpoint loop;
 multi-shot solving separating static/dynamic facts. 4–6 h.
 
-#### P-8/PR-3. Culling + headroom (LOW–MEDIUM) — corrector headroom CLOSED 2026-11-01; culling OPEN
-150 m radius is distance-only (fast agent at 160 m dropped though
-it closes 280 m over horizon). Intent-gating done. Corrective
-headroom: `last_stats`, opt-in fail-safe `timeout_s`
-(`solver_timeout` sentinel + `SolverTimeoutError`), and a
-cold+warm `group_cap` sweep. No lower cap is robust (20 loses warm
-Scene 6; 12 sits exactly on the cap for Scenes 6/7), so 40 stays
-(`experiments/corrector_headroom_verdict.md`). Remaining: PR-3
-time-to-conflict-aware culling. 2–4 h.
+#### P-8/PR-3. Culling + headroom (LOW–MEDIUM) — CLOSED 2026-11-01 (S32)
+Conflict-aware culling is implemented in `TrajectoryChecker._cull_agents`
+(keep in-radius agents plus fast closers whose endpoint-implied closing
+rate enters the radius) and pinned by
+`tests/test_checker_edges.py::test_conflict_aware_culling`.
+Corrector headroom: `last_stats`, opt-in fail-safe `timeout_s`
+(`solver_timeout` sentinel + `SolverTimeoutError`), and a cold+warm
+`group_cap` sweep. No lower cap is robust (20 loses warm Scene 6; 12
+sits exactly on the cap for Scenes 6/7), so 40 stays
+(`experiments/corrector_headroom_verdict.md`).
 
 ### 2.11 Refactor
 
@@ -404,6 +428,18 @@ planned; next is P-13/PR-3.
 
 ### 5.2 Evaluation / evidence
 
+#### A6/A7/B3 evaluation cells — CLOSED 2026-11-01 (S32; A6/B3 declined)
+- **A6 (soft slacks) — DECLINED/superseded**: D2 one-sided half-space
+  bounds + D3 midpoint collapse resolved hard-polytope infeasibility
+  without slack variables (`docs/rule_divergences.md` 42-43).
+- **A7 (stale-constraint cache) — CLOSED by D7**: content-keyed SHA-1
+  caches for invariant map/background-agent lane facts; P-23 froze the
+  rate ceiling, so stale bounds are not a fix/latency lever.
+- **B3 (oracle constraints) — DECLINED**: D1 tracked-annotation replay
+  is the GT benchmark; oracle constraints would bound the optimizer, not
+  the deployed shield. Ledger: `docs/evaluation_design_asp_correction.md`
+  §2/§9.
+
 #### P-24. `report.tex` rewrite (HIGH) — CLOSED 2026-10-21 (S18)
 The 5-rule skeleton is replaced: Method (architecture, integer-cm
 conventions, 63-rule catalog table with priorities, constraint
@@ -520,3 +556,103 @@ CARLA to 0.10 anyway), or a map build that streams lighter at Epic.
 The `--quality Epic` flag stays plumbed; if Epic ever boots, the gated
 fallback chain (trim -> Low) still applies.
 Evidence: `session.md` S23, `docs/carla_harness.md` §Visible window.
+
+### 5.6 S33 latency + rule activation (2026-11-02, DONE)
+
+#### Latency optimization (Area 1)
+- Per-call trajectory memoization in both correctors: integer-cm key,
+  deep-copied hits, last_stats['memo_hits']; tests pin bit-identical
+  outputs and cache isolation.
+- Context-gated rule subsetting in TrajectoryChecker.check(): drop
+  environmental/traffic_control/turning/overtaking/emergency/
+  intersection_behavior only when every body's context facts are absent;
+  extras bypasses. Controlled probe: 84.5 -> 65.8 ms (-22.2%),
+  exact 20/20 tuple parity (GT+pred, constraints+internal).
+- Measured: dump 0.375 = 0.375 (heur 886.9 ms / QP 1041.6 ms); warm
+  replay 0.60 = 0.60 (heur 2296.5 / QP 2569.8 ms); A4 false-fix 1.00.
+  Evidence: experiments/latency_optimization_s32.md,
+  qp_ablation_s32.json, profile_subsetting_s32.json,
+  replay_warm_{heuristic,qp}_s32.json.
+
+#### Rule activation (Area 2, opt-in)
+- get_map_data(..., infer_map_attributes=False) geometry proxy
+  (highway 22.35 m/s, urban 13.4 m/s, stored in m/s).
+- infer_traffic_lights(map_data, agents, ego) stop-behavior red
+  inference + infer_controls_approach. Both flags default False;
+  summaries stamp inferred_map_attributes / inferred_traffic_lights.
+- Measured warm replay inferred arm: GT 0.30 -> 0.20 (R1.1 +4 GT
+  hits), pred unchanged, fix 0.60 both engines; 2 lights inferred,
+  0 in-horizon R5.1 entries (honest null). Evidence:
+  experiments/rule_activation_s32.md and the two
+  replay_warm_*_inferred_s32.json artifacts.
+- Remaining: N-1 silence is now *optionally* addressable, not solved;
+  the defaults stay silent by design.
+
+### 5.7 S34 work package (approved 2026-11-02; Phase 0 done)
+
+Plan: `corrector.md` S34. Artifacts use the `s34` suffix; no frozen
+artifact may be overwritten.
+
+- [x] **Phase 0 - profiling + iteration trace** (2026-11-09).
+      `TrajectoryChecker(profile=True)` -> `last_profile`;
+      `TrajectoryCorrector/CorrectorQP(record_trace=True)` ->
+      `last_trace` (QP merges fallback entries); replay
+      `--trace-out`/`--dump-contexts`; `build_context_dump`/
+      `context_from_dump`; `experiments/profile_iterations_s34.py`
+      (frozen, warm, and CPU-only `--from-contexts` modes).
+      149 tests green. Measured spans: build 29.8% cold / 33.9% warm,
+      ground 52.6% / 54.0%, parse 15.9% / 11.3%. Warm 10-scene dump:
+      `experiments/warm_contexts_s34.json`. Gate: LaneIndex next;
+      multi-shot expected null.
+- [x] **Phase 1 - LaneIndex + early uncorrectable gate** (2026-11-09).
+      `src/lane_index.py` (vectorized, content-keyed membership +
+      nearest-centerline distance; loop parity oracle);
+      `lane_index_for` cache on the checker; `early_gate_decision`
+      amended (authorized) to two disjunctive proof patterns:
+      boxed-in (Pattern A) OR off-road start (Pattern B). Both engines
+      short-circuit to `on_failure`; `early_gate_enabled=False`
+      restores S33. Calibrated `off_road_ratio=1.0` (fixed <= 0.09,
+      give-up 1.14). 40/40 LaneIndex parity, zero fixed-set trips
+      (GT+pred), fixed rates 0.375/0.600 unchanged; gated checks 1
+      (heuristic) / 0 rounds (QP); membership 22.3 -> 7.3 ms (2.7x).
+      155 tests green. A4 isolation (`qp_ablation_s34.json`): gate
+      disabled on the no-revalidation arm, 8/8 returned, false-fix
+      1.00. Evidence:
+      `experiments/early_gate_calibration_s34.json/.md`, session S34
+      Phase 1, `corrector.md` §3.5.
+- [x] **Phase 2 - scale-out, bootstrap CIs, paper/SLR sync**
+      (2026-11-09). `scaleout_utils.py` (start/max/shard, JSONL
+      resume, LOO); both harnesses gained `--version/--start-scene/
+      --max-scenes/--shard/--resume/--dump-contexts` and CI/LOO
+      blocks; `bootstrap_ci`/`paired_bootstrap_diff`/`mcnemar_test`
+      in `evaluation.py`; `stats_s34.json/md` reproduces L2 10.18
+      [5.87,15.05], fixed 0.50/0.60 with paired deltas; resume
+      verified across two invocations. `paper/report.tex` synced and
+      compiles (12 pages, no undefined citations). trainval remains
+      data-blocked; no trainval claim. 162 tests green.
+- [x] **Phase 3 - Clingo multi-shot spike** (2026-11-09, NULL). Phase 0
+      parse share is 15.9% cold / 11.3% warm (10.0-10.5 ms/check),
+      below the 30% kill criterion; the join-grounding proof excludes
+      any larger saving. Closed with
+      `experiments/multishot_spike_s34.md`; no code shipped.
+- [x] **Phase 4 - CARLA neural-planner OOD diagnostic** (2026-11-10,
+      FENCE). The bridge does BGRA -> BGR channel reorder only (no row
+      flip; the doc claim was stale). Single-frame ablations: straight
+      nav head 0.13-0.25 m vs default right 4.3-5.1 m over 3 s; row
+      flip worse; RGB neutral. Wired `--nav-cmd` through the bridge /
+      runner / matrix. A neural+straight S1 pilot still hit
+      `static.pole` at 19.0 s and stalled at 0.084 km, so the 15-run
+      neural matrix is not run; the frozen matrix keeps the lane
+      engine and no neural-arm claim is made. Evidence:
+      `experiments/carla_ood_s34.md`, `runs_s34/`.
+- [x] **S34 complete** (Phases 0-4). Remaining backlog: P-26 only.
+- [x] **S34 housekeeping - Item #10** (2026-11-10). `src/utils.py`
+      verified to have zero live/test importers and remains deleted
+      in the working tree; `pipeline.py` no longer imports
+      `MetricsCalculator` (`NuScenesLoader` kept for type
+      annotations); `configs/default.yaml` labeled a reference schema
+      and updated with the S34 defaults (`group_cap 40`,
+      `early_gate_enabled true`, `off_road_ratio 1.0`,
+      `nav_cmd [1,0,0]`); stale trees updated to 162 tests. Full
+      pytest 162, CI fast 146, test_all 7/7, perf 2/2, flake8 clean
+      on touched files. Consolidated S34 table: **10/10 resolved**.

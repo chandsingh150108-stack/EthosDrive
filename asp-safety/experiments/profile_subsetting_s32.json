@@ -1,0 +1,41 @@
+{
+  "dump": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\trajs.json",
+  "checks": 20,
+  "repeats": 3,
+  "full_ms_mean": 84.53658999933396,
+  "variants": {
+    "context_gated": {
+      "excluded": [
+        "emergency.lp",
+        "environmental.lp",
+        "intersection_behavior.lp",
+        "overtaking.lp",
+        "traffic_control.lp",
+        "turning_rules.lp"
+      ],
+      "ms_mean": 65.75345000019297,
+      "delta_pct": -22.218946848091427,
+      "parity": true,
+      "mismatch_scenes": []
+    },
+    "weather_and_lights": {
+      "excluded": [
+        "environmental.lp",
+        "traffic_control.lp"
+      ],
+      "ms_mean": 75.46925500500947,
+      "delta_pct": -10.725929440016357,
+      "parity": true,
+      "mismatch_scenes": []
+    },
+    "environmental_only": {
+      "excluded": [
+        "environmental.lp"
+      ],
+      "ms_mean": 78.89757999655558,
+      "delta_pct": -6.670496175470062,
+      "parity": true,
+      "mismatch_scenes": []
+    }
+  }
+}

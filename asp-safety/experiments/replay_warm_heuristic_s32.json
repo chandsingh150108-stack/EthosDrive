@@ -1,0 +1,318 @@
+{
+  "scenes": 10,
+  "horizon_s": 3,
+  "horizon_steps_pred": 4,
+  "agents": "tracked-annotations",
+  "warm_predictions": true,
+  "corrector_mode": "heuristic",
+  "inferred_map_attributes": false,
+  "inferred_traffic_lights": false,
+  "n_tracked_total": 184,
+  "n_moving": 92,
+  "n_parked": 92,
+  "l2_mean": 10.18409786653791,
+  "l2_values": [
+    7.784046083039549,
+    6.279495642698056,
+    2.393455360356566,
+    11.410197930952842,
+    2.3091016677162215,
+    21.312601368526096,
+    8.940046443367292,
+    24.654349010596803,
+    13.983637700578099,
+    2.7740474575475793
+  ],
+  "gt_safe_rate": 0.3,
+  "pred_safe_rate": 0.0,
+  "pred_fixed_rate": 0.6,
+  "group_cap": null,
+  "per_scene": [
+    {
+      "scene": 0,
+      "l2": 7.784046083039549,
+      "gt_safe": false,
+      "pred_safe": false,
+      "pred_rules": [
+        "collision_avoidance",
+        "lane_departure",
+        "lane_keeping",
+        "sidewalk_encroachment",
+        "wrong_way"
+      ],
+      "fixed": false,
+      "n_agents": 20,
+      "n_moving": 7,
+      "corrector_stats": {
+        "iterations": 83,
+        "checks": 86,
+        "memo_hits": 5,
+        "group_counts": {
+          "collision": 40,
+          "lane": 40
+        },
+        "elapsed_ms": 8125.227099983022
+      }
+    },
+    {
+      "scene": 1,
+      "l2": 6.279495642698056,
+      "gt_safe": false,
+      "pred_safe": false,
+      "pred_rules": [
+        "lane_keeping",
+        "wrong_way"
+      ],
+      "fixed": false,
+      "n_agents": 20,
+      "n_moving": 8,
+      "corrector_stats": {
+        "iterations": 5,
+        "checks": 8,
+        "memo_hits": 5,
+        "group_counts": {
+          "lane": 16,
+          "stop": 1
+        },
+        "elapsed_ms": 301.69919997570105
+      }
+    },
+    {
+      "scene": 2,
+      "l2": 2.393455360356566,
+      "gt_safe": true,
+      "pred_safe": false,
+      "pred_rules": [
+        "longitudinal_clearance"
+      ],
+      "fixed": true,
+      "n_agents": 20,
+      "n_moving": 11,
+      "corrector_stats": {
+        "iterations": 2,
+        "checks": 4,
+        "memo_hits": 1,
+        "group_counts": {
+          "collision": 1,
+          "stop": 2
+        },
+        "elapsed_ms": 372.9990000138059
+      }
+    },
+    {
+      "scene": 3,
+      "l2": 11.410197930952842,
+      "gt_safe": false,
+      "pred_safe": false,
+      "pred_rules": [
+        "lane_departure",
+        "longitudinal_clearance",
+        "wrong_way"
+      ],
+      "fixed": true,
+      "n_agents": 20,
+      "n_moving": 2,
+      "corrector_stats": {
+        "iterations": 3,
+        "checks": 5,
+        "memo_hits": 1,
+        "group_counts": {
+          "collision": 2,
+          "stop": 1
+        },
+        "elapsed_ms": 310.23780000396073
+      }
+    },
+    {
+      "scene": 4,
+      "l2": 2.3091016677162215,
+      "gt_safe": false,
+      "pred_safe": false,
+      "pred_rules": [
+        "collision_avoidance",
+        "cut_in",
+        "longitudinal_clearance",
+        "uncontrolled_priority",
+        "unsafe_lane_change_gap"
+      ],
+      "fixed": false,
+      "n_agents": 14,
+      "n_moving": 9,
+      "corrector_stats": {
+        "iterations": 11,
+        "checks": 14,
+        "memo_hits": 8,
+        "group_counts": {
+          "collision": 6,
+          "lane": 1,
+          "unknown": 12
+        },
+        "elapsed_ms": 431.34100001771003
+      }
+    },
+    {
+      "scene": 5,
+      "l2": 21.312601368526096,
+      "gt_safe": false,
+      "pred_safe": false,
+      "pred_rules": [
+        "cut_in",
+        "lane_departure",
+        "lane_keeping"
+      ],
+      "fixed": false,
+      "n_agents": 13,
+      "n_moving": 11,
+      "corrector_stats": {
+        "iterations": 68,
+        "checks": 71,
+        "memo_hits": 61,
+        "group_counts": {
+          "collision": 40,
+          "lane": 22,
+          "comfort": 3
+        },
+        "elapsed_ms": 885.9706000075676
+      }
+    },
+    {
+      "scene": 6,
+      "l2": 8.940046443367292,
+      "gt_safe": true,
+      "pred_safe": false,
+      "pred_rules": [
+        "collision_avoidance",
+        "lane_keeping",
+        "lateral_clearance"
+      ],
+      "fixed": true,
+      "n_agents": 20,
+      "n_moving": 2,
+      "corrector_stats": {
+        "iterations": 70,
+        "checks": 72,
+        "memo_hits": 1,
+        "group_counts": {
+          "collision": 21,
+          "lane": 9,
+          "comfort": 40
+        },
+        "elapsed_ms": 5239.838600013172
+      }
+    },
+    {
+      "scene": 7,
+      "l2": 24.654349010596803,
+      "gt_safe": true,
+      "pred_safe": false,
+      "pred_rules": [
+        "lane_keeping",
+        "lateral_clearance",
+        "longitudinal_clearance"
+      ],
+      "fixed": true,
+      "n_agents": 17,
+      "n_moving": 17,
+      "corrector_stats": {
+        "iterations": 68,
+        "checks": 70,
+        "memo_hits": 1,
+        "group_counts": {
+          "collision": 40,
+          "lane": 23,
+          "comfort": 5
+        },
+        "elapsed_ms": 6058.084399992367
+      }
+    },
+    {
+      "scene": 8,
+      "l2": 13.983637700578099,
+      "gt_safe": false,
+      "pred_safe": false,
+      "pred_rules": [
+        "collision_avoidance",
+        "lane_keeping"
+      ],
+      "fixed": true,
+      "n_agents": 20,
+      "n_moving": 10,
+      "corrector_stats": {
+        "iterations": 5,
+        "checks": 7,
+        "memo_hits": 1,
+        "group_counts": {
+          "lane": 2,
+          "comfort": 3
+        },
+        "elapsed_ms": 574.38700000057
+      }
+    },
+    {
+      "scene": 9,
+      "l2": 2.7740474575475793,
+      "gt_safe": false,
+      "pred_safe": false,
+      "pred_rules": [
+        "cut_in"
+      ],
+      "fixed": true,
+      "n_agents": 20,
+      "n_moving": 15,
+      "corrector_stats": {
+        "iterations": 5,
+        "checks": 7,
+        "memo_hits": 1,
+        "group_counts": {
+          "collision": 3,
+          "lane": 1,
+          "stop": 1
+        },
+        "elapsed_ms": 664.428299991414
+      }
+    }
+  ],
+  "gt_rule_counts": {
+    "collision_avoidance": 13,
+    "lane_keeping": 5,
+    "uncontrolled_priority": 11,
+    "unsafe_lane_change_gap": 5,
+    "longitudinal_clearance": 7,
+    "cut_in": 14,
+    "lateral_clearance": 1
+  },
+  "gt_rule_counts_moving_only": {
+    "lane_keeping": 5,
+    "uncontrolled_priority": 10,
+    "unsafe_lane_change_gap": 4,
+    "longitudinal_clearance": 2,
+    "collision_avoidance": 5,
+    "cut_in": 9,
+    "lateral_clearance": 1
+  },
+  "pred_rule_counts": {
+    "lane_keeping": 14,
+    "wrong_way": 3,
+    "sidewalk_encroachment": 2,
+    "collision_avoidance": 12,
+    "longitudinal_clearance": 8,
+    "unsafe_lane_change_gap": 2,
+    "uncontrolled_priority": 1,
+    "cut_in": 5,
+    "lateral_clearance": 2
+  },
+  "pred_rule_counts_moving_only": {
+    "lane_keeping": 14,
+    "wrong_way": 3,
+    "sidewalk_encroachment": 2,
+    "longitudinal_clearance": 5,
+    "unsafe_lane_change_gap": 2,
+    "uncontrolled_priority": 1,
+    "collision_avoidance": 4,
+    "cut_in": 4,
+    "lateral_clearance": 1
+  },
+  "ms_planner_mean": 13873.92692999565,
+  "ms_checker_mean": 125.39016499940772,
+  "ms_corrector_mean": 2296.4939199999208
+}

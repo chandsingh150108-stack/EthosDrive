@@ -1,5 +1,11 @@
 # Literature Review — ASP Safety Layer for Autonomous Driving
 
+> **Extended review.** This file is the original 12-paper scaffold and is kept
+> intact for provenance. The systematic literature review (SLR) that expands it
+> to 33 verified references — synthesis matrix, thematic positioning, and
+> BibTeX — lives in
+> [`docs/literature_review_comprehensive.md`](../docs/literature_review_comprehensive.md).
+
 > Scope: 12 papers supporting the project architecture — neural planner proposes,
 > formal traffic rules specify, ASP solver arbitrates, closed-loop benchmarks evaluate.
 > Every author list, year, and venue below was triple-checked against arXiv,

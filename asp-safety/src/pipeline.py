@@ -14,27 +14,25 @@ try:
     from checker import TrajectoryChecker, STEP_DT
     from corrector import TrajectoryCorrector, CorrectorQP
     from data_loader import NuScenesLoader
-    from evaluation import MetricsCalculator
 except ImportError:
     from src.neural_planner import SparseDrivePlanner
     from src.checker import TrajectoryChecker, STEP_DT
     from src.corrector import TrajectoryCorrector, CorrectorQP
     from src.data_loader import NuScenesLoader
-    from src.evaluation import MetricsCalculator
 
 
 class SafetyLayerPipeline:
     """Complete safety layer pipeline.
-    
+
     This class connects SparseDrive neural planner with ASP safety
     checker to provide trajectory planning with safety guarantees.
-    
+
     Attributes:
         planner: SparseDrivePlanner instance
         checker: TrajectoryChecker instance
         corrector: TrajectoryCorrector instance
     """
-    
+
     def __init__(
         self,
         planner_path: str,
@@ -58,20 +56,18 @@ class SafetyLayerPipeline:
             optimizer_params: Optimizer knobs for 'qp' mode (lr,
                 steps, tol_cm, lane_pull); ignored otherwise.
         """
-        if corrector_mode not in ('heuristic', 'qp'):
-            raise ValueError(
-                "corrector_mode must be 'heuristic' or 'qp'")
+        if corrector_mode not in ("heuristic", "qp"):
+            raise ValueError("corrector_mode must be 'heuristic' or 'qp'")
         self.planner = SparseDrivePlanner(planner_path, device)
         self.checker = TrajectoryChecker(rules_dir)
         self.corrector_mode = corrector_mode
-        if corrector_mode == 'qp':
+        if corrector_mode == "qp":
             self.corrector = CorrectorQP(
-                self.checker, optimizer_params=optimizer_params,
-                on_failure=on_failure)
+                self.checker, optimizer_params=optimizer_params, on_failure=on_failure
+            )
         else:
-            self.corrector = TrajectoryCorrector(self.checker,
-                                                 on_failure=on_failure)
-    
+            self.corrector = TrajectoryCorrector(self.checker, on_failure=on_failure)
+
     def run(
         self,
         images: np.ndarray,
@@ -85,7 +81,7 @@ class SafetyLayerPipeline:
         pedestrians: Optional[List[Dict]] = None,
         weather: Optional[Dict] = None,
         ego_intent: Optional[Dict] = None,
-        extras: Optional[Dict] = None
+        extras: Optional[Dict] = None,
     ) -> Dict:
         """Run full pipeline on a single frame.
 
@@ -102,7 +98,7 @@ class SafetyLayerPipeline:
             weather: Optional environmental context (R14.x)
             ego_intent: Optional turn/maneuver/lead info (R2.2, R3.x, ...)
             extras: Optional raw ASP facts passthrough
-            
+
         Returns:
             Dict with keys:
                 'original_trajectory': np.ndarray, shape (6, 2)
@@ -123,7 +119,7 @@ class SafetyLayerPipeline:
         planner_output = self.planner.predict(
             images, intrinsics, extrinsics, ego2global, timestamp
         )
-        original_trajectory = planner_output['trajectory']
+        original_trajectory = planner_output["trajectory"]
 
         # Step 1a: resample the native 6x0.5 s plan onto the checker
         # grid (N-3a, same as calibration): T=0 is the current ego
@@ -131,13 +127,14 @@ class SafetyLayerPipeline:
         # every speed halved.
         if original_trajectory.shape != (6, 2):
             raise ValueError(
-                "planner must emit native (6, 2); got "
-                f"{original_trajectory.shape}"
+                "planner must emit native (6, 2); got " f"{original_trajectory.shape}"
             )
-        checked_traj = np.vstack([
-            np.zeros((1, 2), dtype=np.float32),
-            original_trajectory[1::2][:3].astype(np.float32),
-        ])
+        checked_traj = np.vstack(
+            [
+                np.zeros((1, 2), dtype=np.float32),
+                original_trajectory[1::2][:3].astype(np.float32),
+            ]
+        )
 
         # Step 1b: tracked agents from planner detections (P-18). Each
         # detection becomes a constant-velocity trajectory from its
@@ -146,9 +143,9 @@ class SafetyLayerPipeline:
         # real traffic (the P-5 sweep proved thresholds untunable on
         # agent-free data).
         agent_trajs = self._detections_to_trajectories(
-            planner_output.get('boxes'),
-            planner_output.get('velocities'),
-            planner_output.get('scores'),
+            planner_output.get("boxes"),
+            planner_output.get("velocities"),
+            planner_output.get("scores"),
             len(checked_traj),
             dt=STEP_DT,
         )
@@ -165,11 +162,9 @@ class SafetyLayerPipeline:
             extras=extras,
         )
         if agent_trajs:
-            check_kwargs['other_vehicles'] = agent_trajs
+            check_kwargs["other_vehicles"] = agent_trajs
         t0 = time.time()
-        is_safe, violations = self.checker.check(
-            checked_traj, **check_kwargs
-        )
+        is_safe, violations = self.checker.check(checked_traj, **check_kwargs)
         t_checker = (time.time() - t0) * 1000.0
 
         # Step 3: Correct if needed
@@ -177,40 +172,43 @@ class SafetyLayerPipeline:
         if is_safe:
             safe_trajectory = checked_traj
         else:
-            safe_trajectory, _ = self.corrector.correct(
-                checked_traj, **check_kwargs
-            )
+            safe_trajectory, _ = self.corrector.correct(checked_traj, **check_kwargs)
         t_corrector = (time.time() - t0) * 1000.0 if not is_safe else 0.0
 
         inference_time = (time.time() - start_time) * 1000  # ms
 
         return {
-            'original_trajectory': original_trajectory,
-            'safe_trajectory': safe_trajectory,
-            'horizon_s': 3,
-            'corrector_mode': self.corrector_mode,
-            'violations': violations,
-            'is_safe': is_safe,
+            "original_trajectory": original_trajectory,
+            "safe_trajectory": safe_trajectory,
+            "horizon_s": 3,
+            "corrector_mode": self.corrector_mode,
+            "violations": violations,
+            "is_safe": is_safe,
             # Full pipeline latency (planner+checker+corrector), not just
             # neural inference. 'pipeline_time_ms' is the canonical name;
             # 'inference_time_ms' kept for backward compatibility.
             # 'timing_ms' splits the stages (P-18).
-            'inference_time_ms': inference_time,
-            'pipeline_time_ms': inference_time,
-            'timing_ms': {
-                'planner': t_planner,
-                'checker': t_checker,
-                'corrector': t_corrector,
+            "inference_time_ms": inference_time,
+            "pipeline_time_ms": inference_time,
+            "timing_ms": {
+                "planner": t_planner,
+                "checker": t_checker,
+                "corrector": t_corrector,
             },
-            'boxes': planner_output.get('boxes', None),
-            'scores': planner_output.get('scores', None)
+            "boxes": planner_output.get("boxes", None),
+            "scores": planner_output.get("scores", None),
         }
 
     @staticmethod
-    def _detections_to_trajectories(boxes, velocities, scores,
-                                    horizon: int, max_agents: int = 20,
-                                    min_score: float = 0.5,
-                                    dt: float = 1.0):
+    def _detections_to_trajectories(
+        boxes,
+        velocities,
+        scores,
+        horizon: int,
+        max_agents: int = 20,
+        min_score: float = 0.5,
+        dt: float = 1.0,
+    ):
         """Project detections into constant-velocity agent trajectories.
 
         boxes: (N, 7) [x,y,z,w,l,h,yaw] in ego frame; velocities: (N, 3)
@@ -244,10 +242,11 @@ class SafetyLayerPipeline:
             except (TypeError, ValueError, IndexError):
                 continue
             steps = np.arange(horizon, dtype=np.float32) * dt
-            trajs.append(np.column_stack([
-                x + vx * steps, y + vy * steps]).astype(np.float32))
+            trajs.append(
+                np.column_stack([x + vx * steps, y + vy * steps]).astype(np.float32)
+            )
         return trajs
-    
+
     def run_batch(
         self,
         data_loader: NuScenesLoader,
@@ -259,7 +258,7 @@ class SafetyLayerPipeline:
         extras: Optional[Dict] = None,
     ) -> List[Dict]:
         """Run pipeline on multiple scenes.
-        
+
         Args:
             data_loader: Initialized NuScenesLoader
             scene_indices: List of scene indices to process
@@ -269,14 +268,14 @@ class SafetyLayerPipeline:
             weather: Optional per-scene weather (same forms)
             ego_intent: Optional per-scene intent (same forms)
             extras: Optional per-scene extras (same forms)
-            
+
         Returns:
             List of result dictionaries (same schema as run(), plus
             'scene_idx'; error dicts carry is_safe=False and empty
             violations/trajectories so downstream code keeps its keys)
         """
         results = []
-        
+
         def _per_scene(value, idx):
             if value is None:
                 return None
@@ -292,14 +291,14 @@ class SafetyLayerPipeline:
                 sample = data_loader.get_scene_sample(idx)
                 map_data = data_loader.get_map_data(idx)
                 traffic_lights = data_loader.get_traffic_lights(idx)
-                
+
                 # Run pipeline
                 result = self.run(
-                    sample['images'],
-                    sample['intrinsics'],
-                    sample['extrinsics'],
-                    sample['ego2global'],
-                    sample['timestamp'],
+                    sample["images"],
+                    sample["intrinsics"],
+                    sample["extrinsics"],
+                    sample["ego2global"],
+                    sample["timestamp"],
                     map_data=map_data,
                     traffic_lights=traffic_lights,
                     zones=_per_scene(zones, idx),
@@ -308,28 +307,30 @@ class SafetyLayerPipeline:
                     ego_intent=_per_scene(ego_intent, idx),
                     extras=_per_scene(extras, idx),
                 )
-                
-                result['scene_idx'] = idx
+
+                result["scene_idx"] = idx
                 results.append(result)
-                
+
             except Exception as e:
                 print(f"Error processing scene {idx}: {e}")
                 # Stable error schema (P-18/T-11): same keys as a
                 # success result, Nones where no data exists, so
                 # downstream code never branches on key presence.
-                results.append({
-                    'scene_idx': idx,
-                    'error': str(e),
-                    'is_safe': False,
-                    'violations': [],
-                    'original_trajectory': None,
-                    'safe_trajectory': None,
-                    'corrector_mode': self.corrector_mode,
-                    'inference_time_ms': 0.0,
-                    'pipeline_time_ms': 0.0,
-                    'timing_ms': None,
-                    'boxes': None,
-                    'scores': None,
-                })
-        
+                results.append(
+                    {
+                        "scene_idx": idx,
+                        "error": str(e),
+                        "is_safe": False,
+                        "violations": [],
+                        "original_trajectory": None,
+                        "safe_trajectory": None,
+                        "corrector_mode": self.corrector_mode,
+                        "inference_time_ms": 0.0,
+                        "pipeline_time_ms": 0.0,
+                        "timing_ms": None,
+                        "boxes": None,
+                        "scores": None,
+                    }
+                )
+
         return results

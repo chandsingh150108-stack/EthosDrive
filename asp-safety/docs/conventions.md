@@ -73,6 +73,50 @@ schema is superseded by this + `asp_traffic_rules.md`.
   (`raise` -> `SolverTimeoutError(RuntimeError)`, `brake` -> hold).
   Default `None` keeps frozen results.
 
+## Per-call memoization (S33, `s32` artifacts)
+
+- Both correctors keep a **per-call** memo keyed by the exact
+  integer-centimeter ego trajectory the checker flat-maps
+  (`int(round(coord * 100))`) plus the `include_constraints` /
+  `include_internal` flags. Context (map/agents/lights) is invariant
+  within one `correct()` call by contract.
+- Hits return deep copies; `last_stats['memo_hits']` records them.
+  Cached verdicts are bit-identical to a fresh `check()` because the
+  checker itself rounds coordinates to centimeters before grounding.
+
+## Context-gated catalog subsetting (S33)
+
+- `check()` may omit a rule family only when **every** body in that
+  file requires a context fact group that is absent: environmental
+  (no `weather`), traffic_control (no `traffic_lights`), turning and
+  overtaking (no `ego_intent`), emergency (no `zones` and no
+  `fixed_obstacles`), intersection_behavior (no lights, intent, or
+  pedestrians).
+- `extras` disables subsetting entirely (raw ASP can name any
+  predicate). The full 15-file blob remains the fallback, and
+  `helpers.lp` (with the `#show` block) plus comfort arbitration are
+  never dropped.
+- Parity is exact and tested: the subsetted path must return the same
+  `(is_safe, violations, constraints)` tuple as the full blob on all
+  GT/pred dump scenes and on the 8-context edge battery.
+
+## Opt-in map/signal inference (S33; default OFF)
+
+- `NuScenesLoader.get_map_data(..., infer_map_attributes=False)`:
+  when enabled, a lane is `highway` iff width >= 3.8 m, chord/arc >=
+  0.97, arc >= 40 m, and no intersection overlap; otherwise `urban`.
+  Limits are stored in **m/s** (22.35 highway, 13.4 urban) and the
+  ASP builder scales them x100. This is a geometry proxy, not posted
+  law; the N-1 default omits both keys.
+- `infer_traffic_lights(map_data, agents, ego_trajectory)` emits a red
+  state (`times: [0..5]`) only when the ego is closing on an
+  extracted intersection and a stopped lead agent sits 0-25 m ahead,
+  within 3.5 m lateral, before the center. `infer_controls_approach`
+  maps the iid to the nearest ego lane. Default off.
+- Harness summaries stamp `inferred_map_attributes` and
+  `inferred_traffic_lights`; inferred runs must never be confused
+  with raw-annotation baselines.
+
 ## Constraint atoms (P1, 2026-10-03)
 
 - Emitted alongside violation/hazard heads, collected only via
@@ -141,3 +185,119 @@ schema is superseded by this + `asp_traffic_rules.md`.
   threats with tail coupling, rounds can still hit
   `projection_cycle` (scene-8 class). The measured P-23 ceiling is
   emission coverage; do not raise max_rounds to compensate.
+
+## Profiling and iteration trace (S34 Phase 0, 2026-11-09)
+
+- All instrumentation is opt-in and default-off; timing calls are
+  guarded, so frozen results and the production paths are unchanged.
+- `TrajectoryChecker(profile=True)` writes `last_profile` per
+  `check()`: `parse_load`, `build_facts`, `ground`, `solve`,
+  `shown_scan` (ms; `solve` excludes the scan so the spans are
+  additive), plus `n_facts` (non-empty fact lines) and `n_shown`.
+- `TrajectoryCorrector(record_trace=True)` writes `last_trace` per
+  `correct()`: one iteration-0 state entry, one entry per loop
+  iteration (1-based), and a `final=True` verification entry when the
+  loop exits. Each entry carries `phase`, `iteration`, `check_ms`,
+  `memo`, `profile` (empty on a content-memo hit), `rules`, `times`,
+  `drift_m`, `dirty_from`, and `groups`
+  (`{group, rule, time, delta_m}` per applied correction).
+- `CorrectorQP(record_trace=True)` writes `qp_round` entries
+  (`round`, `solve_ms`, `status`, `constraint_counts`,
+  `revalidate_ms`, `memo`, `profile`, `residual_rules`) and merges the
+  heuristic fallback's entries into the same `last_trace`, tagged
+  `phase='fallback'` with `original_phase` preserved. The merge runs
+  on the success, brake and raise paths.
+- Replay artifacts: `replay_eval.py --trace-out FILE` enables both
+  flags and writes per-scene traces; `--dump-contexts FILE` writes
+  JSON-safe `(pred_traj, gt_traj, agents, map_data)` contexts
+  (`build_context_dump` / `context_from_dump` in `data_loader.py`) so
+  gate/LaneIndex calibration can run CPU-only. The warm 10-scene dump
+  lives at `experiments/warm_contexts_s34.json`;
+  `profile_iterations_s34.py --from-contexts <dump>` re-traces without
+  CUDA.
+- Phase 0 decision gate (frozen scenes 6/7): `build_facts` 29.8% >
+  25% (33.9% warm) -> LaneIndex is Phase 1; `ground+solve` 53.1% <
+  60% (54.5% warm) -> multi-shot is expected null; iteration count on
+  the fixed scenes is the secondary lever.
+
+## LaneIndex (S34 Phase 1, 2026-11-09)
+
+- `src/lane_index.py` flattens `(lanes, lane_width)` into contiguous
+  NumPy arrays (`x1/y1/x2/y2`, `half`, `width`, lane ids) and is
+  content-keyed by `content_key(map_data)` (geometry + widths only).
+  Lanes without a finite numeric width are skipped, exactly like the
+  historical membership loop.
+- `in_lane_facts(vid, trajectory)` mirrors
+  `_add_lane_membership_loop`: perpendicular distance to the segment
+  LINE within half-width, with the past-the-end tolerance
+  `e*(e+seg_len) <= width^2`; one fact per `(vid, t, lane)` (duplicates
+  are collapsed; ASP semantics are unchanged). The checker caches one
+  index via `lane_index_for(map_data)`; the loop remains the parity
+  oracle.
+- `nearest_centerline_distance(point)` returns the clamped
+  point-to-segment distance and the width of the nearest lane, over
+  all indexed lanes.
+- Calibration benchmark (ego + agents, best-of-3, 20 pred contexts):
+  the loop takes 22.3 ms vs 7.3 ms for LaneIndex (2.7x on the
+  membership slice). Parity is 40/40 contexts; see
+  `experiments/early_gate_calibration_s34.md`.
+
+## Early uncorrectable gate (S34 Phase 1)
+
+- `early_gate_decision(checker, trajectory, violations, constraints,
+  params, map_data=None)` returns a diagnostics dict
+  (`triggered`, `pattern`, `reason`, inputs). It is a **disjunction**
+  of two proof patterns (amended 2026-11-09; the original conjunction
+  was vacuously inert):
+  - **boxed_in**: at some `t ∈ {1,2,3}`, a lower-open X bound holds
+    ego behind its planned position (`hi < ego_x(t) - tol`) or forces
+    reverse (`hi < ego_x(0) - tol`), the merged Y interval at `t` is
+    empty or narrower than 1 m, and residual collision/lane/follow
+    findings at `t` include `lane_keeping`.
+  - **off_road_start**: `lane_keeping` at `t=0` and `t=1`, and
+    `d_min / width_nearest > off_road_ratio` at t=0 (or the minimum
+    over t=0/1).
+- Defaults: `early_gate_enabled=True`, `off_road_ratio=1.0`
+  (calibrated knee: fixed scenes ≤ 0.09, the off-road give-up 1.14),
+  `boxed_in_tol_cm=1.0`. `early_gate_enabled=False` reproduces S33.
+- Both correctors run the gate after the initial check and
+  short-circuit to `on_failure` (heuristic: one check; QP: zero
+  rounds, no fallback). The heuristic's initial check requests
+  constraints and seeds the plain 2-tuple memo entry, preserving the
+  S33 first-iteration memo hit. `last_trace` gets a
+  `phase='early_gate'` entry.
+
+## Statistics and scale-out (S34 Phase 2, 2026-11-09)
+
+- `src/evaluation.py` exposes `bootstrap_ci(values, n_boot=10000,
+  alpha=0.05, seed=0)` (percentile interval; empty -> zeros, single
+  value -> degenerate), `paired_bootstrap_diff(a, b, ...)` (matched
+  scenes; raises on length mismatch), and `mcnemar_test(a, b)` (exact
+  two-sided binomial on the discordant pairs). Binary values give
+  rate CIs.
+- `experiments/scaleout_utils.py`: `select_scenes(total, scenes,
+  start_scene, max_scenes, shard)` (explicit > range > `i/n` shard),
+  `parse_shard`, `load_resume`/`append_resume` (per-scene JSONL keyed
+  by scene id), and `leave_one_out` (full mean, LOO min/max/spread,
+  most influential scene).
+- Both harnesses accept `--version`, `--start-scene`,
+  `--max-scenes`, `--shard i/n`, `--resume FILE`, and
+  `--dump-contexts`; summaries stamp `scene_ids`, `data_version`,
+  `shard`, `start_scene`, `max_scenes`, `resume_file`, plus CI and
+  LOO blocks. Resume skips completed scene ids and appends one JSONL
+  row per finished scene; the aggregates are reconstructed from
+  those rows.
+- The 10-scene mini split is the only on-disk data; the 50-100 scene
+  / `v1.0-trainval` run is data-blocked. CIs on 10 scenes are wide
+  and must not be read as population estimates.
+
+## Configuration files (S34 housekeeping, 2026-11-10)
+
+- `configs/default.yaml` is a **human-readable reference schema**;
+  no loader reads it. Runtime defaults live on the constructors
+  (`TrajectoryChecker`, `TrajectoryCorrector`, `CorrectorQP`,
+  `SafetyLayerPipeline`), and the only loaded YAML is
+  `configs/correction_strategies.yaml` (filtered to `DEFAULT_PARAMS`).
+  The reference mirrors the S34 values (`group_cap: 40`,
+  `early_gate_enabled: true`, `off_road_ratio: 1.0`,
+  `nav_cmd: [1, 0, 0]`) but is not a contract.

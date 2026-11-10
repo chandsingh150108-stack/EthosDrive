@@ -87,8 +87,10 @@ but only planar velocity is observable from two poses:
   `RuntimeError`).
 - **Correction strategy** → convergence behavior changes; `test_corrector`
   + priority test are the tripwires.
-- **Config YAML** → nothing (unread); change constructor args / code
-  constants instead.
+- **Config YAML** → `configs/default.yaml` is a reference schema
+  (unread); only `configs/correction_strategies.yaml` is loaded
+  (filtered to `DEFAULT_PARAMS`). Runtime defaults live on the
+  constructors; change those, not the mirror.
 - **Checkpoint** → placeholder↔real flip; only shape contract matters
   downstream.
 - **Data loader** → `run_batch` schema; placeholder geometry (int_0) drives

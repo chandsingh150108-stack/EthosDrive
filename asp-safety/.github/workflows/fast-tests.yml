@@ -3,7 +3,8 @@
 # The Clingo-backed suites (checker, corrector, rules, edges, performance,
 # evaluation, data_loader) run on placeholder paths. The S13-S17
 # ASP-constraint/QP suites (constraints, corrector_qp, pipeline correction)
-# are also torch-free and run here (T-14). Suites needing the 986 MB
+# are also torch-free and run here (T-14). The S34 Phase 1 LaneIndex
+# suite is torch-free and runs here too. Suites needing the 986 MB
 # SparseDrive checkpoint or CUDA (test_sparse_drive planner predict,
 # test_pipeline, test_all, calibration) are excluded here and run locally
 # in the conda `asp-safety` env (see docs/environment.md).
@@ -30,5 +31,6 @@ jobs:
           pytest tests/test_checker.py tests/test_checker_edges.py \
             tests/test_constraint_emission.py tests/test_corrector.py \
             tests/test_data_loader.py tests/test_evaluation.py \
-            tests/test_performance.py tests/test_qp_feasibility.py \
-            tests/test_rules.py tests/test_t2_coverage.py -q
+            tests/test_lane_index.py tests/test_performance.py \
+            tests/test_qp_feasibility.py tests/test_rules.py \
+            tests/test_scaleout.py tests/test_t2_coverage.py -q

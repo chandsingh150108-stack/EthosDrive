@@ -1,0 +1,300 @@
+{
+  "generated_at": "2026-11-10T18:48:34",
+  "scope": "single frame, cold predict; no scenario playback",
+  "image_orientation": {
+    "carla_current_top20": 82.45771789550781,
+    "carla_current_bottom20": 137.16650390625,
+    "carla_current_top_brighter": false,
+    "carla_rowflip_top20": 137.16650390625,
+    "carla_rowflip_bottom20": 82.45771789550781,
+    "carla_rowflip_top_brighter": true,
+    "nuscenes_top20": 181.29747009277344,
+    "nuscenes_bottom20": 95.70085144042969,
+    "nuscenes_top_brighter": true,
+    "carla_channel_means_bgr": [
+      138.9589385986328,
+      132.6799774169922,
+      122.55585479736328
+    ],
+    "nuscenes_channel_means_rgb": [
+      102.62471008300781,
+      103.11048126220703,
+      101.12340545654297
+    ],
+    "note": "The code path is BGRA -> BGR channel reorder only (no row flip). The doc claim of a vertical flip is stale; the diagnostic tests whether adding one helps."
+  },
+  "variants": [
+    {
+      "variant": "current_bgr_noflip",
+      "ms": 3704.0645999950357,
+      "lateral_end_m": 5.064217567443848,
+      "max_abs_lateral_m": 5.064217567443848,
+      "forward_end_m": 21.923397064208984,
+      "trajectory": [
+        [
+          0.1859,
+          3.6804
+        ],
+        [
+          0.5626,
+          7.3211
+        ],
+        [
+          1.2244,
+          11.0056
+        ],
+        [
+          2.1867,
+          14.7448
+        ],
+        [
+          3.4446,
+          18.3545
+        ],
+        [
+          5.0642,
+          21.9234
+        ]
+      ],
+      "n_boxes": 300
+    },
+    {
+      "variant": "rowflip_bgr",
+      "ms": 2834.51099996455,
+      "lateral_end_m": 6.643954277038574,
+      "max_abs_lateral_m": 6.643954277038574,
+      "forward_end_m": 19.360164642333984,
+      "trajectory": [
+        [
+          0.2687,
+          3.4063
+        ],
+        [
+          0.8686,
+          6.7017
+        ],
+        [
+          1.8076,
+          9.9852
+        ],
+        [
+          3.1178,
+          13.2682
+        ],
+        [
+          4.7129,
+          16.3407
+        ],
+        [
+          6.644,
+          19.3602
+        ]
+      ],
+      "n_boxes": 300
+    },
+    {
+      "variant": "rgb_noflip",
+      "ms": 2970.961599959992,
+      "lateral_end_m": 5.94180965423584,
+      "max_abs_lateral_m": 5.94180965423584,
+      "forward_end_m": 21.24300765991211,
+      "trajectory": [
+        [
+          0.2201,
+          3.655
+        ],
+        [
+          0.6808,
+          7.254
+        ],
+        [
+          1.475,
+          10.8494
+        ],
+        [
+          2.6132,
+          14.4817
+        ],
+        [
+          4.0907,
+          17.906
+        ],
+        [
+          5.9418,
+          21.243
+        ]
+      ],
+      "n_boxes": 300
+    },
+    {
+      "variant": "rowflip_rgb",
+      "ms": 2817.258499970194,
+      "lateral_end_m": 5.470188140869141,
+      "max_abs_lateral_m": 5.470188140869141,
+      "forward_end_m": 22.114398956298828,
+      "trajectory": [
+        [
+          0.22,
+          3.8272
+        ],
+        [
+          0.6952,
+          7.5209
+        ],
+        [
+          1.4766,
+          11.2251
+        ],
+        [
+          2.5294,
+          14.9454
+        ],
+        [
+          3.8367,
+          18.5386
+        ],
+        [
+          5.4702,
+          22.1144
+        ]
+      ],
+      "n_boxes": 300
+    },
+    {
+      "variant": "current_bgr_noflip_nav_straight",
+      "ms": 2906.5670000272803,
+      "lateral_end_m": 0.24943332374095917,
+      "max_abs_lateral_m": 0.24943332374095917,
+      "forward_end_m": 20.416345596313477,
+      "trajectory": [
+        [
+          0.0243,
+          3.4691
+        ],
+        [
+          0.0662,
+          6.934
+        ],
+        [
+          0.0952,
+          10.3649
+        ],
+        [
+          0.1542,
+          13.7276
+        ],
+        [
+          0.1901,
+          17.1086
+        ],
+        [
+          0.2494,
+          20.4163
+        ]
+      ],
+      "n_boxes": 300
+    },
+    {
+      "variant": "rowflip_bgr_nav_straight",
+      "ms": 2674.5395000325516,
+      "lateral_end_m": 1.5003302097320557,
+      "max_abs_lateral_m": 1.5003302097320557,
+      "forward_end_m": 21.455829620361328,
+      "trajectory": [
+        [
+          0.0922,
+          3.6986
+        ],
+        [
+          0.2982,
+          7.3438
+        ],
+        [
+          0.5555,
+          10.9361
+        ],
+        [
+          0.8761,
+          14.4702
+        ],
+        [
+          1.1488,
+          17.9987
+        ],
+        [
+          1.5003,
+          21.4558
+        ]
+      ],
+      "n_boxes": 300
+    },
+    {
+      "variant": "rgb_noflip_nav_straight",
+      "ms": 2773.341700027231,
+      "lateral_end_m": 0.4439243674278259,
+      "max_abs_lateral_m": 0.4439243674278259,
+      "forward_end_m": 19.523984909057617,
+      "trajectory": [
+        [
+          0.0405,
+          3.3981
+        ],
+        [
+          0.1238,
+          6.7518
+        ],
+        [
+          0.1903,
+          10.0442
+        ],
+        [
+          0.2929,
+          13.2342
+        ],
+        [
+          0.3457,
+          16.4323
+        ],
+        [
+          0.4439,
+          19.524
+        ]
+      ],
+      "n_boxes": 300
+    },
+    {
+      "variant": "rowflip_rgb_nav_straight",
+      "ms": 2711.340299982112,
+      "lateral_end_m": 0.9399135112762451,
+      "max_abs_lateral_m": 0.9399135112762451,
+      "forward_end_m": 24.609481811523438,
+      "trajectory": [
+        [
+          0.0715,
+          4.1849
+        ],
+        [
+          0.2123,
+          8.3613
+        ],
+        [
+          0.3618,
+          12.4754
+        ],
+        [
+          0.5623,
+          16.5393
+        ],
+        [
+          0.7186,
+          20.6109
+        ],
+        [
+          0.9399,
+          24.6095
+        ]
+      ],
+      "n_boxes": 300
+    }
+  ]
+}

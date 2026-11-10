@@ -50,11 +50,19 @@ sys.path.insert(0, str(ROOT / "src"))
 import carla  # noqa: E402
 import carla_launch  # noqa: E402
 from carla_probe import (  # noqa: E402
-    CAM_CONFIGS, IMG_H, IMG_W, FLIP, build_extrinsic,
+    CAM_CONFIGS,
+    IMG_H,
+    IMG_W,
+    FLIP,
+    build_extrinsic,
 )
 from carla_context import (  # noqa: E402
-    build_agent_context, build_light_context, build_map_context,
-    build_zone_context, transform_matrix, to_planner_ego_matrix,
+    build_agent_context,
+    build_light_context,
+    build_map_context,
+    build_zone_context,
+    transform_matrix,
+    to_planner_ego_matrix,
 )
 from data_loader import estimate_ego_status  # noqa: E402
 from neural_planner import SparseDrivePlanner  # noqa: E402
@@ -67,28 +75,40 @@ import correction_strategies as _cs  # noqa: E402
 # runs showed the lateral remedy ping-pongs forever -> give-ups. Move
 # longitudinal_clearance to the follow family (experiments-side remap;
 # frozen src/ untouched).
-_cs.COLLISION_RULES = _cs.COLLISION_RULES - {'longitudinal_clearance'}
-_cs.FOLLOW_RULES = _cs.FOLLOW_RULES | {'longitudinal_clearance'}
+_cs.COLLISION_RULES = _cs.COLLISION_RULES - {"longitudinal_clearance"}
+_cs.FOLLOW_RULES = _cs.FOLLOW_RULES | {"longitudinal_clearance"}
 _cs.RULE_GROUPS = dict(_cs.RULE_GROUPS)
-_cs.RULE_GROUPS['collision'] = ('_correct_collision', _cs.COLLISION_RULES)
-_cs.RULE_GROUPS['follow'] = ('_correct_safe_following', _cs.FOLLOW_RULES)
+_cs.RULE_GROUPS["collision"] = ("_correct_collision", _cs.COLLISION_RULES)
+_cs.RULE_GROUPS["follow"] = ("_correct_safe_following", _cs.FOLLOW_RULES)
 
 FIXED_DT = 0.05
-CAM_ORDER = ["FRONT", "FRONT_LEFT", "FRONT_RIGHT",
-             "BACK", "BACK_LEFT", "BACK_RIGHT"]
+CAM_ORDER = ["FRONT", "FRONT_LEFT", "FRONT_RIGHT", "BACK", "BACK_LEFT", "BACK_RIGHT"]
 
 CKPT = ROOT / "SparseDrive/ckpt/sparsedrive_stage2.pth"
 RULES = ROOT / "rules"
+
+# S34 Phase 4: converter layout [1,0,0]=Right, [0,1,0]=Left,
+# [0,0,1]=Straight (see docs/sparsedrive_integration.md).
+NAV_CMDS = {
+    "right": np.array([1.0, 0.0, 0.0], dtype=np.float32),
+    "left": np.array([0.0, 1.0, 0.0], dtype=np.float32),
+    "straight": np.array([0.0, 0.0, 1.0], dtype=np.float32),
+}
 
 
 @dataclass
 class BridgeConfig:
     scenario: str = "S1"
     seed: int = 1
-    engine: str = "off"          # off | heuristic | qp
+    engine: str = "off"  # off | heuristic | qp
     plan_engine: str = "neural"  # neural | lane (analytic reference)
-    replan_ticks: int = 40       # 40 * 0.05 s = 2 s sim (plan 1)
-    max_minutes: float = 6.0     # wall cap
+    # S34 Phase 4: planner nav-command head. Converter layout is
+    # [1,0,0]=Right, [0,1,0]=Left, [0,0,1]=Straight. The default keeps
+    # the frozen baseline; the OOD diagnostic shows the straight head
+    # is what removes the neural lateral drift on CARLA imagery.
+    nav_cmd: str = "right"  # right | left | straight
+    replan_ticks: int = 40  # 40 * 0.05 s = 2 s sim (plan 1)
+    max_minutes: float = 6.0  # wall cap
     max_distance_m: float = 600.0
     device: str = "cuda"
     keep_server: bool = True
@@ -98,13 +118,13 @@ class BridgeConfig:
     lookahead_min_m: float = 2.0
     lookahead_max_m: float = 6.0
     v_target_cap_ms: float = 13.9
-    steer_gain: float = 2.0      # steer = steer_gain * wheelbase * sin(a)/L
+    steer_gain: float = 2.0  # steer = steer_gain * wheelbase * sin(a)/L
     steer_deadband: float = 0.02
     throttle_gain: float = 1.2
     throttle_smooth: float = 0.2
-    steer_sign: float = -1.0     # calibrated: steer sign test P25-B
-    dbg_lines: bool = False      # [ctrl] diagnostics every ~2 s sim
-    view_ego: bool = False       # spectator ego-follow (windowed server)
+    steer_sign: float = -1.0  # calibrated: steer sign test P25-B
+    dbg_lines: bool = False  # [ctrl] diagnostics every ~2 s sim
+    view_ego: bool = False  # spectator ego-follow (windowed server)
 
 
 class CarlaBridge:
@@ -182,6 +202,7 @@ class CarlaBridge:
 
         bp_lib = self.world.get_blueprint_library()
         from carla_scenarios import get_scenario
+
         scenario = get_scenario(self.cfg.scenario)
         spawn, actor_hook = scenario.resolve_setup(self.world, self.cfg.seed)
         self.scenario_obj = scenario
@@ -189,8 +210,7 @@ class CarlaBridge:
         self.ego = self.world.try_spawn_actor(ego_bp, spawn)
         if self.ego is None:
             raise RuntimeError(f"ego spawn failed at {spawn}")
-        print(f"[bridge] ego at {spawn.location.x:.1f}, "
-              f"{spawn.location.y:.1f}")
+        print(f"[bridge] ego at {spawn.location.x:.1f}, " f"{spawn.location.y:.1f}")
 
         self.cams = []
         for name, yaw, fov, dx, dy, dz in CAM_CONFIGS:
@@ -200,7 +220,8 @@ class CarlaBridge:
             bp.set_attribute("fov", str(fov))
             tf = carla.Transform(
                 carla.Location(x=dx, y=dy, z=dz),
-                carla.Rotation(pitch=-8.0 if yaw == 0.0 else 0.0, yaw=yaw))
+                carla.Rotation(pitch=-8.0 if yaw == 0.0 else 0.0, yaw=yaw),
+            )
             cam = self.world.spawn_actor(bp, tf, attach_to=self.ego)
             self.cams.append((name, cam))
         self.queues = {name: deque(maxlen=4) for name, _ in self.cams}
@@ -209,7 +230,8 @@ class CarlaBridge:
 
         c_bp = bp_lib.find("sensor.other.collision")
         self.collision_sensor = self.world.spawn_actor(
-            c_bp, carla.Transform(), attach_to=self.ego)
+            c_bp, carla.Transform(), attach_to=self.ego
+        )
         self.collision_sensor.listen(self.col_queue.append)
 
         # calibration is attachment-relative: pose-independent
@@ -223,7 +245,8 @@ class CarlaBridge:
             cx, cy = IMG_W / 2.0, IMG_H / 2.0
             self.K[idx] = [[fx, 0, cx], [0, fx, cy], [0, 0, 1]]
             self.C[idx] = build_extrinsic(
-                t_world_veh, transform_matrix(cam.get_transform()))
+                t_world_veh, transform_matrix(cam.get_transform())
+            )
         names = [n for n, _ in self.cams]
         assert names == CAM_ORDER, f"cam order {names}"
 
@@ -232,9 +255,8 @@ class CarlaBridge:
         self.checker = TrajectoryChecker(str(RULES))
         self.correctors = {
             "heuristic": TrajectoryCorrector(
-                self.checker,
-                params={"lateral_shift_m": -2.0},
-                on_failure="brake"),
+                self.checker, params={"lateral_shift_m": -2.0}, on_failure="brake"
+            ),
             "qp": CorrectorQP(self.checker, on_failure="brake"),
         }
         self.planner.begin_sequence()
@@ -265,6 +287,7 @@ class CarlaBridge:
         self.correctors = {}
         try:
             import torch
+
             torch.cuda.empty_cache()
         except Exception:
             pass
@@ -325,21 +348,35 @@ class CarlaBridge:
                     self.col_seen.add(other_id)
                 i_vec = getattr(ev, "normal_impulse", None)
                 loc = self.ego.get_location() if self.ego else None
-                self.collision_events.append({
-                    "tick": tick_i,
-                    "sim_s": round(self.sim_time_s, 2),
-                    "other": other_type,
-                    "other_id": other_id,
-                    "ego_xyz": (None if loc is None
-                                else (round(loc.x, 1), round(loc.y, 1),
-                                      round(loc.z, 1))),
-                    "impulse": float(np.linalg.norm(
-                        np.array([getattr(i_vec, "x", 0.0),
-                                  getattr(i_vec, "y", 0.0),
-                                  getattr(i_vec, "z", 0.0)]))),
-                })
-                print(f"[bridge] COLLISION sim_s={self.sim_time_s:.2f} "
-                      f"with {other_type}", flush=True)
+                self.collision_events.append(
+                    {
+                        "tick": tick_i,
+                        "sim_s": round(self.sim_time_s, 2),
+                        "other": other_type,
+                        "other_id": other_id,
+                        "ego_xyz": (
+                            None
+                            if loc is None
+                            else (round(loc.x, 1), round(loc.y, 1), round(loc.z, 1))
+                        ),
+                        "impulse": float(
+                            np.linalg.norm(
+                                np.array(
+                                    [
+                                        getattr(i_vec, "x", 0.0),
+                                        getattr(i_vec, "y", 0.0),
+                                        getattr(i_vec, "z", 0.0),
+                                    ]
+                                )
+                            )
+                        ),
+                    }
+                )
+                print(
+                    f"[bridge] COLLISION sim_s={self.sim_time_s:.2f} "
+                    f"with {other_type}",
+                    flush=True,
+                )
 
             if self.scenario_obj is not None:
                 self.scenario_obj.tick(self.world, self.sim_time_s)
@@ -353,12 +390,13 @@ class CarlaBridge:
             self._control_tick()
             wall_min = (time.time() - self.wall0) / 60.0
             if self.arc_len_m >= self.cfg.max_distance_m:
-                print(f"[bridge] distance target reached "
-                      f"({self.arc_len_m:.0f} m)", flush=True)
+                print(
+                    f"[bridge] distance target reached " f"({self.arc_len_m:.0f} m)",
+                    flush=True,
+                )
                 return "distance_reached"
             if wall_min >= self.cfg.max_minutes:
-                print(f"[bridge] wall cap reached ({wall_min:.1f} min)",
-                      flush=True)
+                print(f"[bridge] wall cap reached ({wall_min:.1f} min)", flush=True)
                 return "wall_cap"
             # stuck-break: no meaningful progress while throttle is up.
             # Skips windows that include planned holds (v <= 1 m/s, e.g.
@@ -371,14 +409,19 @@ class CarlaBridge:
                 if cur is None:
                     continue
                 if self.last_progress_pos is not None:
-                    d = float(np.hypot(
-                        cur[0] - self.last_progress_pos[0],
-                        cur[1] - self.last_progress_pos[1]))
+                    d = float(
+                        np.hypot(
+                            cur[0] - self.last_progress_pos[0],
+                            cur[1] - self.last_progress_pos[1],
+                        )
+                    )
                     if d < 0.5 and self.last_v_target > 1.0:
-                        print(f"[bridge] stalled: {d:.2f} m progress "
-                              f"in 5 s sim (target "
-                              f"{self.last_v_target:.1f} m/s)",
-                              flush=True)
+                        print(
+                            f"[bridge] stalled: {d:.2f} m progress "
+                            f"in 5 s sim (target "
+                            f"{self.last_v_target:.1f} m/s)",
+                            flush=True,
+                        )
                         return "stalled"
                 self.last_progress_pos = cur
 
@@ -397,12 +440,16 @@ class CarlaBridge:
         t = self.ego.get_transform()
         yaw = math.radians(t.rotation.yaw)
         loc = t.location
-        self.spectator.set_transform(carla.Transform(
-            carla.Location(
-                x=loc.x - 12.0 * math.cos(yaw),
-                y=loc.y - 12.0 * math.sin(yaw),
-                z=loc.z + 7.0),
-            carla.Rotation(pitch=-25.0, roll=0.0, yaw=t.rotation.yaw)))
+        self.spectator.set_transform(
+            carla.Transform(
+                carla.Location(
+                    x=loc.x - 12.0 * math.cos(yaw),
+                    y=loc.y - 12.0 * math.sin(yaw),
+                    z=loc.z + 7.0,
+                ),
+                carla.Rotation(pitch=-25.0, roll=0.0, yaw=t.rotation.yaw),
+            )
+        )
 
     # ------------------------------------------------------------------
     # replan
@@ -411,8 +458,10 @@ class CarlaBridge:
         frames = self._sync_frames()
         if frames is None:
             self.frame_drops += 1
-            print(f"[bridge] frame drop #{self.frame_drops} "
-                  f"(previous plan kept)", flush=True)
+            print(
+                f"[bridge] frame drop #{self.frame_drops} " f"(previous plan kept)",
+                flush=True,
+            )
             return
         t_start = time.perf_counter()
 
@@ -433,22 +482,33 @@ class CarlaBridge:
         else:
             t0 = time.perf_counter()
             out = self.planner.predict_frame(
-                self.stacks, self.K, self.C, ego_g, ts, ego_status=status)
+                self.stacks,
+                self.K,
+                self.C,
+                ego_g,
+                ts,
+                ego_status=status,
+                nav_cmd=NAV_CMDS.get(self.cfg.nav_cmd, NAV_CMDS["right"]),
+            )
             plan_ms = (time.perf_counter() - t0) * 1000.0
             plan_native = out["trajectory"]
             # Emission axis order (verified vs nuScenes gt + CARLA drive,
             # see experiments/plan_axis_check.py): plan columns are
             # (lateral, forward) at 0.5 s cadence. Swap to planner-ego
             # (x forward, y left) before any downstream consumption.
-            plan_1s = np.vstack([
-                np.zeros((1, 2), dtype=np.float32),
-                plan_native[1::2][:3, ::-1],
-            ])
+            plan_1s = np.vstack(
+                [
+                    np.zeros((1, 2), dtype=np.float32),
+                    plan_native[1::2][:3, ::-1],
+                ]
+            )
 
-        mapd = build_map_context(self.world.get_map(), ego_tf.location,
-                                 ego_transform=ego_tf)
+        mapd = build_map_context(
+            self.world.get_map(), ego_tf.location, ego_transform=ego_tf
+        )
         inter, lights = build_light_context(
-            self.world, ego_tf.location, ego_transform=ego_tf)
+            self.world, ego_tf.location, ego_transform=ego_tf
+        )
         if inter:
             merged = dict(mapd.get("intersections", {}))
             merged.update(inter)
@@ -466,10 +526,14 @@ class CarlaBridge:
         try:
             is_safe_raw, violations = self.checker.check(plan_1s, **ctx)
         except Exception as e:
-            is_safe_raw, violations = None, [{
-                "rule": "check_error", "vehicle": "ego", "time": -1,
-                "error": str(e)[:120],
-            }]
+            is_safe_raw, violations = None, [
+                {
+                    "rule": "check_error",
+                    "vehicle": "ego",
+                    "time": -1,
+                    "error": str(e)[:120],
+                }
+            ]
         checker_ms = (time.perf_counter() - t0) * 1000.0
 
         fix_flags: List[str] = []
@@ -483,15 +547,13 @@ class CarlaBridge:
                 t0 = time.perf_counter()
                 try:
                     executed, applied = self.correctors.get(
-                        self.cfg.engine,
-                        TrajectoryCorrector(self.checker)).correct(
-                            plan_1s, **ctx)
+                        self.cfg.engine, TrajectoryCorrector(self.checker)
+                    ).correct(plan_1s, **ctx)
                     corrections_count = len(applied)
                 except Exception as e:
                     fix_flags.append("revert_to_plan")
                     self.give_ups += 1
-                    print(f"[bridge] corrector give-up: "
-                          f"{e}", flush=True)
+                    print(f"[bridge] corrector give-up: " f"{e}", flush=True)
                 corrector_ms = (time.perf_counter() - t0) * 1000.0
 
         min_ttc = self._min_ttc(plan_1s, agents)
@@ -500,7 +562,7 @@ class CarlaBridge:
         M = t_wv @ FLIP
         exec_arr = np.asarray(executed, dtype=float)
         world_pts = []
-        for (x, y) in exec_arr:
+        for x, y in exec_arr:
             w = M @ np.array([x, y, 0.0, 1.0])
             world_pts.append((float(w[0]), float(w[1])))
         # up-sample the executed path at ~1 m resolution so the
@@ -521,45 +583,51 @@ class CarlaBridge:
         self.last_plan_world = path
 
         if len(exec_arr) >= 2:
-            self.last_v_target = float(np.linalg.norm(
-                exec_arr[-1] - exec_arr[-2]))
+            self.last_v_target = float(np.linalg.norm(exec_arr[-1] - exec_arr[-2]))
         safe_delta = None
         if self.cfg.engine != "off" and "revert_to_plan" not in fix_flags:
-            safe_delta = float(np.sqrt(np.mean(
-                np.sum((exec_arr - plan_1s) ** 2, axis=1))))
+            safe_delta = float(
+                np.sqrt(np.mean(np.sum((exec_arr - plan_1s) ** 2, axis=1)))
+            )
 
         self.replans += 1
-        self.rows.append({
-            "replan": self.replans,
-            "tick": tick_i,
-            "sim_s": round(self.sim_time_s, 3),
-            "engine": self.cfg.engine,
-            "is_safe_raw": is_safe_raw,
-            "violations": [
-                {k: v.get(k)
-                 for k in ("rule", "vehicle", "vehicle2", "time")}
-                if isinstance(v, dict) else {"raw": str(v)}
-                for v in violations
-            ],
-            "checker_ms": round(checker_ms, 2),
-            "corrector_ms": round(corrector_ms, 2),
-            "plan_ms": round(plan_ms, 2),
-            "exec_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
-            "fix_flags": fix_flags,
-            "corrections_applied_count": corrections_count,
-            "min_ttc_s": min_ttc,
-            "agents_count": len(agents),
-            "map_iids": list(mapd.get("lanes", {})) + list(lights or {}),
-            "plan_ego": exec_arr.round(2).tolist(),
-            "executed_ego": (
-                np.asarray(executed, dtype=float).round(2).tolist()),
-            "v_target_ms": round(self.last_v_target, 3),
-            "safe_vs_plan_l2": (
-                None if safe_delta is None else round(safe_delta, 3)),
-        })
+        self.rows.append(
+            {
+                "replan": self.replans,
+                "tick": tick_i,
+                "sim_s": round(self.sim_time_s, 3),
+                "engine": self.cfg.engine,
+                "is_safe_raw": is_safe_raw,
+                "violations": [
+                    (
+                        {k: v.get(k) for k in ("rule", "vehicle", "vehicle2", "time")}
+                        if isinstance(v, dict)
+                        else {"raw": str(v)}
+                    )
+                    for v in violations
+                ],
+                "checker_ms": round(checker_ms, 2),
+                "corrector_ms": round(corrector_ms, 2),
+                "plan_ms": round(plan_ms, 2),
+                "exec_ms": round((time.perf_counter() - t_start) * 1000.0, 2),
+                "fix_flags": fix_flags,
+                "corrections_applied_count": corrections_count,
+                "min_ttc_s": min_ttc,
+                "agents_count": len(agents),
+                "map_iids": list(mapd.get("lanes", {})) + list(lights or {}),
+                "plan_ego": exec_arr.round(2).tolist(),
+                "executed_ego": (np.asarray(executed, dtype=float).round(2).tolist()),
+                "v_target_ms": round(self.last_v_target, 3),
+                "safe_vs_plan_l2": (
+                    None if safe_delta is None else round(safe_delta, 3)
+                ),
+            }
+        )
 
     def _lane_plan(
-        self, ego_tf, ego_g: np.ndarray,
+        self,
+        ego_tf,
+        ego_g: np.ndarray,
     ) -> np.ndarray:
         """Analytic plan: current-lane centerline at a fixed v_ref.
 
@@ -573,8 +641,7 @@ class CarlaBridge:
         v_ref = float(min(7.0, self.cfg.v_target_cap_ms))
         mp = self.world.get_map()
         p0 = ego_tf.location
-        wpt = mp.get_waypoint(
-            carla.Location(x=p0.x, y=p0.y, z=p0.z + 0.3))
+        wpt = mp.get_waypoint(carla.Location(x=p0.x, y=p0.y, z=p0.z + 0.3))
         chain = []
         if wpt is not None:
             acc = 0.0
@@ -592,21 +659,28 @@ class CarlaBridge:
                 chain.append((prev[0], prev[1], acc, junction_speed))
 
         def speed_at(d: float) -> float:
-            return v_ref if not chain or d >= chain[-1][2] else (
-                chain[0][3] if d <= chain[0][2] else next(
-                    s for (x, y, a, s) in chain if a >= d))
+            return (
+                v_ref
+                if not chain or d >= chain[-1][2]
+                else (
+                    chain[0][3]
+                    if d <= chain[0][2]
+                    else next(s for (x, y, a, s) in chain if a >= d)
+                )
+            )
 
         targets = []
         d_plan = 0.0
         for _ in range(3):
-            d_plan = min(d_plan + speed_at(d_plan),
-                         (chain[-1][2] if chain else v_ref * 3.0))
+            d_plan = min(
+                d_plan + speed_at(d_plan), (chain[-1][2] if chain else v_ref * 3.0)
+            )
             targets.append(d_plan)
         inv = np.linalg.inv(ego_g)
         rows = []
         for d_target in targets:
             pt = None
-            for (x, y, acc_d, _s) in chain:
+            for x, y, acc_d, _s in chain:
                 if acc_d >= d_target:
                     pt = (x, y)
                     break
@@ -618,13 +692,14 @@ class CarlaBridge:
             w = np.array([pt[0], pt[1], p0.z, 1.0])
             e = inv @ w
             rows.append([float(e[0]), float(e[1])])
-        return np.vstack([
-            np.zeros((1, 2), dtype=np.float32),
-            np.asarray(rows, dtype=np.float32),
-        ])
+        return np.vstack(
+            [
+                np.zeros((1, 2), dtype=np.float32),
+                np.asarray(rows, dtype=np.float32),
+            ]
+        )
 
-    def _min_ttc(self, plan: np.ndarray,
-                 agents: List[np.ndarray]) -> Optional[float]:
+    def _min_ttc(self, plan: np.ndarray, agents: List[np.ndarray]) -> Optional[float]:
         """nextstep.md 6: min over agents, t in {1..3}, of
         dist(agent_t, plan_t) / closing_speed (m per ASP-step = s)."""
         ttc = []
@@ -652,10 +727,11 @@ class CarlaBridge:
                     stack = np.zeros((6, 3, IMG_H, IMG_W), dtype=np.float32)
                     for idx, im in enumerate(imgs):
                         arr = np.frombuffer(im.raw_data, np.uint8).reshape(
-                            IMG_H, IMG_W, 4)
+                            IMG_H, IMG_W, 4
+                        )
                         stack[idx] = np.ascontiguousarray(
-                            arr[:, :, 2::-1].transpose(2, 0, 1)).astype(
-                                np.float32)
+                            arr[:, :, 2::-1].transpose(2, 0, 1)
+                        ).astype(np.float32)
                     self.stacks = stack
                     return stack
             time.sleep(0.02)
@@ -673,9 +749,13 @@ class CarlaBridge:
         v = self.ego.get_velocity()
         v_now = float(np.hypot(v.x, v.y))
         pos = np.array([loc.x, loc.y])
-        lookahead = float(np.clip(
-            self.cfg.lookahead_factor * max(v_now, 1.0),
-            self.cfg.lookahead_min_m, self.cfg.lookahead_max_m))
+        lookahead = float(
+            np.clip(
+                self.cfg.lookahead_factor * max(v_now, 1.0),
+                self.cfg.lookahead_min_m,
+                self.cfg.lookahead_max_m,
+            )
+        )
 
         path = np.asarray(self.last_plan_world, dtype=float)
         # Lookahead target: point on the plan path at arc-length
@@ -683,8 +763,9 @@ class CarlaBridge:
         # ego position. Falls back to the path end.
         diffs = np.linalg.norm(path - pos[None, :], axis=1)
         i_near = int(np.argmin(diffs))
-        arc = np.concatenate([[0.0], np.cumsum(
-            np.linalg.norm(np.diff(path, axis=0), axis=1))])
+        arc = np.concatenate(
+            [[0.0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
+        )
         s0 = float(arc[i_near])
         s_target = s0 + lookahead
         j = int(np.searchsorted(arc, s_target))
@@ -706,59 +787,81 @@ class CarlaBridge:
         if norm_h < 1e-6 or norm_d < 1e-6:
             alpha = 0.0
         else:
-            cosang = float(np.clip(
-                np.dot(h, d) / (norm_h * norm_d), -1.0, 1.0))
+            cosang = float(np.clip(np.dot(h, d) / (norm_h * norm_d), -1.0, 1.0))
             cross = h[0] * d[1] - h[1] * d[0]
             alpha = math.acos(cosang)
             if cross < 0:
                 alpha = -alpha
 
-        steer_norm = float(np.clip(
-            self.cfg.steer_gain * self.cfg.wheelbase_m * math.sin(alpha)
-            / max(lookahead, 0.5), -1.0, 1.0))
+        steer_norm = float(
+            np.clip(
+                self.cfg.steer_gain
+                * self.cfg.wheelbase_m
+                * math.sin(alpha)
+                / max(lookahead, 0.5),
+                -1.0,
+                1.0,
+            )
+        )
         if abs(steer_norm) < self.cfg.steer_deadband:
             steer_norm = 0.0
         steer = float(np.clip(self.cfg.steer_sign * steer_norm, -1.0, 1.0))
 
-        v_target = float(np.clip(self.last_v_target, 0.0,
-                                 self.cfg.v_target_cap_ms))
+        v_target = float(np.clip(self.last_v_target, 0.0, self.cfg.v_target_cap_ms))
         throttle = 0.0
         brake = 0.0
         if v_target >= 0.2:
-            raw = float(np.clip(
-                self.cfg.throttle_gain * (v_target - v_now)
-                / max(v_target, 4.0), 0.0, 1.0))
+            raw = float(
+                np.clip(
+                    self.cfg.throttle_gain * (v_target - v_now) / max(v_target, 4.0),
+                    0.0,
+                    1.0,
+                )
+            )
             self.last_throttle = (
                 self.cfg.throttle_smooth * raw
-                + (1.0 - self.cfg.throttle_smooth) * self.last_throttle)
+                + (1.0 - self.cfg.throttle_smooth) * self.last_throttle
+            )
             throttle = self.last_throttle
         else:
             brake = 1.0
 
-        self.ego.apply_control(carla.VehicleControl(
-            steer=steer, throttle=throttle, brake=brake, reverse=False))
+        self.ego.apply_control(
+            carla.VehicleControl(
+                steer=steer, throttle=throttle, brake=brake, reverse=False
+            )
+        )
         if v_target <= 1.0:
             self.hold_ticks += 1
         else:
             self.hold_ticks = 0
 
         if self.cfg.dbg_lines and self.dbg_count % 40 == 0:
-            print(f"[ctrl] tick={self.sim_time_s:.0f} pos=({loc.x:.1f},"
-                  f"{loc.y:.1f}) alpha={math.degrees(alpha):+.0f}deg "
-                  f"steer={steer:+.2f} thr={throttle:.2f} "
-                  f"v={v_now:.2f}/{v_target:.1f} "
-                  f"tgt=({target[0]:.1f},{target[1]:.1f})", flush=True)
+            print(
+                f"[ctrl] tick={self.sim_time_s:.0f} pos=({loc.x:.1f},"
+                f"{loc.y:.1f}) alpha={math.degrees(alpha):+.0f}deg "
+                f"steer={steer:+.2f} thr={throttle:.2f} "
+                f"v={v_now:.2f}/{v_target:.1f} "
+                f"tgt=({target[0]:.1f},{target[1]:.1f})",
+                flush=True,
+            )
         self.dbg_count += 1
 
         if self.prev_world_pos is not None:
-            self.arc_len_m += float(np.hypot(pos[0] - self.prev_world_pos[0],
-                                             pos[1] - self.prev_world_pos[1]))
+            self.arc_len_m += float(
+                np.hypot(
+                    pos[0] - self.prev_world_pos[0], pos[1] - self.prev_world_pos[1]
+                )
+            )
         self.prev_world_pos = pos
-        self.tick_series.append({
-            "tick": int(round(self.sim_time_s / FIXED_DT)),
-            "x": round(float(loc.x), 2), "y": round(float(loc.y), 2),
-            "v": round(v_now, 2),
-        })
+        self.tick_series.append(
+            {
+                "tick": int(round(self.sim_time_s / FIXED_DT)),
+                "x": round(float(loc.x), 2),
+                "y": round(float(loc.y), 2),
+                "v": round(v_now, 2),
+            }
+        )
 
     # ------------------------------------------------------------------
     # summary
@@ -772,8 +875,7 @@ class CarlaBridge:
             "seed": self.cfg.seed,
             "engine": self.cfg.engine,
             "device": self.cfg.device,
-            "map": (self.world.get_map().name
-                    if self.world is not None else "n/a"),
+            "map": (self.world.get_map().name if self.world is not None else "n/a"),
             "replans": self.replans,
             "frame_drops": self.frame_drops,
             "sim_time_s": round(self.sim_time_s, 1),

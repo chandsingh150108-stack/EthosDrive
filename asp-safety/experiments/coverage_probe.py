@@ -6,8 +6,7 @@ import glob
 findings = set()
 for f in glob.glob("rules/*.lp"):
     src = open(f).read()
-    for m in re.finditer(
-            r"(?:violation|hazard|warning)\(\s*([a-z][a-z_0-9]+)", src):
+    for m in re.finditer(r"(?:violation|hazard|warning)\(\s*([a-z][a-z_0-9]+)", src):
         findings.add(m.group(1))
 # insufficient() first arg is a hazard name, not a rule predicate.
 findings.discard("emergency_brake")

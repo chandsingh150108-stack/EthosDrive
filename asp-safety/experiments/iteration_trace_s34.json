@@ -1,0 +1,5490 @@
+{
+  "mode": "frozen",
+  "scenes": [
+    6,
+    7
+  ],
+  "generated_at": "2026-11-09T13:59:26",
+  "aggregates": {
+    "heuristic": {
+      "scenes": {
+        "6": {
+          "fixed": false,
+          "entries": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "trace_entries": 64,
+          "real_checks": 59,
+          "memo_hits": 5,
+          "final_entries": 1,
+          "check_ms_mean": 62.5684966088541,
+          "check_ms_total": 3691.5412999223918,
+          "profile_ms": {
+            "parse_load": 581.5677999635227,
+            "build_facts": 969.913000066299,
+            "ground": 1934.133100148756,
+            "solve": 18.19700002670288,
+            "shown_scan": 46.39340005815029
+          },
+          "counts": {
+            "n_facts": 43246,
+            "n_shown": 1470
+          },
+          "dirty_resets": 58,
+          "groups": [
+            {
+              "group": "collision",
+              "rule": "longitudinal_clearance",
+              "count": 27,
+              "delta_m": 54.0
+            },
+            {
+              "group": "lane",
+              "rule": "lane_keeping",
+              "count": 15,
+              "delta_m": 167.96701049804688
+            },
+            {
+              "group": "collision",
+              "rule": "lateral_clearance",
+              "count": 12,
+              "delta_m": 24.0
+            },
+            {
+              "group": "comfort",
+              "rule": "discontinuous_path",
+              "count": 3,
+              "delta_m": 1.9278092980384827
+            }
+          ],
+          "stats": {
+            "iterations": 61,
+            "checks": 64,
+            "memo_hits": 5,
+            "group_counts": {
+              "collision": 40,
+              "lane": 15,
+              "comfort": 3
+            },
+            "elapsed_ms": 3708.51720002247
+          },
+          "wall_ms": 3708.529900002759
+        },
+        "7": {
+          "fixed": true,
+          "entries": 8,
+          "error": null,
+          "trace_entries": 10,
+          "real_checks": 9,
+          "memo_hits": 1,
+          "final_entries": 0,
+          "check_ms_mean": 82.4780777652955,
+          "check_ms_total": 742.3026998876594,
+          "profile_ms": {
+            "parse_load": 98.60160003881902,
+            "build_facts": 304.50479994760826,
+            "ground": 315.63209992600605,
+            "solve": 2.7989993104711175,
+            "shown_scan": 2.973300579469651
+          },
+          "counts": {
+            "n_facts": 6973,
+            "n_shown": 236
+          },
+          "dirty_resets": 7,
+          "groups": [
+            {
+              "group": "comfort",
+              "rule": "excess_accel",
+              "count": 5,
+              "delta_m": 2.5189988911151886
+            },
+            {
+              "group": "lane",
+              "rule": "lane_keeping",
+              "count": 2,
+              "delta_m": 8.687036514282227
+            }
+          ],
+          "stats": {
+            "iterations": 8,
+            "checks": 10,
+            "memo_hits": 1,
+            "group_counts": {
+              "lane": 3,
+              "comfort": 5
+            },
+            "elapsed_ms": 745.4662999953143
+          },
+          "wall_ms": 833.1594000337645
+        }
+      },
+      "profile_ms_total": {
+        "parse_load": 680.1694000023417,
+        "build_facts": 1274.4178000139073,
+        "ground": 2249.765200074762,
+        "solve": 20.995999337174,
+        "shown_scan": 49.36670063761994
+      },
+      "counts_total": {
+        "n_facts": 50219,
+        "n_shown": 1706
+      },
+      "top_groups": [
+        {
+          "group": "collision",
+          "rule": "longitudinal_clearance",
+          "count": 27,
+          "delta_m": 54.0
+        },
+        {
+          "group": "lane",
+          "rule": "lane_keeping",
+          "count": 17,
+          "delta_m": 176.6540470123291
+        },
+        {
+          "group": "collision",
+          "rule": "lateral_clearance",
+          "count": 12,
+          "delta_m": 24.0
+        }
+      ]
+    },
+    "qp": {
+      "scenes": {
+        "6": {
+          "fixed": false,
+          "entries": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "trace_entries": 67,
+          "real_checks": 62,
+          "memo_hits": 5,
+          "final_entries": 1,
+          "check_ms_mean": 73.56288386959463,
+          "check_ms_total": 4560.898799914867,
+          "profile_ms": {
+            "parse_load": 651.946300175041,
+            "build_facts": 1201.4532997272909,
+            "ground": 2512.2051001526415,
+            "solve": 23.259400040842593,
+            "shown_scan": 26.051399938296527
+          },
+          "counts": {
+            "n_facts": 45486,
+            "n_shown": 1580
+          },
+          "dirty_resets": 58,
+          "groups": [
+            {
+              "group": "collision",
+              "rule": "longitudinal_clearance",
+              "count": 27,
+              "delta_m": 54.0
+            },
+            {
+              "group": "lane",
+              "rule": "lane_keeping",
+              "count": 15,
+              "delta_m": 167.96700859069824
+            },
+            {
+              "group": "collision",
+              "rule": "lateral_clearance",
+              "count": 12,
+              "delta_m": 24.0
+            },
+            {
+              "group": "comfort",
+              "rule": "discontinuous_path",
+              "count": 3,
+              "delta_m": 1.927809654052191
+            }
+          ],
+          "stats": {},
+          "wall_ms": 4657.786299998406
+        },
+        "7": {
+          "fixed": true,
+          "entries": 3,
+          "error": null,
+          "trace_entries": 3,
+          "real_checks": 3,
+          "memo_hits": 0,
+          "final_entries": 0,
+          "check_ms_mean": 79.29389999480918,
+          "check_ms_total": 237.88169998442754,
+          "profile_ms": {
+            "parse_load": 29.14160001091659,
+            "build_facts": 102.71880001528189,
+            "ground": 95.65189998829737,
+            "solve": 0.9216996259056032,
+            "shown_scan": 2.967300359159708
+          },
+          "counts": {
+            "n_facts": 2348,
+            "n_shown": 150
+          },
+          "dirty_resets": 0,
+          "groups": [],
+          "stats": {
+            "rounds": 3,
+            "status": "optimal",
+            "memo_hits": 0,
+            "elapsed_ms": 318.7341000302695
+          },
+          "wall_ms": 396.44349995069206
+        }
+      },
+      "profile_ms_total": {
+        "parse_load": 681.0879001859576,
+        "build_facts": 1304.1720997425728,
+        "ground": 2607.857000140939,
+        "solve": 24.181099666748196,
+        "shown_scan": 29.018700297456235
+      },
+      "counts_total": {
+        "n_facts": 47834,
+        "n_shown": 1730
+      },
+      "top_groups": [
+        {
+          "group": "collision",
+          "rule": "longitudinal_clearance",
+          "count": 27,
+          "delta_m": 54.0
+        },
+        {
+          "group": "lane",
+          "rule": "lane_keeping",
+          "count": 15,
+          "delta_m": 167.96700859069824
+        },
+        {
+          "group": "collision",
+          "rule": "lateral_clearance",
+          "count": 12,
+          "delta_m": 24.0
+        }
+      ]
+    }
+  },
+  "traces": {
+    "heuristic": {
+      "6": {
+        "fixed": false,
+        "entries": 0,
+        "wall_ms": 3708.529900002759,
+        "stats": {
+          "iterations": 61,
+          "checks": 64,
+          "memo_hits": 5,
+          "group_counts": {
+            "collision": 40,
+            "lane": 15,
+            "comfort": 3
+          },
+          "elapsed_ms": 3708.51720002247
+        },
+        "trace": [
+          {
+            "phase": "heuristic",
+            "iteration": 0,
+            "check_ms": 82.81289995647967,
+            "memo": false,
+            "profile": {
+              "parse_load": 14.59390000673011,
+              "build_facts": 27.904099959414452,
+              "n_facts": 740,
+              "ground": 36.8647999712266,
+              "solve": 0.5073999054729939,
+              "shown_scan": 0.6453000823967159,
+              "n_shown": 40
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 0.0,
+            "dirty_from": null,
+            "groups": [],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 1,
+            "check_ms": 0.10950001887977123,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 0.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 2,
+            "check_ms": 57.52470000879839,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.546099998056889,
+              "build_facts": 13.506499992217869,
+              "n_facts": 734,
+              "ground": 32.45060000335798,
+              "solve": 0.34959992626681924,
+              "shown_scan": 0.45330007560551167,
+              "n_shown": 39
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 3,
+            "check_ms": 60.97109999973327,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.8625999740324914,
+              "build_facts": 15.930900000967085,
+              "n_facts": 733,
+              "ground": 34.714599954895675,
+              "solve": 0.2512998762540519,
+              "shown_scan": 0.3258000942878425,
+              "n_shown": 33
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 4.000000476837158,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 4,
+            "check_ms": 52.348700002767146,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.135799958836287,
+              "build_facts": 12.591000006068498,
+              "n_facts": 726,
+              "ground": 27.564399992115796,
+              "solve": 0.2416999777778983,
+              "shown_scan": 0.29440002981573343,
+              "n_shown": 27
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 6.000000476837158,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 5,
+            "check_ms": 57.02300003031269,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.700700011104345,
+              "build_facts": 15.514599974267185,
+              "n_facts": 733,
+              "ground": 30.08699999190867,
+              "solve": 0.29749999521300197,
+              "shown_scan": 0.45520003186538815,
+              "n_shown": 37
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 6.000000476837158,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 6,
+            "check_ms": 55.61979999765754,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.498400010168552,
+              "build_facts": 15.945899998769164,
+              "n_facts": 733,
+              "ground": 25.84189997287467,
+              "solve": 0.24529988877475262,
+              "shown_scan": 0.27400010731071234,
+              "n_shown": 27
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 8.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 7,
+            "check_ms": 84.37599998433143,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.486799953971058,
+              "build_facts": 14.266200014390051,
+              "n_facts": 733,
+              "ground": 32.42800000589341,
+              "solve": 0.3861997392959893,
+              "shown_scan": 25.61300020897761,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 10.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 8,
+            "check_ms": 67.45469995075837,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.220599979627877,
+              "build_facts": 22.83759997226298,
+              "n_facts": 726,
+              "ground": 29.372300021350384,
+              "solve": 0.25700003607198596,
+              "shown_scan": 0.17639994621276855,
+              "n_shown": 16
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 12.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 9,
+            "check_ms": 54.84759999671951,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.84680001763627,
+              "build_facts": 12.41139997728169,
+              "n_facts": 733,
+              "ground": 30.98940005293116,
+              "solve": 0.2308000111952424,
+              "shown_scan": 0.25099999038502574,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 12.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 10,
+            "check_ms": 56.96119996719062,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.632200013380498,
+              "build_facts": 13.95960000809282,
+              "n_facts": 733,
+              "ground": 30.27350001502782,
+              "solve": 0.39900006959214807,
+              "shown_scan": 0.41239993879571557,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 14.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 11,
+            "check_ms": 61.3343000295572,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.079399995040148,
+              "build_facts": 16.19840000057593,
+              "n_facts": 733,
+              "ground": 32.8142000362277,
+              "solve": 0.3555002040229738,
+              "shown_scan": 0.28339982964098454,
+              "n_shown": 20
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 16.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 12,
+            "check_ms": 65.87619998026639,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.457900014240295,
+              "build_facts": 19.338299985975027,
+              "n_facts": 726,
+              "ground": 33.612600003834814,
+              "solve": 0.4526999546214938,
+              "shown_scan": 0.334500044118613,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 18.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 13,
+            "check_ms": 57.63310001930222,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.86279996484518,
+              "build_facts": 13.986999983899295,
+              "n_facts": 733,
+              "ground": 31.346900039352477,
+              "solve": 0.3174999728798866,
+              "shown_scan": 0.40490005630999804,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 18.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 14,
+            "check_ms": 54.396299994550645,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.885000017471611,
+              "build_facts": 13.726499979384243,
+              "n_facts": 733,
+              "ground": 29.014599975198507,
+              "solve": 0.28410000959411263,
+              "shown_scan": 0.23419997887685895,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 20.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 15,
+            "check_ms": 57.747900020331144,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.538699999917299,
+              "build_facts": 17.10970001295209,
+              "n_facts": 733,
+              "ground": 29.560499999206513,
+              "solve": 0.2894001081585884,
+              "shown_scan": 0.27849985053762794,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 22.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 16,
+            "check_ms": 53.09210001723841,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.703399984166026,
+              "build_facts": 12.973100005183369,
+              "n_facts": 726,
+              "ground": 29.85120000084862,
+              "solve": 0.29420002829283476,
+              "shown_scan": 0.228899996727705,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 24.000001907348633,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 17,
+            "check_ms": 50.64069997752085,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.069899980910122,
+              "build_facts": 12.938900035806,
+              "n_facts": 733,
+              "ground": 27.013399987481534,
+              "solve": 0.2662999904714525,
+              "shown_scan": 0.33469998743385077,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 24.000001907348633,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 18,
+            "check_ms": 64.72409999696538,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.956100002862513,
+              "build_facts": 17.86830002674833,
+              "n_facts": 733,
+              "ground": 31.57150000333786,
+              "solve": 0.3684999537654221,
+              "shown_scan": 0.6952000549063087,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 26.000001907348633,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 19,
+            "check_ms": 63.531899999361485,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.11759999487549,
+              "build_facts": 16.230500012170523,
+              "n_facts": 733,
+              "ground": 36.61930002272129,
+              "solve": 0.3071000101044774,
+              "shown_scan": 0.23909995798021555,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 28.000001907348633,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 20,
+            "check_ms": 66.07080000685528,
+            "memo": false,
+            "profile": {
+              "parse_load": 13.02040001610294,
+              "build_facts": 18.42219999525696,
+              "n_facts": 726,
+              "ground": 31.697999977041036,
+              "solve": 0.2717999741435051,
+              "shown_scan": 0.19809999503195286,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 30.000001907348633,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 21,
+            "check_ms": 54.39310002839193,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.465299964882433,
+              "build_facts": 14.951999997720122,
+              "n_facts": 733,
+              "ground": 27.51179999904707,
+              "solve": 0.31089980620890856,
+              "shown_scan": 0.4911001888103783,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 30.000001907348633,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 22,
+            "check_ms": 61.20369996642694,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.801100008189678,
+              "build_facts": 16.073500039055943,
+              "n_facts": 733,
+              "ground": 31.959199986886233,
+              "solve": 0.3958999295718968,
+              "shown_scan": 0.6278000655584037,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 32.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 23,
+            "check_ms": 52.78679996263236,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.93559999531135,
+              "build_facts": 13.365300022996962,
+              "n_facts": 733,
+              "ground": 27.910799952223897,
+              "solve": 0.2956000389531255,
+              "shown_scan": 0.2223999472334981,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 34.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 24,
+            "check_ms": 53.14329999964684,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.372500004246831,
+              "build_facts": 13.249000010546297,
+              "n_facts": 726,
+              "ground": 28.286099957767874,
+              "solve": 0.26169983902946115,
+              "shown_scan": 0.1783001353032887,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 36.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 25,
+            "check_ms": 47.377799986861646,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.8109000460244715,
+              "build_facts": 12.54470000276342,
+              "n_facts": 733,
+              "ground": 24.826600041706115,
+              "solve": 0.23190007777884603,
+              "shown_scan": 0.2739999326877296,
+              "n_shown": 26
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 36.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 26,
+            "check_ms": 50.249299965798855,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.318000007420778,
+              "build_facts": 13.671199965756387,
+              "n_facts": 733,
+              "ground": 25.536599976476282,
+              "solve": 0.3006000188179314,
+              "shown_scan": 0.33299997448921204,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 38.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 27,
+            "check_ms": 55.45340001117438,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.814300013706088,
+              "build_facts": 13.573700038250536,
+              "n_facts": 733,
+              "ground": 31.564900011289865,
+              "solve": 0.26160001289099455,
+              "shown_scan": 0.29659998835995793,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 40.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 28,
+            "check_ms": 62.549600028432906,
+            "memo": false,
+            "profile": {
+              "parse_load": 17.12150004459545,
+              "build_facts": 16.953599988482893,
+              "n_facts": 726,
+              "ground": 26.094900036696345,
+              "solve": 0.24040002608671784,
+              "shown_scan": 0.2066000015474856,
+              "n_shown": 19
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 42.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 29,
+            "check_ms": 59.189500054344535,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.219500014092773,
+              "build_facts": 14.2723000026308,
+              "n_facts": 733,
+              "ground": 33.682100009173155,
+              "solve": 0.2886999282054603,
+              "shown_scan": 0.30170008540153503,
+              "n_shown": 26
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 42.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 30,
+            "check_ms": 55.648199981078506,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.058200008235872,
+              "build_facts": 16.025999968405813,
+              "n_facts": 733,
+              "ground": 28.686000034213066,
+              "solve": 0.28730015037581325,
+              "shown_scan": 0.29779988108202815,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 44.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 31,
+            "check_ms": 57.417400006670505,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.623200013767928,
+              "build_facts": 13.46629997715354,
+              "n_facts": 733,
+              "ground": 33.242099976632744,
+              "solve": 0.2897000522352755,
+              "shown_scan": 0.3100999747402966,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 46.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 32,
+            "check_ms": 56.42380000790581,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.16510000731796,
+              "build_facts": 13.274599972646683,
+              "n_facts": 726,
+              "ground": 32.32700005173683,
+              "solve": 0.24539994774386287,
+              "shown_scan": 0.19910006085410714,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 48.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 33,
+            "check_ms": 60.80809998093173,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.325300004798919,
+              "build_facts": 14.934799983166158,
+              "n_facts": 733,
+              "ground": 34.63579999515787,
+              "solve": 0.27810013853013515,
+              "shown_scan": 0.29539986280724406,
+              "n_shown": 27
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 48.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 34,
+            "check_ms": 59.008499956689775,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.40079998690635,
+              "build_facts": 17.06680003553629,
+              "n_facts": 733,
+              "ground": 29.659099993295968,
+              "solve": 0.30779989901930094,
+              "shown_scan": 0.3328001475892961,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 50.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 35,
+            "check_ms": 56.13340000854805,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.859800000209361,
+              "build_facts": 13.586500019300729,
+              "n_facts": 733,
+              "ground": 30.41120001580566,
+              "solve": 0.23730011889711022,
+              "shown_scan": 0.24749990552663803,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 52.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 36,
+            "check_ms": 52.64420004095882,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.047499984968454,
+              "build_facts": 13.287200010381639,
+              "n_facts": 726,
+              "ground": 28.051499975845218,
+              "solve": 0.3470997326076031,
+              "shown_scan": 0.36240025656297803,
+              "n_shown": 19
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 54.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 37,
+            "check_ms": 52.96430003363639,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.981100018601865,
+              "build_facts": 13.372399960644543,
+              "n_facts": 733,
+              "ground": 25.460899982135743,
+              "solve": 0.24770002346485853,
+              "shown_scan": 0.255499966442585,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 54.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 38,
+            "check_ms": 49.48079999303445,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.611699984408915,
+              "build_facts": 13.67379998555407,
+              "n_facts": 733,
+              "ground": 26.014700008090585,
+              "solve": 0.2454999485053122,
+              "shown_scan": 0.25100004859268665,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 56.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 39,
+            "check_ms": 53.35549998562783,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.289900015573949,
+              "build_facts": 15.508199983742088,
+              "n_facts": 733,
+              "ground": 26.364499994087964,
+              "solve": 0.2612999523989856,
+              "shown_scan": 0.2183000324293971,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 58.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 40,
+            "check_ms": 62.90689995512366,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.125900025945157,
+              "build_facts": 15.500300040002912,
+              "n_facts": 726,
+              "ground": 33.62170001491904,
+              "solve": 0.2729000407271087,
+              "shown_scan": 0.235399988014251,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 60.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 41,
+            "check_ms": 78.52969999657944,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.688299990259111,
+              "build_facts": 21.18089998839423,
+              "n_facts": 733,
+              "ground": 41.287000000011176,
+              "solve": 0.3413000958971679,
+              "shown_scan": 0.4591998877003789,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 60.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 42,
+            "check_ms": 71.5284000034444,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.464299983344972,
+              "build_facts": 18.347100005485117,
+              "n_facts": 733,
+              "ground": 38.81920001003891,
+              "solve": 0.3432000521570444,
+              "shown_scan": 0.37269998574629426,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 62.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 43,
+            "check_ms": 68.85239999974146,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.791600015480071,
+              "build_facts": 15.90220001526177,
+              "n_facts": 733,
+              "ground": 41.89500003121793,
+              "solve": 0.3355001099407673,
+              "shown_scan": 0.38059992948547006,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 64.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 44,
+            "check_ms": 74.1109000518918,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.337500007357448,
+              "build_facts": 19.04300000751391,
+              "n_facts": 726,
+              "ground": 40.48049997072667,
+              "solve": 0.3451998927630484,
+              "shown_scan": 0.31830009538680315,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 66.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 45,
+            "check_ms": 73.61479999963194,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.63199997972697,
+              "build_facts": 19.76310001919046,
+              "n_facts": 733,
+              "ground": 39.48930004844442,
+              "solve": 0.28419995214790106,
+              "shown_scan": 0.340700033120811,
+              "n_shown": 29
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 66.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 46,
+            "check_ms": 69.82500001322478,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.24360002297908,
+              "build_facts": 16.258299991022795,
+              "n_facts": 733,
+              "ground": 42.60380001505837,
+              "solve": 0.26429997524246573,
+              "shown_scan": 0.3053999971598387,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 68.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 47,
+            "check_ms": 67.77879997389391,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.69710002047941,
+              "build_facts": 20.051100000273436,
+              "n_facts": 733,
+              "ground": 33.969299984164536,
+              "solve": 0.37890009116381407,
+              "shown_scan": 0.26979990070685744,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 70.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 48,
+            "check_ms": 77.44150003418326,
+            "memo": false,
+            "profile": {
+              "parse_load": 13.139499991666526,
+              "build_facts": 22.12800004053861,
+              "n_facts": 726,
+              "ground": 39.103300019633025,
+              "solve": 0.33430010080337524,
+              "shown_scan": 0.5391999147832394,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 72.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 49,
+            "check_ms": 71.83400000212714,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.14459998300299,
+              "build_facts": 18.279600015375763,
+              "n_facts": 733,
+              "ground": 38.65649999352172,
+              "solve": 0.26620010612532496,
+              "shown_scan": 0.3002999001182616,
+              "n_shown": 29
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 72.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 50,
+            "check_ms": 66.95970002328977,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.603700007777661,
+              "build_facts": 15.669000043999404,
+              "n_facts": 733,
+              "ground": 35.18690000055358,
+              "solve": 0.332399969920516,
+              "shown_scan": 0.43810007628053427,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 74.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 51,
+            "check_ms": 85.41319996584207,
+            "memo": false,
+            "profile": {
+              "parse_load": 13.422599993646145,
+              "build_facts": 23.03169999504462,
+              "n_facts": 733,
+              "ground": 45.74420000426471,
+              "solve": 0.2869001473300159,
+              "shown_scan": 0.36429986357688904,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 76.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 52,
+            "check_ms": 72.31380004668608,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.451799967791885,
+              "build_facts": 19.101999991107732,
+              "n_facts": 726,
+              "ground": 39.8257999913767,
+              "solve": 0.3508999361656606,
+              "shown_scan": 0.5050000618211925,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 78.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 53,
+            "check_ms": 69.08479996491224,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.92860001558438,
+              "build_facts": 18.114500038791448,
+              "n_facts": 733,
+              "ground": 34.30619998835027,
+              "solve": 0.3891998785547912,
+              "shown_scan": 0.5919000832363963,
+              "n_shown": 31
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 78.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 54,
+            "check_ms": 74.16530000045896,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.821899970527738,
+              "build_facts": 21.07600000454113,
+              "n_facts": 733,
+              "ground": 37.57480002241209,
+              "solve": 0.28229999588802457,
+              "shown_scan": 0.3603000077418983,
+              "n_shown": 27
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 80.0,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 1,
+                "delta_m": 82.56710815429688
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 55,
+            "check_ms": 68.75909998780116,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.735200019553304,
+              "build_facts": 20.6579000223428,
+              "n_facts": 747,
+              "ground": 33.30810001352802,
+              "solve": 0.4125002888031304,
+              "shown_scan": 0.6465997430495918,
+              "n_shown": 49
+            },
+            "rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.567107677459717,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "discontinuous_path",
+                "time": 1,
+                "delta_m": 0.6898629665374756
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 56,
+            "check_ms": 69.1281000035815,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.296899989247322,
+              "build_facts": 15.560099971480668,
+              "n_facts": 747,
+              "ground": 38.5043999995105,
+              "solve": 0.4534001345746219,
+              "shown_scan": 0.7635998772457242,
+              "n_shown": 46
+            },
+            "rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.567107677459717,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "discontinuous_path",
+                "time": 1,
+                "delta_m": 0.5173971652984619
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 57,
+            "check_ms": 65.10929996147752,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.304300008807331,
+              "build_facts": 15.787400014232844,
+              "n_facts": 747,
+              "ground": 36.98330000042915,
+              "solve": 0.31450006645172834,
+              "shown_scan": 0.7628999301232398,
+              "n_shown": 43
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.567107677459717,
+            "dirty_from": 3,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 3,
+                "delta_m": 7.39990234375
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 58,
+            "check_ms": 63.70629998855293,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.257599954959005,
+              "build_facts": 20.62089997343719,
+              "n_facts": 753,
+              "ground": 32.08530001575127,
+              "solve": 0.2525999443605542,
+              "shown_scan": 0.3507000510580838,
+              "n_shown": 32
+            },
+            "rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 2,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "discontinuous_path",
+                "time": 2,
+                "delta_m": 0.7205491662025452
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 59,
+            "check_ms": 65.26150001445785,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.044399998150766,
+              "build_facts": 17.32729998184368,
+              "n_facts": 753,
+              "ground": 34.773999999742955,
+              "solve": 0.24889997439458966,
+              "shown_scan": 0.2547000185586512,
+              "n_shown": 25
+            },
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 4,
+            "groups": [],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 60,
+            "check_ms": 0.0950000248849392,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 4,
+            "groups": [],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 61,
+            "check_ms": 0.05360000068321824,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 4,
+            "groups": [],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 62,
+            "check_ms": 0.04829996032640338,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": null,
+            "groups": [],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 63,
+            "check_ms": 0.0467000063508749,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": null,
+            "groups": [],
+            "final": true
+          }
+        ],
+        "error": "Failed to correct trajectory after 100 iterations"
+      },
+      "7": {
+        "fixed": true,
+        "entries": 8,
+        "wall_ms": 833.1594000337645,
+        "stats": {
+          "iterations": 8,
+          "checks": 10,
+          "memo_hits": 1,
+          "group_counts": {
+            "lane": 3,
+            "comfort": 5
+          },
+          "elapsed_ms": 745.4662999953143
+        },
+        "trace": [
+          {
+            "phase": "heuristic",
+            "iteration": 0,
+            "check_ms": 82.28649996453896,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.603099992498755,
+              "build_facts": 36.696899973321706,
+              "n_facts": 767,
+              "ground": 31.44689998589456,
+              "solve": 0.26999996043741703,
+              "shown_scan": 0.2888000453822315,
+              "n_shown": 19
+            },
+            "rules": [
+              "lane_keeping"
+            ],
+            "times": [
+              1,
+              2,
+              3
+            ],
+            "drift_m": 0.0,
+            "dirty_from": null,
+            "groups": [],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 1,
+            "check_ms": 0.07810001261532307,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "lane_keeping"
+            ],
+            "times": [
+              1,
+              2,
+              3
+            ],
+            "drift_m": 0.0,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 1,
+                "delta_m": 4.407162666320801
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 2,
+            "check_ms": 80.89370001107454,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.776799987070262,
+              "build_facts": 33.33349997410551,
+              "n_facts": 772,
+              "ground": 34.09059997648001,
+              "solve": 0.2904001739807427,
+              "shown_scan": 0.3682998358272016,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_accel",
+              "lane_keeping"
+            ],
+            "times": [
+              1,
+              2,
+              3
+            ],
+            "drift_m": 4.407162666320801,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "excess_accel",
+                "time": 1,
+                "delta_m": 0.550652265548706
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 3,
+            "check_ms": 71.79919996997342,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.420499999076128,
+              "build_facts": 26.9994999980554,
+              "n_facts": 772,
+              "ground": 30.56970000034198,
+              "solve": 0.30429987236857414,
+              "shown_scan": 0.41170010808855295,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_accel",
+              "lane_keeping"
+            ],
+            "times": [
+              1,
+              2,
+              3
+            ],
+            "drift_m": 4.407162666320801,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "excess_accel",
+                "time": 1,
+                "delta_m": 0.41298916935920715
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 4,
+            "check_ms": 81.09310001600534,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.39360003778711,
+              "build_facts": 30.35060002002865,
+              "n_facts": 772,
+              "ground": 38.073399977292866,
+              "solve": 0.2742998767644167,
+              "shown_scan": 0.31210010638460517,
+              "n_shown": 23
+            },
+            "rules": [
+              "lane_keeping"
+            ],
+            "times": [
+              2,
+              3
+            ],
+            "drift_m": 4.407162666320801,
+            "dirty_from": 2,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 2,
+                "delta_m": 4.361433982849121
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 5,
+            "check_ms": 82.15430000564083,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.82149997819215,
+              "build_facts": 34.06499995617196,
+              "n_facts": 777,
+              "ground": 34.6993999555707,
+              "solve": 0.45719993067905307,
+              "shown_scan": 0.34710002364590764,
+              "n_shown": 29
+            },
+            "rules": [
+              "excess_accel",
+              "lane_keeping"
+            ],
+            "times": [
+              2,
+              3
+            ],
+            "drift_m": 8.768596649169922,
+            "dirty_from": 2,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "excess_accel",
+                "time": 2,
+                "delta_m": 0.672586977481842
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 6,
+            "check_ms": 82.39789999788627,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.083100001793355,
+              "build_facts": 36.954899958800524,
+              "n_facts": 777,
+              "ground": 33.06449996307492,
+              "solve": 0.2291999408043921,
+              "shown_scan": 0.2077000681310892,
+              "n_shown": 29
+            },
+            "rules": [
+              "excess_accel",
+              "lane_keeping"
+            ],
+            "times": [
+              2,
+              3
+            ],
+            "drift_m": 8.768596649169922,
+            "dirty_from": 2,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "excess_accel",
+                "time": 2,
+                "delta_m": 0.5044402480125427
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 7,
+            "check_ms": 68.23099998291582,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.958500021137297,
+              "build_facts": 22.860600030981004,
+              "n_facts": 777,
+              "ground": 31.013500003609806,
+              "solve": 0.29429979622364044,
+              "shown_scan": 0.37230015732347965,
+              "n_shown": 29
+            },
+            "rules": [
+              "excess_accel",
+              "lane_keeping"
+            ],
+            "times": [
+              2,
+              3
+            ],
+            "drift_m": 8.768596649169922,
+            "dirty_from": 2,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "excess_accel",
+                "time": 2,
+                "delta_m": 0.3783302307128906
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 8,
+            "check_ms": 115.54649996105582,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.969300045166165,
+              "build_facts": 54.12779998732731,
+              "n_facts": 777,
+              "ground": 46.56290001003072,
+              "solve": 0.33219996839761734,
+              "shown_scan": 0.3174000303260982,
+              "n_shown": 27
+            },
+            "rules": [
+              "lane_keeping"
+            ],
+            "times": [
+              3
+            ],
+            "drift_m": 8.768596649169922,
+            "dirty_from": 3,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 3,
+                "delta_m": 4.3256025314331055
+              }
+            ],
+            "final": false
+          },
+          {
+            "phase": "heuristic",
+            "iteration": 9,
+            "check_ms": 77.9004999785684,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.575199976097792,
+              "build_facts": 29.116000048816204,
+              "n_facts": 782,
+              "ground": 36.11120005371049,
+              "solve": 0.347099790815264,
+              "shown_scan": 0.3479002043604851,
+              "n_shown": 30
+            },
+            "rules": [],
+            "times": [],
+            "drift_m": 13.094199180603027,
+            "dirty_from": null,
+            "groups": [],
+            "final": false
+          }
+        ]
+      }
+    },
+    "qp": {
+      "6": {
+        "fixed": false,
+        "entries": 0,
+        "wall_ms": 4657.786299998406,
+        "stats": {},
+        "trace": [
+          {
+            "phase": "qp_round",
+            "round": 1,
+            "solve_ms": 1.0519999777898192,
+            "status": "projection_cycle",
+            "constraint_counts": {
+              "v_max": 0,
+              "v_min": 0,
+              "x_bounds": 8,
+              "y_bounds": 5,
+              "x_bounds_range": 0,
+              "y_bounds_range": 2,
+              "a_max": 0,
+              "lane_center": 0
+            },
+            "revalidate_ms": 75.40059997700155,
+            "memo": false,
+            "profile": {
+              "parse_load": 13.08409997727722,
+              "build_facts": 21.634999953676015,
+              "n_facts": 746,
+              "ground": 37.55579999415204,
+              "solve": 0.2868002047762275,
+              "shown_scan": 0.8488998282700777,
+              "n_shown": 33
+            },
+            "residual_rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance",
+              "wrong_way"
+            ],
+            "final": false
+          },
+          {
+            "phase": "qp_round",
+            "round": 2,
+            "solve_ms": 1.0228999890387058,
+            "status": "projection_cycle",
+            "constraint_counts": {
+              "x_bounds_range": 0,
+              "a_max": 0,
+              "v_min": 0,
+              "v_max": 0,
+              "y_bounds": 7,
+              "x_bounds": 16,
+              "y_bounds_range": 2,
+              "lane_center": 0
+            },
+            "revalidate_ms": 76.22049999190494,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.62609999300912,
+              "build_facts": 17.983200028538704,
+              "n_facts": 747,
+              "ground": 43.185200018342584,
+              "solve": 0.30690018320456147,
+              "shown_scan": 0.5553998635150492,
+              "n_shown": 43
+            },
+            "residual_rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "excess_accel",
+              "lane_keeping",
+              "lateral_accel",
+              "lateral_clearance",
+              "longitudinal_clearance",
+              "wrong_way"
+            ],
+            "final": false
+          },
+          {
+            "phase": "qp_round",
+            "round": 3,
+            "solve_ms": 0.824799994006753,
+            "status": "projection_cycle",
+            "constraint_counts": {
+              "x_bounds_range": 0,
+              "a_max": 1,
+              "v_min": 0,
+              "v_max": 0,
+              "y_bounds": 11,
+              "x_bounds": 22,
+              "y_bounds_range": 6,
+              "lane_center": 0
+            },
+            "revalidate_ms": 69.2890000063926,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.856199962086976,
+              "build_facts": 19.345899985637516,
+              "n_facts": 747,
+              "ground": 36.23580001294613,
+              "solve": 0.35759987076744437,
+              "shown_scan": 0.7112001185305417,
+              "n_shown": 34
+            },
+            "residual_rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "final": false
+          },
+          {
+            "phase": "fallback",
+            "iteration": 0,
+            "check_ms": 99.93179998127744,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.32079999661073,
+              "build_facts": 19.719699979759753,
+              "n_facts": 740,
+              "ground": 64.92859998252243,
+              "solve": 0.39639987517148256,
+              "shown_scan": 0.6242000963538885,
+              "n_shown": 40
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 0.0,
+            "dirty_from": null,
+            "groups": [],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 1,
+            "check_ms": 0.4906000103801489,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 0.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 2,
+            "check_ms": 82.49520004028454,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.40989996585995,
+              "build_facts": 22.05809997394681,
+              "n_facts": 734,
+              "ground": 43.76950004370883,
+              "solve": 0.8902000263333321,
+              "shown_scan": 0.8622999303042889,
+              "n_shown": 39
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 3,
+            "check_ms": 79.30549996672198,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.387000035028905,
+              "build_facts": 18.561200005933642,
+              "n_facts": 733,
+              "ground": 45.709600031841546,
+              "solve": 0.45760005014017224,
+              "shown_scan": 0.62369997613132,
+              "n_shown": 33
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 4.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 4,
+            "check_ms": 77.20410003094003,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.586600052192807,
+              "build_facts": 21.223200019448996,
+              "n_facts": 726,
+              "ground": 41.716799954883754,
+              "solve": 0.5825001280754805,
+              "shown_scan": 0.4591998877003789,
+              "n_shown": 27
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 6.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 5,
+            "check_ms": 78.96680000703782,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.277100013103336,
+              "build_facts": 20.47260000836104,
+              "n_facts": 733,
+              "ground": 43.76369999954477,
+              "solve": 1.0912999860011041,
+              "shown_scan": 0.4360000020824373,
+              "n_shown": 37
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 6.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 6,
+            "check_ms": 65.94060000497848,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.586500025354326,
+              "build_facts": 18.184499989729375,
+              "n_facts": 733,
+              "ground": 36.51110001374036,
+              "solve": 0.3895001136697829,
+              "shown_scan": 0.5581998848356307,
+              "n_shown": 27
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 8.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 7,
+            "check_ms": 73.6019000178203,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.324800027068704,
+              "build_facts": 17.290799994952977,
+              "n_facts": 733,
+              "ground": 41.61339998245239,
+              "solve": 0.36079989513382316,
+              "shown_scan": 0.426800106652081,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 10.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 8,
+            "check_ms": 79.83669999521226,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.480299978051335,
+              "build_facts": 21.378599980380386,
+              "n_facts": 726,
+              "ground": 43.71490003541112,
+              "solve": 0.24140009190887213,
+              "shown_scan": 0.17479993402957916,
+              "n_shown": 16
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 12.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 9,
+            "check_ms": 77.13599997805431,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.323800019454211,
+              "build_facts": 21.563999995123595,
+              "n_facts": 733,
+              "ground": 40.59190000407398,
+              "solve": 0.3779999678954482,
+              "shown_scan": 0.508100027218461,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 12.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 10,
+            "check_ms": 83.19679996930063,
+            "memo": false,
+            "profile": {
+              "parse_load": 13.15049995901063,
+              "build_facts": 23.559699999168515,
+              "n_facts": 733,
+              "ground": 43.20229997392744,
+              "solve": 0.242499983869493,
+              "shown_scan": 0.22119999630376697,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 14.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 11,
+            "check_ms": 73.29520001076162,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.669300004839897,
+              "build_facts": 19.919599988497794,
+              "n_facts": 733,
+              "ground": 42.41399996681139,
+              "solve": 0.2571998629719019,
+              "shown_scan": 0.20860013319179416,
+              "n_shown": 20
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 16.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 12,
+            "check_ms": 76.4995000208728,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.609699947759509,
+              "build_facts": 19.92329995846376,
+              "n_facts": 726,
+              "ground": 43.783499975688756,
+              "solve": 0.35230006324127316,
+              "shown_scan": 0.3209999413229525,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 18.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 13,
+            "check_ms": 74.32509999489412,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.624900042079389,
+              "build_facts": 18.788599991239607,
+              "n_facts": 733,
+              "ground": 40.39919999195263,
+              "solve": 0.3769000177271664,
+              "shown_scan": 0.46259997179731727,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 18.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 14,
+            "check_ms": 65.97960001090541,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.865000029094517,
+              "build_facts": 17.51690002856776,
+              "n_facts": 733,
+              "ground": 35.10530001949519,
+              "solve": 0.29310007812455297,
+              "shown_scan": 0.20989991025999188,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 20.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 15,
+            "check_ms": 77.52579997759312,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.182599981315434,
+              "build_facts": 21.25779999187216,
+              "n_facts": 733,
+              "ground": 40.46220000600442,
+              "solve": 0.33650005934759974,
+              "shown_scan": 0.41509995935484767,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 22.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 16,
+            "check_ms": 79.01220000348985,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.265699995215982,
+              "build_facts": 21.90549997612834,
+              "n_facts": 726,
+              "ground": 44.127600034698844,
+              "solve": 0.27950003277510405,
+              "shown_scan": 0.18179998733103275,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 24.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 17,
+            "check_ms": 66.21369998902082,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.282100014388561,
+              "build_facts": 22.602699988055974,
+              "n_facts": 733,
+              "ground": 31.745700049214065,
+              "solve": 0.24479994317516685,
+              "shown_scan": 0.26570004411041737,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 24.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 18,
+            "check_ms": 74.29330004379153,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.855900018010288,
+              "build_facts": 17.46939995791763,
+              "n_facts": 733,
+              "ground": 44.331699959002435,
+              "solve": 0.2828999422490597,
+              "shown_scan": 0.2704000216908753,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 26.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 19,
+            "check_ms": 68.31110001076013,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.447799963410944,
+              "build_facts": 20.879699965007603,
+              "n_facts": 733,
+              "ground": 32.81029994832352,
+              "solve": 0.251400051638484,
+              "shown_scan": 0.21409994224086404,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 28.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 20,
+            "check_ms": 70.56900003226474,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.378699993249029,
+              "build_facts": 19.203500007279217,
+              "n_facts": 726,
+              "ground": 39.31480000028387,
+              "solve": 0.31329988269135356,
+              "shown_scan": 0.18940010340884328,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 30.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 21,
+            "check_ms": 76.89840003149584,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.115500026382506,
+              "build_facts": 19.40760004799813,
+              "n_facts": 733,
+              "ground": 44.80660002445802,
+              "solve": 0.49319997197017074,
+              "shown_scan": 0.486500037368387,
+              "n_shown": 24
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 30.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 22,
+            "check_ms": 69.98100003693253,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.634300007950515,
+              "build_facts": 18.97919998737052,
+              "n_facts": 733,
+              "ground": 37.83740004291758,
+              "solve": 0.2793999155983329,
+              "shown_scan": 0.28470007237046957,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 32.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 23,
+            "check_ms": 72.68729998031631,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.73730001412332,
+              "build_facts": 18.50240002386272,
+              "n_facts": 733,
+              "ground": 38.688500004354864,
+              "solve": 0.266800110694021,
+              "shown_scan": 0.23289991077035666,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 34.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 24,
+            "check_ms": 76.38959999894723,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.611499998252839,
+              "build_facts": 19.276299979537725,
+              "n_facts": 726,
+              "ground": 41.90519999247044,
+              "solve": 0.3590997075662017,
+              "shown_scan": 0.31140027567744255,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 36.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 25,
+            "check_ms": 75.6732999579981,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.645300022792071,
+              "build_facts": 20.509499998297542,
+              "n_facts": 733,
+              "ground": 40.10719998041168,
+              "solve": 0.27879991102963686,
+              "shown_scan": 0.4665000597015023,
+              "n_shown": 26
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 36.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 26,
+            "check_ms": 77.38219999009743,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.618399981874973,
+              "build_facts": 20.429299969691783,
+              "n_facts": 733,
+              "ground": 41.30710003664717,
+              "solve": 0.49299985403195024,
+              "shown_scan": 0.3599001211114228,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 38.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 27,
+            "check_ms": 66.4892999920994,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.638100000098348,
+              "build_facts": 16.32559997960925,
+              "n_facts": 733,
+              "ground": 39.3370000529103,
+              "solve": 0.27689995476976037,
+              "shown_scan": 0.22060004994273186,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 40.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 28,
+            "check_ms": 66.6398000321351,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.991099989041686,
+              "build_facts": 19.017000042367727,
+              "n_facts": 726,
+              "ground": 34.60449998965487,
+              "solve": 0.2300000051036477,
+              "shown_scan": 0.19649998284876347,
+              "n_shown": 19
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 42.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 29,
+            "check_ms": 71.6584000037983,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.031400015577674,
+              "build_facts": 18.30230001360178,
+              "n_facts": 733,
+              "ground": 39.458599989302456,
+              "solve": 0.37510000402107835,
+              "shown_scan": 0.8505000150762498,
+              "n_shown": 26
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 42.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 30,
+            "check_ms": 73.73159995768219,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.425100023392588,
+              "build_facts": 20.915500004775822,
+              "n_facts": 733,
+              "ground": 38.25390001293272,
+              "solve": 0.24209986440837383,
+              "shown_scan": 0.23710011737421155,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 44.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 31,
+            "check_ms": 78.40909995138645,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.724100003950298,
+              "build_facts": 22.06239994848147,
+              "n_facts": 733,
+              "ground": 43.55519998352975,
+              "solve": 0.34449994564056396,
+              "shown_scan": 0.42880006367340684,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 46.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 32,
+            "check_ms": 70.99420001031831,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.36520000686869,
+              "build_facts": 18.96600000327453,
+              "n_facts": 726,
+              "ground": 39.75990001345053,
+              "solve": 0.5585999460890889,
+              "shown_scan": 0.30070007778704166,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 48.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 33,
+            "check_ms": 68.18800000473857,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.840600017923862,
+              "build_facts": 18.99140002205968,
+              "n_facts": 733,
+              "ground": 36.44120000535622,
+              "solve": 0.340700033120811,
+              "shown_scan": 0.45439996756613255,
+              "n_shown": 27
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 48.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 34,
+            "check_ms": 77.52930000424385,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.05130003998056,
+              "build_facts": 22.811500006355345,
+              "n_facts": 733,
+              "ground": 40.15700001036748,
+              "solve": 0.5104001029394567,
+              "shown_scan": 0.4222998977638781,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 50.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 35,
+            "check_ms": 67.96980003127828,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.43059995956719,
+              "build_facts": 14.808400010224432,
+              "n_facts": 733,
+              "ground": 39.07599998638034,
+              "solve": 0.2946000313386321,
+              "shown_scan": 0.24999998277053237,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 52.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 36,
+            "check_ms": 74.15190001484007,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.404400014318526,
+              "build_facts": 19.273500016424805,
+              "n_facts": 726,
+              "ground": 42.241500050295144,
+              "solve": 0.36800012458115816,
+              "shown_scan": 0.32849988201633096,
+              "n_shown": 19
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 54.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 37,
+            "check_ms": 70.00359997618943,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.881900009233505,
+              "build_facts": 15.97299997229129,
+              "n_facts": 733,
+              "ground": 38.55100000509992,
+              "solve": 0.28039998142048717,
+              "shown_scan": 0.3215000033378601,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 54.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 38,
+            "check_ms": 65.70300000021234,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.082400017883629,
+              "build_facts": 17.122399993240833,
+              "n_facts": 733,
+              "ground": 37.08040004130453,
+              "solve": 0.42390014277771115,
+              "shown_scan": 0.4369998350739479,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 56.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 39,
+            "check_ms": 71.82140002259985,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.340999986510724,
+              "build_facts": 19.861600012518466,
+              "n_facts": 733,
+              "ground": 38.910599949304014,
+              "solve": 0.3981000045314431,
+              "shown_scan": 0.2212999970652163,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 58.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 40,
+            "check_ms": 63.37019999045879,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.983299987856299,
+              "build_facts": 15.033599978778511,
+              "n_facts": 726,
+              "ground": 34.62689998559654,
+              "solve": 0.3279002266936004,
+              "shown_scan": 0.3152997815050185,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 60.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 41,
+            "check_ms": 62.13829998159781,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.473899972159415,
+              "build_facts": 16.201999969780445,
+              "n_facts": 733,
+              "ground": 34.37300003133714,
+              "solve": 0.3844001912511885,
+              "shown_scan": 0.3440998261794448,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 60.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 42,
+            "check_ms": 69.89969999995083,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.795699988491833,
+              "build_facts": 18.81320000393316,
+              "n_facts": 733,
+              "ground": 40.1177000021562,
+              "solve": 0.38869999116286635,
+              "shown_scan": 0.43350004125386477,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 62.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 43,
+            "check_ms": 67.50070000998676,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.522499992977828,
+              "build_facts": 18.40569998603314,
+              "n_facts": 733,
+              "ground": 38.18080003838986,
+              "solve": 0.2362999366596341,
+              "shown_scan": 0.22170005831867456,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 64.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "longitudinal_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 44,
+            "check_ms": 68.52740002796054,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.865800013765693,
+              "build_facts": 13.928000000305474,
+              "n_facts": 726,
+              "ground": 39.63780001504347,
+              "solve": 0.323499902151525,
+              "shown_scan": 0.30200008768588305,
+              "n_shown": 17
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 66.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 45,
+            "check_ms": 68.9600000041537,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.32679997337982,
+              "build_facts": 16.532900044694543,
+              "n_facts": 733,
+              "ground": 36.97449999162927,
+              "solve": 0.39620004827156663,
+              "shown_scan": 0.6272999453358352,
+              "n_shown": 29
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 66.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 46,
+            "check_ms": 75.66959998803213,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.966499997768551,
+              "build_facts": 18.484100000932813,
+              "n_facts": 733,
+              "ground": 44.227999984286726,
+              "solve": 0.3398001426830888,
+              "shown_scan": 0.47179986722767353,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 68.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 47,
+            "check_ms": 78.7574999849312,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.901799960061908,
+              "build_facts": 21.66079997550696,
+              "n_facts": 733,
+              "ground": 43.42760000145063,
+              "solve": 0.3500001039355993,
+              "shown_scan": 0.41619990952312946,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 70.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 48,
+            "check_ms": 77.85209995927289,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.251700015738606,
+              "build_facts": 21.94700000109151,
+              "n_facts": 726,
+              "ground": 43.51440002210438,
+              "solve": 0.3300002426840365,
+              "shown_scan": 0.38479978684335947,
+              "n_shown": 21
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 72.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 49,
+            "check_ms": 73.29380000010133,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.926500021014363,
+              "build_facts": 21.04469999903813,
+              "n_facts": 733,
+              "ground": 38.33619999932125,
+              "solve": 0.37319998955354095,
+              "shown_scan": 0.5042999982833862,
+              "n_shown": 29
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 72.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 50,
+            "check_ms": 79.05659999232739,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.468300003092736,
+              "build_facts": 20.452800032217056,
+              "n_facts": 733,
+              "ground": 42.23570000613108,
+              "solve": 0.3355000517331064,
+              "shown_scan": 0.4517999477684498,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 74.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 51,
+            "check_ms": 78.71629996225238,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.275800013914704,
+              "build_facts": 24.153699981980026,
+              "n_facts": 733,
+              "ground": 40.749399980995804,
+              "solve": 0.41939987568184733,
+              "shown_scan": 0.4716001567430794,
+              "n_shown": 25
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 76.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 52,
+            "check_ms": 72.63549999333918,
+            "memo": false,
+            "profile": {
+              "parse_load": 11.38310000533238,
+              "build_facts": 18.07260001078248,
+              "n_facts": 726,
+              "ground": 39.53809995437041,
+              "solve": 0.387399981264025,
+              "shown_scan": 0.4597000079229474,
+              "n_shown": 23
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 78.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 0,
+                "delta_m": 6.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 53,
+            "check_ms": 83.69850000599399,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.622500013094395,
+              "build_facts": 22.806799970567226,
+              "n_facts": 733,
+              "ground": 44.4366000010632,
+              "solve": 0.39989996002987027,
+              "shown_scan": 0.6325000431388617,
+              "n_shown": 31
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 78.0,
+            "dirty_from": 0,
+            "groups": [
+              {
+                "group": "collision",
+                "rule": "lateral_clearance",
+                "time": 0,
+                "delta_m": 2.0
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 54,
+            "check_ms": 77.30200001969934,
+            "memo": false,
+            "profile": {
+              "parse_load": 10.723599989432842,
+              "build_facts": 23.37220002664253,
+              "n_facts": 733,
+              "ground": 39.99130002921447,
+              "solve": 0.3651000442914665,
+              "shown_scan": 0.6047999486327171,
+              "n_shown": 27
+            },
+            "rules": [
+              "excess_decel",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 80.0,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 1,
+                "delta_m": 82.5671067237854
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 55,
+            "check_ms": 76.33630000054836,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.471400011330843,
+              "build_facts": 21.527200005948544,
+              "n_facts": 747,
+              "ground": 42.745099985040724,
+              "solve": 0.3881996963173151,
+              "shown_scan": 0.9137002634815872,
+              "n_shown": 49
+            },
+            "rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.5671067237854004,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "discontinuous_path",
+                "time": 1,
+                "delta_m": 0.6898630468628446
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 56,
+            "check_ms": 65.64149999758229,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.62160004908219,
+              "build_facts": 13.093199988361448,
+              "n_facts": 747,
+              "ground": 40.63469998072833,
+              "solve": 0.538499909453094,
+              "shown_scan": 0.6462000892497599,
+              "n_shown": 46
+            },
+            "rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.5671067237854004,
+            "dirty_from": 1,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "discontinuous_path",
+                "time": 1,
+                "delta_m": 0.5173972851471335
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 57,
+            "check_ms": 72.38639995921403,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.86880002124235,
+              "build_facts": 18.72910000383854,
+              "n_facts": 747,
+              "ground": 43.22890000184998,
+              "solve": 0.399300130084157,
+              "shown_scan": 0.475199893116951,
+              "n_shown": 43
+            },
+            "rules": [
+              "collision_avoidance",
+              "lane_keeping",
+              "lateral_clearance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 2.5671067237854004,
+            "dirty_from": 3,
+            "groups": [
+              {
+                "group": "lane",
+                "rule": "lane_keeping",
+                "time": 3,
+                "delta_m": 7.399901866912842
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 58,
+            "check_ms": 66.78419996751472,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.263600000645965,
+              "build_facts": 14.99669998884201,
+              "n_facts": 753,
+              "ground": 40.37539998535067,
+              "solve": 0.5131998332217336,
+              "shown_scan": 0.5604001344181597,
+              "n_shown": 32
+            },
+            "rules": [
+              "collision_avoidance",
+              "discontinuous_path",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 2,
+            "groups": [
+              {
+                "group": "comfort",
+                "rule": "discontinuous_path",
+                "time": 2,
+                "delta_m": 0.7205493220422129
+              }
+            ],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 59,
+            "check_ms": 65.52100001135841,
+            "memo": false,
+            "profile": {
+              "parse_load": 9.068200015462935,
+              "build_facts": 18.218599958345294,
+              "n_facts": 753,
+              "ground": 35.781299986410886,
+              "solve": 0.27989986119791865,
+              "shown_scan": 0.2548001357354224,
+              "n_shown": 25
+            },
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 4,
+            "groups": [],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 60,
+            "check_ms": 0.11449999874457717,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 4,
+            "groups": [],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 61,
+            "check_ms": 0.0523999915458262,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": 4,
+            "groups": [],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 62,
+            "check_ms": 0.046200002543628216,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": null,
+            "groups": [],
+            "final": false,
+            "original_phase": "heuristic"
+          },
+          {
+            "phase": "fallback",
+            "iteration": 63,
+            "check_ms": 0.045199994929134846,
+            "memo": true,
+            "profile": {},
+            "rules": [
+              "collision_avoidance",
+              "longitudinal_clearance"
+            ],
+            "times": [
+              0,
+              1,
+              2,
+              3
+            ],
+            "drift_m": 9.967008590698242,
+            "dirty_from": null,
+            "groups": [],
+            "final": true,
+            "original_phase": "heuristic"
+          }
+        ],
+        "error": "Failed to correct trajectory after 100 iterations"
+      },
+      "7": {
+        "fixed": true,
+        "entries": 3,
+        "wall_ms": 396.44349995069206,
+        "stats": {
+          "rounds": 3,
+          "status": "optimal",
+          "memo_hits": 0,
+          "elapsed_ms": 318.7341000302695
+        },
+        "trace": [
+          {
+            "phase": "qp_round",
+            "round": 1,
+            "solve_ms": 0.28010003734380007,
+            "status": "optimal",
+            "constraint_counts": {
+              "v_max": 0,
+              "v_min": 0,
+              "x_bounds": 0,
+              "y_bounds": 6,
+              "x_bounds_range": 0,
+              "y_bounds_range": 0,
+              "a_max": 2,
+              "lane_center": 3
+            },
+            "revalidate_ms": 72.59940000949427,
+            "memo": false,
+            "profile": {
+              "parse_load": 7.674099993892014,
+              "build_facts": 34.31859996635467,
+              "n_facts": 772,
+              "ground": 28.073699970263988,
+              "solve": 0.24299981305375695,
+              "shown_scan": 0.345800188370049,
+              "n_shown": 26
+            },
+            "residual_rules": [
+              "excess_accel",
+              "lane_keeping"
+            ],
+            "final": false
+          },
+          {
+            "phase": "qp_round",
+            "round": 2,
+            "solve_ms": 2.354399999603629,
+            "status": "projection_cycle",
+            "constraint_counts": {
+              "x_bounds_range": 0,
+              "a_max": 4,
+              "v_min": 0,
+              "v_max": 0,
+              "y_bounds": 15,
+              "x_bounds": 0,
+              "y_bounds_range": 0,
+              "lane_center": 9
+            },
+            "revalidate_ms": 90.18539998214692,
+            "memo": false,
+            "profile": {
+              "parse_load": 12.586600030772388,
+              "build_facts": 36.53520002262667,
+              "n_facts": 783,
+              "ground": 38.35270000854507,
+              "solve": 0.2438999363221228,
+              "shown_scan": 0.7350000669248402,
+              "n_shown": 55
+            },
+            "residual_rules": [
+              "discontinuous_path",
+              "excess_accel",
+              "lane_keeping"
+            ],
+            "final": false
+          },
+          {
+            "phase": "qp_round",
+            "round": 3,
+            "solve_ms": 0.9571000118739903,
+            "status": "optimal",
+            "constraint_counts": {
+              "x_bounds_range": 0,
+              "a_max": 6,
+              "v_min": 0,
+              "v_max": 0,
+              "y_bounds": 45,
+              "x_bounds": 0,
+              "y_bounds_range": 0,
+              "lane_center": 24
+            },
+            "revalidate_ms": 75.09689999278635,
+            "memo": false,
+            "profile": {
+              "parse_load": 8.880899986252189,
+              "build_facts": 31.86500002630055,
+              "n_facts": 793,
+              "ground": 29.225500009488314,
+              "solve": 0.4347998765297234,
+              "shown_scan": 1.8865001038648188,
+              "n_shown": 69
+            },
+            "residual_rules": [],
+            "final": false
+          }
+        ]
+      }
+    }
+  }
+}

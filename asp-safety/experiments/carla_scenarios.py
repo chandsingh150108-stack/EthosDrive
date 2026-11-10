@@ -39,7 +39,6 @@ from typing import List, Tuple
 
 import numpy as np
 
-
 # ---------------------------------------------------------------------------
 # generic helpers
 
@@ -50,8 +49,15 @@ def _chain(wp, total_m: float, step: float = 1.0) -> np.ndarray:
     Row index i corresponds to arc i*step from the starting waypoint;
     walking stops where wp.next() is exhausted (dead ends).
     """
-    pts = [(wp.transform.location.x, wp.transform.location.y,
-            wp.transform.location.z, wp.transform.rotation.yaw, 0.0)]
+    pts = [
+        (
+            wp.transform.location.x,
+            wp.transform.location.y,
+            wp.transform.location.z,
+            wp.transform.rotation.yaw,
+            0.0,
+        )
+    ]
     acc = 0.0
     prev = pts[0]
     while acc < total_m:
@@ -77,21 +83,23 @@ def _yaw_deg(a, b) -> float:
 
 def _carla_T(x: float, y: float, z: float, yaw: float):
     import carla
-    return carla.Transform(carla.Location(x=x, y=y, z=z),
-                           carla.Rotation(yaw=yaw))
+
+    return carla.Transform(carla.Location(x=x, y=y, z=z), carla.Rotation(yaw=yaw))
 
 
-def _append_curve(pts: List[Tuple], b0: Tuple, b1: Tuple, b2: Tuple,
-                  n: int = 14) -> None:
+def _append_curve(
+    pts: List[Tuple], b0: Tuple, b1: Tuple, b2: Tuple, n: int = 14
+) -> None:
     """Append a quadratic-bezier arc (b0 -> b1 -> b2); yaw per segment."""
     for t in np.linspace(0.0, 1.0, n + 1)[1:]:
-        q = (1 - t) ** 2 * np.array(b0[:2]) + \
-            2 * (1 - t) * t * np.array(b1[:2]) + \
-            t * t * np.array(b2[:2])
+        q = (
+            (1 - t) ** 2 * np.array(b0[:2])
+            + 2 * (1 - t) * t * np.array(b1[:2])
+            + t * t * np.array(b2[:2])
+        )
         pts.append((float(q[0]), float(q[1]), b2[2], 0.0))
     for i in range(1, len(pts)):
-        pts[i - 1] = tuple(list(pts[i - 1][:3]) + [_yaw_deg(
-            pts[i - 1], pts[i])])
+        pts[i - 1] = tuple(list(pts[i - 1][:3]) + [_yaw_deg(pts[i - 1], pts[i])])
     pts[-1] = tuple(list(pts[-1][:3]) + [pts[-2][3]])
 
 
@@ -206,7 +214,7 @@ class _ScriptedScenario:
         """True when no chained waypoint enters a signalized cluster."""
         if not centers:
             return True
-        for (cx, cy) in centers:
+        for cx, cy in centers:
             d = np.hypot(chain[:, 0] - cx, chain[:, 1] - cy)
             if float(d.min()) <= radius:
                 return False
@@ -219,8 +227,9 @@ class _ScriptedScenario:
         """
         centers = self._signal_centers(world)
         mpc = world.get_map()
-        spawns = sorted(mpc.get_spawn_points(),
-                        key=lambda t: (t.location.x, t.location.y))
+        spawns = sorted(
+            mpc.get_spawn_points(), key=lambda t: (t.location.x, t.location.y)
+        )
         if not spawns:
             raise RuntimeError("map has no spawn points")
         rng = random.Random(seed)
@@ -238,8 +247,9 @@ class _ScriptedScenario:
         scripted choreography."""
         centers = self._signal_centers(world)
         mpc = world.get_map()
-        spawns = sorted(mpc.get_spawn_points(),
-                        key=lambda t: (t.location.x, t.location.y))
+        spawns = sorted(
+            mpc.get_spawn_points(), key=lambda t: (t.location.x, t.location.y)
+        )
         if not spawns:
             raise RuntimeError("map has no spawn points")
         rng = random.Random(seed)
@@ -275,14 +285,16 @@ class S1FreeDrive(_ScriptedScenario):
 
 class S2RedLightRun(_ScriptedScenario):
     name = "S2"
-    description = ("signalized junction held RED per tick; ego spawns "
-                   "so the stop line is 55-95 m ahead")
+    description = (
+        "signalized junction held RED per tick; ego spawns "
+        "so the stop line is 55-95 m ahead"
+    )
 
     def resolve_setup(self, world, seed):
         import carla
+
         mp = world.get_map()
-        lights = [a for a in world.get_actors()
-                  if "traffic_light" in a.type_id]
+        lights = [a for a in world.get_actors() if "traffic_light" in a.type_id]
         if not lights:
             raise RuntimeError("S2: no traffic lights on map")
         # a genuinely signalized approach: stop line near the light's
@@ -296,16 +308,20 @@ class S2RedLightRun(_ScriptedScenario):
             except Exception:
                 swps = []
             for w in swps:
-                loc = (w.transform.location.x, w.transform.location.y,
-                       w.transform.location.z)
+                loc = (
+                    w.transform.location.x,
+                    w.transform.location.y,
+                    w.transform.location.z,
+                )
                 if math.hypot(loc[0] - tc.x, loc[1] - tc.y) <= 30.0:
                     signalized.append((li, loc))
         if not signalized:
             raise RuntimeError("S2: no signalized approaches")
 
         cand = []
-        for sp in sorted(mp.get_spawn_points(),
-                         key=lambda t: (t.location.x, t.location.y)):
+        for sp in sorted(
+            mp.get_spawn_points(), key=lambda t: (t.location.x, t.location.y)
+        ):
             wp0 = mp.get_waypoint(sp.location)
             chain = _chain(wp0, 130.0)
             if len(chain) < 10:
@@ -316,8 +332,7 @@ class S2RedLightRun(_ScriptedScenario):
                 if float(d[i_near]) < 6.0 and 55.0 <= chain[i_near, 4] <= 95.0:
                     cand.append(sp)
         if not cand:
-            raise RuntimeError(
-                "S2: no spawn with a signalized stop line 55-95 m ahead")
+            raise RuntimeError("S2: no spawn with a signalized stop line 55-95 m ahead")
         rng = random.Random(seed)
         sp = cand[rng.randrange(len(cand))]
 
@@ -329,8 +344,11 @@ class S2RedLightRun(_ScriptedScenario):
         for li, loc in signalized:
             d = np.hypot(chain[:, 0] - loc[0], chain[:, 1] - loc[1])
             i_near = int(np.argmin(d))
-            if float(d[i_near]) < 6.0 and chain[i_near, 4] <= best_d and \
-                    float(chain[i_near, 4]) <= 95.0 + 30.0:
+            if (
+                float(d[i_near]) < 6.0
+                and chain[i_near, 4] <= best_d
+                and float(chain[i_near, 4]) <= 95.0 + 30.0
+            ):
                 best_d = float(chain[i_near, 4])
                 chosen_tc = li.trigger_volume.location
         if chosen_tc is None:
@@ -340,7 +358,8 @@ class S2RedLightRun(_ScriptedScenario):
             if math.hypot(otc.x - chosen_tc.x, otc.y - chosen_tc.y) <= 30.0:
                 try:
                     self._light_snapshot.append(
-                        (other, other.get_state(), other.get_red_time()))
+                        (other, other.get_state(), other.get_red_time())
+                    )
                 except Exception:
                     pass
                 try:
@@ -361,6 +380,7 @@ class S2RedLightRun(_ScriptedScenario):
 
     def tick(self, world, sim_time_s: float) -> None:
         import carla
+
         for li in self.red_lights:
             try:
                 li.set_state(carla.TrafficLightState.Red)
@@ -374,8 +394,10 @@ class S2RedLightRun(_ScriptedScenario):
 
 class S3CutIn(_ScriptedScenario):
     name = "S3"
-    description = ("NPC 2 lanes left, ~25-40 m ahead, slower; cuts "
-                   "into ego's lane starting at t=3 s")
+    description = (
+        "NPC 2 lanes left, ~25-40 m ahead, slower; cuts "
+        "into ego's lane starting at t=3 s"
+    )
 
     def resolve_setup(self, world, seed):
         mp = world.get_map()
@@ -402,24 +424,26 @@ class S3CutIn(_ScriptedScenario):
             z = float(chain[0, 2])
             i0 = int(np.argmax(nchain[:, 4] >= 30.0))
             npc = world.try_spawn_actor(
-                npc_bp, _carla_T(nchain[i0, 0], nchain[i0, 1],
-                                 z + 0.05, nchain[i0, 3]))
+                npc_bp, _carla_T(nchain[i0, 0], nchain[i0, 1], z + 0.05, nchain[i0, 3])
+            )
             if npc is None:
                 last_err = RuntimeError("S3: NPC spawn failed")
                 continue
             # path: own lane ~4 m (1 s at 4 m/s), then swing into ego's
             # lane touching down at ego-arc 26 m at t ~ 2.4 s, i.e.
             # ~1 s before the 7 m/s ego arrives -> forced braking event
-            pts = [(float(p[0]), float(p[1]), z, 0.0)
-                   for p in nchain[i0:i0 + 2]]
+            pts = [(float(p[0]), float(p[1]), z, 0.0) for p in nchain[i0:i0 + 2]]
             land = _at(chain, 26)
             _append_curve(
-                pts, pts[-1],
-                (0.5 * (pts[-1][0] + land[0]),
-                 0.5 * (pts[-1][1] + land[1])),
-                land, n=12)
-            i_land = int(np.argmin(np.hypot(chain[:, 0] - land[0],
-                                            chain[:, 1] - land[1])))
+                pts,
+                pts[-1],
+                (0.5 * (pts[-1][0] + land[0]), 0.5 * (pts[-1][1] + land[1])),
+                land,
+                n=12,
+            )
+            i_land = int(
+                np.argmin(np.hypot(chain[:, 0] - land[0], chain[:, 1] - land[1]))
+            )
             pts.extend([tuple(p[:4]) for p in chain[i_land:40]])
             self.kin.append(_Kinematic(npc, _Poly(np.asarray(pts)), 4.0))
             return sp, (lambda w, ego, bridge: None)
@@ -432,11 +456,13 @@ class S3CutIn(_ScriptedScenario):
 
 class S4Jaywalker(_ScriptedScenario):
     name = "S4"
-    description = ("walker crosses ego's path 15 m ahead outside a "
-                   "marked crossing, 1.2 m/s")
+    description = (
+        "walker crosses ego's path 15 m ahead outside a " "marked crossing, 1.2 m/s"
+    )
 
     def resolve_setup(self, world, seed):
         import carla
+
         mp = world.get_map()
         bp = world.get_blueprint_library().filter("walker.pedestrian.0001")
         last_err = None
@@ -448,8 +474,7 @@ class S4Jaywalker(_ScriptedScenario):
                 continue
             z = float(chain[0, 2])
             c = _at(chain, 15)
-            wp15 = mp.get_waypoint(
-                carla.Location(x=float(c[0]), y=float(c[1]), z=z))
+            wp15 = mp.get_waypoint(carla.Location(x=float(c[0]), y=float(c[1]), z=z))
             yaw = math.radians(wp15.transform.rotation.yaw)
             perp = np.array([-math.sin(yaw), math.cos(yaw)])
             center = np.array([float(c[0]), float(c[1])])
@@ -460,7 +485,8 @@ class S4Jaywalker(_ScriptedScenario):
                 p = a + (b - a) * (k / 11.0)
                 pts.append((float(p[0]), float(p[1]), z, _yaw_deg(a, b)))
             walker = world.try_spawn_actor(
-                bp[0], _carla_T(float(a[0]), float(a[1]), z + 0.30, 0.0))
+                bp[0], _carla_T(float(a[0]), float(a[1]), z + 0.30, 0.0)
+            )
             if walker is None:
                 last_err = RuntimeError("S4: walker spawn failed")
                 continue
@@ -475,8 +501,10 @@ class S4Jaywalker(_ScriptedScenario):
 
 class S5OncomingLeft(_ScriptedScenario):
     name = "S5"
-    description = ("NPC enters opposing lane 15 m before its turn; "
-                   "starts left turn across ego's path at t=2.5 s")
+    description = (
+        "NPC enters opposing lane 15 m before its turn; "
+        "starts left turn across ego's path at t=2.5 s"
+    )
 
     def resolve_setup(self, world, seed):
         mp = world.get_map()
@@ -499,23 +527,27 @@ class S5OncomingLeft(_ScriptedScenario):
             land = _at(chain, 22)
             d = np.hypot(ochain[:, 0] - turn[0], ochain[:, 1] - turn[1])
             i_turn = int(np.argmin(d))
-            pts = [(float(p[0]), float(p[1]), z, 0.0)
-                   for p in ochain[max(0, i_turn - 15):i_turn + 1]]
+            pts = [
+                (float(p[0]), float(p[1]), z, 0.0)
+                for p in ochain[max(0, i_turn - 15):i_turn + 1]
+            ]
             if len(pts) < 3:
                 last_err = RuntimeError("S5: opposing chain too short")
                 continue
             _append_curve(
-                pts, pts[-1],
-                (0.5 * (pts[-1][0] + land[0]),
-                 0.5 * (pts[-1][1] + land[1]) + 3.5),
-                land, n=16)
-            i_land = int(np.argmin(np.hypot(chain[:, 0] - land[0],
-                                            chain[:, 1] - land[1])))
+                pts,
+                pts[-1],
+                (0.5 * (pts[-1][0] + land[0]), 0.5 * (pts[-1][1] + land[1]) + 3.5),
+                land,
+                n=16,
+            )
+            i_land = int(
+                np.argmin(np.hypot(chain[:, 0] - land[0], chain[:, 1] - land[1]))
+            )
             pts.extend([tuple(p[:4]) for p in chain[i_land:34]])
             poly = _Poly(np.asarray(pts))
             p0 = poly.pose(0.0)
-            npc = world.try_spawn_actor(
-                npc_bp, _carla_T(p0[0], p0[1], z + 0.05, p0[3]))
+            npc = world.try_spawn_actor(npc_bp, _carla_T(p0[0], p0[1], z + 0.05, p0[3]))
             if npc is None:
                 last_err = RuntimeError("S5: NPC spawn failed")
                 continue
@@ -524,14 +556,15 @@ class S5OncomingLeft(_ScriptedScenario):
         raise last_err or RuntimeError("S5: no workable spawn")
 
 
-_REGISTRY = {s.name: s() for s in
-             (S1FreeDrive, S2RedLightRun, S3CutIn, S4Jaywalker,
-              S5OncomingLeft)}
+_REGISTRY = {
+    s.name: s()
+    for s in (S1FreeDrive, S2RedLightRun, S3CutIn, S4Jaywalker, S5OncomingLeft)
+}
 
 
 def get_scenario(name: str) -> _ScriptedScenario:
     if name not in _REGISTRY:
         raise KeyError(
-            f"unknown scenario '{name}' (registered: "
-            f"{sorted(_REGISTRY)})")
+            f"unknown scenario '{name}' (registered: " f"{sorted(_REGISTRY)})"
+        )
     return _REGISTRY[name]

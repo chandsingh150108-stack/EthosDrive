@@ -110,9 +110,9 @@ asp-safety/
 │   ├── correction_strategies.py # rule->strategy dispatch table
 │   ├── neural_planner.py    # SparseDrive wrapper (+temporal API)
 │   ├── data_loader.py       # Data loading + real map extraction
+│   ├── lane_index.py        # Vectorized lane-membership index (S34)
 │   ├── evaluation.py        # Metrics calculation
-│   ├── pipeline.py          # End-to-end pipeline
-│   └── utils.py             # legacy helpers (no importers)
+│   └── pipeline.py          # End-to-end pipeline
 ├── experiments/              # Harnesses (calibration, replay, ablations, CARLA)
 │   ├── run_evaluation.py    # placeholder batch demo
 │   ├── run_calibration.py   # real-data baseline + trajectory dumps
@@ -124,7 +124,7 @@ asp-safety/
 │   ├── sweep_qp_params.py   # QP optimizer 12-combo sweep
 │   ├── sweep_thresholds.py  # GPU-free threshold sweeps
 │   └── carla_*.py, run_closed_loop.py, run_matrix.py # closed-loop harness
-├── tests/                    # Unit tests (138 green)
+├── tests/                    # Unit tests (162 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -132,16 +132,22 @@ asp-safety/
 │   ├── test_corrector.py
 │   ├── test_data_loader.py
 │   ├── test_evaluation.py
+│   ├── test_lane_index.py
 │   ├── test_performance.py
 │   ├── test_pipeline.py
 │   ├── test_qp_feasibility.py
 │   ├── test_rules.py
+│   ├── test_scaleout.py
 │   ├── test_sparse_drive.py
 │   └── test_t2_coverage.py
 └── configs/                  # Configuration files
-    ├── default.yaml          # documentation-only mirror (no loader)
+    ├── default.yaml          # reference schema (no loader)
     └── correction_strategies.yaml
 ```
+
+`configs/default.yaml` is documentation-only: no loader reads it.
+Runtime defaults live on the checker/corrector/pipeline constructors,
+and `configs/correction_strategies.yaml` is the only loaded YAML.
 
 ## Adding New Rules
 
@@ -177,6 +183,29 @@ fails the suite for unasserted heads (P-9 policy).
 | L2 Error | Average displacement error | <0.7m |
 | Inference Time | Time per trajectory check | <50ms |
 | Violation Detection Rate | % of true violations detected | >90% |
+
+## Scale-out runs (S34 Phase 2)
+
+Both `experiments/run_calibration.py` and
+`experiments/replay_eval.py` support:
+
+```bash
+# Mini with bootstrap CIs + leave-one-out in the summary
+python experiments/run_calibration.py --out experiments/calibration_s34.json
+python experiments/replay_eval.py --out experiments/replay_s34.json
+
+# Sharded / resumable runs (JSONL checkpoint per finished scene)
+python experiments/replay_eval.py --shard 0/3 \
+    --resume experiments/replay_shard0.jsonl --out experiments/shard0.json
+
+# Paired statistic report (heuristic vs QP, exact McNemar)
+python experiments/stats_s34.py
+```
+
+`--version` defaults to `v1.0-mini`; `--start-scene` and
+`--max-scenes` bound the range. The 50-100 scene / `v1.0-trainval` run
+is data-blocked (the dataset is not on disk); do not quote mini
+intervals as population estimates.
 
 ## Troubleshooting
 

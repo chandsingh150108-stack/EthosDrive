@@ -54,6 +54,13 @@ scenes. `ego2global` IS the lidar-frame `T_global`.
 zero (nuScenes-mini has no CAN bus) and `dt<=0` returns zeros. See
 `docs/data_contracts.md` §2a.
 
+S34 CARLA OOD diagnostic: the straight head (`[0,0,1]`) removes the
+open-loop lateral drift on CARLA imagery (0.13--0.25 m vs 4.3--5.1 m
+over 3 s), but a closed-loop S1 neural pilot with straight still hit a
+static pole and stalled. The frozen CARLA matrix keeps the lane engine;
+`--nav-cmd` is exposed for future domain work. Details:
+`docs/carla_harness.md` and `experiments/carla_ood_s34.md`.
+
 ## 3. What comes out (and what is actually used)
 
 `_postprocess` reads `raw_output[0]['img_bbox']`, fail-loud

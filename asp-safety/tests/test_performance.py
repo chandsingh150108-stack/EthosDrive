@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from checker import TrajectoryChecker
+from checker import TrajectoryChecker  # noqa: E402
 
 _RULES_DIR = str(Path(__file__).parent.parent / "rules")
 
@@ -64,13 +64,11 @@ def test_bare_check_budget():
     # gate guards grounding pathologies, not scheduler noise. Do not
     # raise the budget -- real headroom is P-8/PR-3 work.
     checker.check(traj)
-    elapsed_ms = _best_of_n(
-        lambda: checker.check(traj), 5, BARE_BUDGET_MS
-    )
+    elapsed_ms = _best_of_n(lambda: checker.check(traj), 5, BARE_BUDGET_MS)
     print(f"  bare check: {elapsed_ms:.1f} ms (budget {BARE_BUDGET_MS:.0f} ms)")
-    assert elapsed_ms < BARE_BUDGET_MS, (
-        f"bare check {elapsed_ms:.1f} ms exceeds {BARE_BUDGET_MS:.0f} ms budget"
-    )
+    assert (
+        elapsed_ms < BARE_BUDGET_MS
+    ), f"bare check {elapsed_ms:.1f} ms exceeds {BARE_BUDGET_MS:.0f} ms budget"
 
 
 def test_twenty_agent_budget():
@@ -104,8 +102,7 @@ def test_twenty_agent_budget():
         LOADED_BUDGET_MS,
     )
     print(
-        f"  20-agent check: {elapsed_ms:.1f} ms "
-        f"(budget {LOADED_BUDGET_MS:.0f} ms)"
+        f"  20-agent check: {elapsed_ms:.1f} ms " f"(budget {LOADED_BUDGET_MS:.0f} ms)"
     )
     assert elapsed_ms < LOADED_BUDGET_MS, (
         f"20-agent check {elapsed_ms:.1f} ms exceeds "

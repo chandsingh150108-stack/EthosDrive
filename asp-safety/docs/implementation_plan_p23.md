@@ -279,3 +279,17 @@ do not move the 0.375 ceiling; the page turns to the CARLA matrix.
   multi-seed CARLA matrix is executed and ledgered in
   `docs/carla_harness.md`; no further per-timestep bound family is
   planned for this class.
+
+## S34 Phase 1 — gate operationalizes the frozen boundary (2026-11-09)
+
+The S34 early uncorrectable gate (`corrector.md` §3.5) now turns the
+P-23 geometric proof into a runtime short-circuit. Pattern A fires on
+frozen scene 6 at `t=2` (behind-plan hold-back + empty Y interval +
+`lane_keeping` residual) and returns the `on_failure` hold after one
+check (QP: zero rounds) instead of spending 59-72 checks. The
+calibration in `experiments/early_gate_calibration_s34.md/json` keeps
+the fixed set exact (frozen 0.375, warm 0.600) and LaneIndex parity at
+40/40. Warm give-ups 0/4/5 are **not** gated: their emitted bounds do
+not prove the maneuver boundary, so P-23's "no local escape"
+conclusion does not apply to them. This is a latency optimization of
+the frozen result, not a change to the P-23 ceiling.

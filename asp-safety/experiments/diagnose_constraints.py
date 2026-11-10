@@ -43,10 +43,9 @@ def _xy_cm(point):
 
 def _matches_offset(lo, hi, center_cm):
     """True when this one-sided entry is the generic 500 cm exclusion."""
-    return ((abs(lo + _OPEN) < 1e-6
-             and abs(hi - (center_cm - _OFFSET_CM)) < 1.0)
-            or (abs(lo - (center_cm + _OFFSET_CM)) < 1.0
-                and abs(hi - _OPEN) < 1e-6))
+    return (abs(lo + _OPEN) < 1e-6 and abs(hi - (center_cm - _OFFSET_CM)) < 1.0) or (
+        abs(lo - (center_cm + _OFFSET_CM)) < 1.0 and abs(hi - _OPEN) < 1e-6
+    )
 
 
 def _edge(lo, hi):
@@ -102,10 +101,16 @@ def _drop_axis(con, pred, agents, mode):
             if t >= len(agent):
                 continue
             ax, ay = _xy_cm(agent[t])
-            x_hit = any(_matches_offset(float(e[1]), float(e[2]), ax)
-                        for e in out.get("x_bounds", []) if int(e[0]) == t)
-            y_hit = any(_matches_offset(float(e[1]), float(e[2]), ay)
-                        for e in out.get("y_bounds", []) if int(e[0]) == t)
+            x_hit = any(
+                _matches_offset(float(e[1]), float(e[2]), ax)
+                for e in out.get("x_bounds", [])
+                if int(e[0]) == t
+            )
+            y_hit = any(
+                _matches_offset(float(e[1]), float(e[2]), ay)
+                for e in out.get("y_bounds", [])
+                if int(e[0]) == t
+            )
             if not (x_hit and y_hit):
                 continue
             if mode == "x":
@@ -142,14 +147,14 @@ def _qp_counterfactual(checker, pred, con, agents, kw, mode):
     residual = []
     for rounds in range(1, 4):
         solved, _info = opt.solve(current, accum)
-        ok, violations, c2 = checker.check(
-            solved, include_constraints=True, **kw)
+        ok, violations, c2 = checker.check(solved, include_constraints=True, **kw)
         if ok:
             return True, rounds, []
         residual = sorted({v["rule"] for v in violations})
         current = solved
         accum = CorrectorQP._merge_constraints(
-            accum, _drop_axis(c2, solved, agents, mode))
+            accum, _drop_axis(c2, solved, agents, mode)
+        )
     return False, 3, residual
 
 
@@ -158,8 +163,7 @@ def _bounds_at(entries, t):
 
 
 def _ranges_at(entries, t):
-    return [(float(e[2]), float(e[3])) for e in entries
-            if int(e[0]) <= t <= int(e[1])]
+    return [(float(e[2]), float(e[3])) for e in entries if int(e[0]) <= t <= int(e[1])]
 
 
 def run_diagnostic(dump_path):
@@ -170,19 +174,22 @@ def run_diagnostic(dump_path):
         s = dump[sid]
         pred = np.asarray(s["pred_1s"], dtype=np.float32)
         boxes = np.asarray(s["boxes"], dtype=np.float32)
-        vels = np.asarray(s.get("velocities", np.zeros((0, 3))),
-                          dtype=np.float32)
-        scores = np.asarray(s.get("scores", np.zeros((0,))),
-                            dtype=np.float32)
+        vels = np.asarray(s.get("velocities", np.zeros((0, 3))), dtype=np.float32)
+        scores = np.asarray(s.get("scores", np.zeros((0,))), dtype=np.float32)
         agents = SafetyLayerPipeline._detections_to_trajectories(
-            boxes, vels, scores, len(pred))
+            boxes, vels, scores, len(pred)
+        )
         ok, violations, con = checker.check(
-            pred, map_data=s["map_data"], other_vehicles=agents or None,
-            include_constraints=True)
+            pred,
+            map_data=s["map_data"],
+            other_vehicles=agents or None,
+            include_constraints=True,
+        )
         kw = dict(map_data=s["map_data"], other_vehicles=agents or None)
-        cf = {mode: _qp_counterfactual(
-            checker, pred, con, agents, kw, mode)
-            for mode in ("x", "y", "dominant")}
+        cf = {
+            mode: _qp_counterfactual(checker, pred, con, agents, kw, mode)
+            for mode in ("x", "y", "dominant")
+        }
         x_fixed, x_rounds, x_residual = cf["x"]
         lanes = bool(s["map_data"].get("lanes"))
         both_axis = set()
@@ -212,11 +219,13 @@ def run_diagnostic(dump_path):
                         t0_conflicts += 1
                 for lo, hi in y500:
                     if ego_in_lane and not _in_lane(
-                            ego_x, _edge(lo, hi), s["map_data"]):
+                        ego_x, _edge(lo, hi), s["map_data"]
+                    ):
                         y_edge_out.add(t)
                 for lo, hi in x500:
                     if ego_in_lane and not _in_lane(
-                            _edge(lo, hi), ego_y, s["map_data"]):
+                        _edge(lo, hi), ego_y, s["map_data"]
+                    ):
                         x_edge_out.add(t)
             if t == 0:
                 continue
@@ -224,49 +233,54 @@ def run_diagnostic(dump_path):
                 y_merge_empty.add(t)
             if has_x500 and _has_empty_merge(xs + xy):
                 x_merge_empty.add(t)
-        rows.append({
-            "scene": int(sid),
-            "unsafe": not ok,
-            "rules": sorted({v["rule"] for v in violations}),
-            "map_lanes": lanes,
-            "both_axis_steps": sorted(both_axis),
-            "t0_conflicts": t0_conflicts,
-            "y_merge_empty_steps": sorted(y_merge_empty),
-            "x_merge_empty_steps": sorted(x_merge_empty),
-            "y_edge_out_of_lane_steps": sorted(y_edge_out),
-            "x_edge_out_of_lane_steps": sorted(x_edge_out),
-            "x_only_fixed": bool(x_fixed),
-            "x_only_rounds": x_rounds,
-            "x_only_residual": x_residual,
-            "y_only_fixed": bool(cf["y"][0]),
-            "dominant_only_fixed": bool(cf["dominant"][0]),
-        })
-        print(f"  scene {sid}: unsafe={not ok} lanes={lanes} "
-              f"both_axis={len(both_axis)} t0={t0_conflicts} "
-              f"y_empty={len(y_merge_empty)} x_empty={len(x_merge_empty)} "
-              f"y_out={len(y_edge_out)} x_out={len(x_edge_out)} "
-              f"x_only={x_fixed}@{x_rounds} "
-              f"y_only={cf['y'][0]} dominant={cf['dominant'][0]}")
+        rows.append(
+            {
+                "scene": int(sid),
+                "unsafe": not ok,
+                "rules": sorted({v["rule"] for v in violations}),
+                "map_lanes": lanes,
+                "both_axis_steps": sorted(both_axis),
+                "t0_conflicts": t0_conflicts,
+                "y_merge_empty_steps": sorted(y_merge_empty),
+                "x_merge_empty_steps": sorted(x_merge_empty),
+                "y_edge_out_of_lane_steps": sorted(y_edge_out),
+                "x_edge_out_of_lane_steps": sorted(x_edge_out),
+                "x_only_fixed": bool(x_fixed),
+                "x_only_rounds": x_rounds,
+                "x_only_residual": x_residual,
+                "y_only_fixed": bool(cf["y"][0]),
+                "dominant_only_fixed": bool(cf["dominant"][0]),
+            }
+        )
+        print(
+            f"  scene {sid}: unsafe={not ok} lanes={lanes} "
+            f"both_axis={len(both_axis)} t0={t0_conflicts} "
+            f"y_empty={len(y_merge_empty)} x_empty={len(x_merge_empty)} "
+            f"y_out={len(y_edge_out)} x_out={len(x_edge_out)} "
+            f"x_only={x_fixed}@{x_rounds} "
+            f"y_only={cf['y'][0]} dominant={cf['dominant'][0]}"
+        )
     unsafe_rows = [r for r in rows if r["unsafe"]]
     x_fixed_n = sum(1 for r in unsafe_rows if r["x_only_fixed"])
     dom_fixed_n = sum(1 for r in unsafe_rows if r["dominant_only_fixed"])
     summary = {
         "scenes": len(rows),
         "unsafe_scenes": [r["scene"] for r in rows if r["unsafe"]],
-        "both_axis_scenes": [r["scene"] for r in rows
-                             if r["both_axis_steps"]],
-        "y_merge_empty_scenes": [r["scene"] for r in rows
-                                 if r["y_merge_empty_steps"]],
-        "y_edge_out_scenes": [r["scene"] for r in rows
-                              if r["y_edge_out_of_lane_steps"]],
-        "x_only_fixed_scenes": [r["scene"] for r in unsafe_rows
-                                if r["x_only_fixed"]],
-        "x_only_fixed_rate_unsafe": (x_fixed_n / len(unsafe_rows)
-                                     if unsafe_rows else 0.0),
-        "dominant_only_fixed_scenes": [r["scene"] for r in unsafe_rows
-                                       if r["dominant_only_fixed"]],
-        "dominant_only_fixed_rate_unsafe": (dom_fixed_n / len(unsafe_rows)
-                                            if unsafe_rows else 0.0),
+        "both_axis_scenes": [r["scene"] for r in rows if r["both_axis_steps"]],
+        "y_merge_empty_scenes": [r["scene"] for r in rows if r["y_merge_empty_steps"]],
+        "y_edge_out_scenes": [
+            r["scene"] for r in rows if r["y_edge_out_of_lane_steps"]
+        ],
+        "x_only_fixed_scenes": [r["scene"] for r in unsafe_rows if r["x_only_fixed"]],
+        "x_only_fixed_rate_unsafe": (
+            x_fixed_n / len(unsafe_rows) if unsafe_rows else 0.0
+        ),
+        "dominant_only_fixed_scenes": [
+            r["scene"] for r in unsafe_rows if r["dominant_only_fixed"]
+        ],
+        "dominant_only_fixed_rate_unsafe": (
+            dom_fixed_n / len(unsafe_rows) if unsafe_rows else 0.0
+        ),
         "rows": rows,
     }
     return summary
@@ -274,10 +288,10 @@ def run_diagnostic(dump_path):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--dump", default=str(
-        Path(__file__).parent / "trajs.json"))
-    ap.add_argument("--out", default=str(
-        Path(__file__).parent / "p23_conjunctive_diagnostic.json"))
+    ap.add_argument("--dump", default=str(Path(__file__).parent / "trajs.json"))
+    ap.add_argument(
+        "--out", default=str(Path(__file__).parent / "p23_conjunctive_diagnostic.json")
+    )
     args = ap.parse_args()
     summary = run_diagnostic(args.dump)
     Path(args.out).write_text(json.dumps(summary, indent=2))

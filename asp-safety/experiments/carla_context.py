@@ -69,11 +69,16 @@ def transform_matrix(t) -> np.ndarray:
 # agents
 
 
-def build_agent_context(world, ego_vehicle, ego_plan,
-                        horizon_s: float = 3.0, dt: float = 1.0,
-                        cull_range_m: float = CULL_RANGE_M,
-                        max_agents: int = MAX_AGENTS,
-                        force_ids=None) -> List[np.ndarray]:
+def build_agent_context(
+    world,
+    ego_vehicle,
+    ego_plan,
+    horizon_s: float = 3.0,
+    dt: float = 1.0,
+    cull_range_m: float = CULL_RANGE_M,
+    max_agents: int = MAX_AGENTS,
+    force_ids=None,
+) -> List[np.ndarray]:
     """Tracked vehicles/walkers -> CV-rollout (6,2) ego-frame trajs.
 
     Mirrors SafetyLayerPipeline._detections_to_trajectories semantics
@@ -101,23 +106,23 @@ def build_agent_context(world, ego_vehicle, ego_plan,
                 continue
             loc = a.get_location()
             p0 = world_point_to_ego(
-                np.array([loc.x, loc.y, loc.z], dtype=np.float64),
-                t_world_veh)
+                np.array([loc.x, loc.y, loc.z], dtype=np.float64), t_world_veh
+            )
             vel = a.get_velocity()
             v3 = world_vector_to_ego(
-                np.array([vel.x, vel.y, vel.z], dtype=np.float64),
-                t_world_veh)
+                np.array([vel.x, vel.y, vel.z], dtype=np.float64), t_world_veh
+            )
             vx, vy = float(v3[0]), float(v3[1])
         except (RuntimeError, AttributeError):
             continue  # actor died mid-read (garbage collection race)
 
         steps = np.arange(6, dtype=np.float32) * dt
-        traj = np.column_stack([
-            p0[0] + vx * steps, p0[1] + vy * steps]).astype(np.float32)
+        traj = np.column_stack([p0[0] + vx * steps, p0[1] + vy * steps]).astype(
+            np.float32
+        )
 
         d0 = float(np.hypot(p0[0], p0[1]))
-        in_conflict = bool(
-            np.min(np.hypot(traj[:, 0], traj[:, 1])) <= cull_range_m)
+        in_conflict = bool(np.min(np.hypot(traj[:, 0], traj[:, 1])) <= cull_range_m)
         if a.id in force:
             d_sort = 0.0
         elif not in_conflict:
@@ -145,8 +150,7 @@ def _light_trigger_center(li) -> Optional[np.ndarray]:
 def _light_state_color(li) -> Optional[str]:
     try:
         state = li.get_state()
-        name = getattr(state, "name",
-                       str(state).replace("TrafficLightState.", ""))
+        name = getattr(state, "name", str(state).replace("TrafficLightState.", ""))
         return LIGHT_COLOR_MAP.get(name)
     except (RuntimeError, AttributeError):
         return None
@@ -154,14 +158,17 @@ def _light_state_color(li) -> Optional[str]:
 
 def _light_stop_points(li) -> list:
     try:
-        return [(wp.transform.location.x, wp.transform.location.y)
-                for wp in (li.get_stop_waypoints() or [])]
+        return [
+            (wp.transform.location.x, wp.transform.location.y)
+            for wp in (li.get_stop_waypoints() or [])
+        ]
     except (RuntimeError, AttributeError):
         return []
 
 
-def build_light_context(world, ego_location, cluster_radius: float = 60.0,
-                        ego_transform=None) -> Tuple[Dict, Dict]:
+def build_light_context(
+    world, ego_location, cluster_radius: float = 60.0, ego_transform=None
+) -> Tuple[Dict, Dict]:
     """Nearby traffic lights -> pseudo-intersections + light facts.
 
     Lights whose trigger-volume center lies within cluster_radius of
@@ -176,12 +183,14 @@ def build_light_context(world, ego_location, cluster_radius: float = 60.0,
     signature is logged in docs/carla_harness.md Deviations). When
     omitted, WORLD-frame meters.
     """
-    t_wv = transform_matrix(ego_transform) if ego_transform is not None \
-        else None
+    t_wv = transform_matrix(ego_transform) if ego_transform is not None else None
 
     try:
-        lights_actors = [a for a in world.get_actors()
-                         if "traffic_light" in getattr(a, "type_id", "")]
+        lights_actors = [
+            a
+            for a in world.get_actors()
+            if "traffic_light" in getattr(a, "type_id", "")
+        ]
     except Exception:
         return {}, {}
 
@@ -233,8 +242,9 @@ def build_light_context(world, ego_location, cluster_radius: float = 60.0,
             own = _light_stop_points(a)
             if own:
                 own = np.asarray(own)
-                ring = float(np.max(np.hypot(
-                    own[:, 0] - c_mem[0], own[:, 1] - c_mem[1])))
+                ring = float(
+                    np.max(np.hypot(own[:, 0] - c_mem[0], own[:, 1] - c_mem[1]))
+                )
                 member_rings.append(ring)
         if member_rings:
             radius = min(member_rings) + 10.0
@@ -245,9 +255,13 @@ def build_light_context(world, ego_location, cluster_radius: float = 60.0,
             p = world_point_to_ego(p, t_wv)
         entry = {"x": float(p[0]), "y": float(p[1]), "radius": radius}
         intersections[iid] = entry
-        lights[iid] = {"color": members[0][2], "times": [0, 1, 2, 3, 4, 5],
-                       "x": entry["x"], "y": entry["y"],
-                       "radius": radius}
+        lights[iid] = {
+            "color": members[0][2],
+            "times": [0, 1, 2, 3, 4, 5],
+            "x": entry["x"],
+            "y": entry["y"],
+            "radius": radius,
+        }
         lights[iid].pop("time", None)
     return intersections, lights
 
@@ -256,9 +270,14 @@ def build_light_context(world, ego_location, cluster_radius: float = 60.0,
 # map
 
 
-def build_map_context(world_map, ego_location, ego_transform=None,
-                      forward_m: float = 60.0, backward_m: float = 20.0,
-                      step_m: float = 3.0) -> Dict:
+def build_map_context(
+    world_map,
+    ego_location,
+    ego_transform=None,
+    forward_m: float = 60.0,
+    backward_m: float = 20.0,
+    step_m: float = 3.0,
+) -> Dict:
     """Current-lane centerline -> lanes meta dict (meters).
 
     OpenDrive walk along the ego's projected driving-lane waypoint
@@ -271,12 +290,12 @@ def build_map_context(world_map, ego_location, ego_transform=None,
     """
     try:
         import carla
+
         driving = carla.LaneType.Driving
     except Exception:
         driving = 1
 
-    wp = world_map.get_waypoint(ego_location, project_to_road=True,
-                                lane_type=driving)
+    wp = world_map.get_waypoint(ego_location, project_to_road=True, lane_type=driving)
     if wp is None:
         return {}
 
@@ -309,8 +328,7 @@ def build_map_context(world_map, ego_location, ego_transform=None,
         cur = prev[0]
         dist += step_m
 
-    t_wv = transform_matrix(ego_transform) if ego_transform is not None \
-        else None
+    t_wv = transform_matrix(ego_transform) if ego_transform is not None else None
     pts = []
     for loc in seq:
         p = np.array([loc.x, loc.y, loc.z], dtype=np.float64)
@@ -318,19 +336,23 @@ def build_map_context(world_map, ego_location, ego_transform=None,
             p = world_point_to_ego(p, t_wv)
         pts.append((float(p[0]), float(p[1])))
 
-    segments = [{"x1": pts[i][0], "y1": pts[i][1],
-                 "x2": pts[i + 1][0], "y2": pts[i + 1][1]}
-                for i in range(len(pts) - 1)]
+    segments = [
+        {"x1": pts[i][0], "y1": pts[i][1], "x2": pts[i + 1][0], "y2": pts[i + 1][1]}
+        for i in range(len(pts) - 1)
+    ]
 
-    mapd: Dict = {"lanes": {lid: segments},
-                  "lane_width": {lid: float(wp.lane_width)},
-                  "road_type": {lid: "urban"}}
+    mapd: Dict = {
+        "lanes": {lid: segments},
+        "lane_width": {lid: float(wp.lane_width)},
+        "road_type": {lid: "urban"},
+    }
     if len(pts) >= 2:
         d = np.array([pts[-1][0] - pts[0][0], pts[-1][1] - pts[0][1]])
         norm = np.hypot(*d)
         if norm > 1e-6:
-            mapd["lane_direction"] = {lid: [
-                float(d[0] / norm), float(d[1] / norm)]}  # [dx, dy] list
+            mapd["lane_direction"] = {
+                lid: [float(d[0] / norm), float(d[1] / norm)]
+            }  # [dx, dy] list
     return mapd
 
 
@@ -419,8 +441,7 @@ class _Actor:
 
 class _Light(_Actor):
     def __init__(self, x, y, color):
-        super().__init__("traffic.traffic_light", x, y,
-                         actor_id=None)
+        super().__init__("traffic.traffic_light", x, y, actor_id=None)
         self._color = color
 
     def get_state(self):
@@ -458,36 +479,43 @@ def _run_selftest() -> int:
     walker = _Actor("walker.pedestrian.0001", 5.0, -2.0, vx=-1.0, actor_id=5)
     world = _ActorList([ego, agent, far, forced, walker])
 
-    plan = np.column_stack([
-        np.arange(1, 7, dtype=np.float32), np.zeros(6, dtype=np.float32)])
+    plan = np.column_stack(
+        [np.arange(1, 7, dtype=np.float32), np.zeros(6, dtype=np.float32)]
+    )
 
     agents = build_agent_context(world, ego, plan, force_ids=[4])
     order = [float(tr[0, 0]) for tr in agents]
-    print(f"[selftest] agent_context: {len(agents)} trajs "
-          f"(expect 3: forced(200), walker(5), vehicle(6); far dropped): "
-          f"T0 x={order}")
+    print(
+        f"[selftest] agent_context: {len(agents)} trajs "
+        f"(expect 3: forced(200), walker(5), vehicle(6); far dropped): "
+        f"T0 x={order}"
+    )
     assert len(agents) == 3, "agent context culling/cap failed"
     assert abs(order[0] - 200.0) < 1e-4, "forced id not first"
-    assert abs(agents[1][0, 1] - 2.0) < 1e-4, \
-        "world->ego y flip wrong (walker CARLA -2 must be +2)"
+    assert (
+        abs(agents[1][0, 1] - 2.0) < 1e-4
+    ), "world->ego y flip wrong (walker CARLA -2 must be +2)"
 
     # light with ego transform -> planner-ego frame conversion
-    light = _Light(10.0, -5.0, "Red")   # CARLA -y = planner +y (left)
-    inter, lights = build_light_context(_ActorList([light]),
-                                        _Location(0, 0),
-                                        ego_transform=_Transform())
+    light = _Light(10.0, -5.0, "Red")  # CARLA -y = planner +y (left)
+    inter, lights = build_light_context(
+        _ActorList([light]), _Location(0, 0), ego_transform=_Transform()
+    )
     iid = next(iter(lights))
-    print(f"[selftest] light_context: iid={iid} "
-          f"color={lights[iid].get('color')} "
-          f"egoxy=({inter[iid]['x']:.1f}, {inter[iid]['y']:.1f})")
+    print(
+        f"[selftest] light_context: iid={iid} "
+        f"color={lights[iid].get('color')} "
+        f"egoxy=({inter[iid]['x']:.1f}, {inter[iid]['y']:.1f})"
+    )
     assert lights[iid].get("color") == "red"
     assert abs(inter[iid]["x"] - 10.0) < 1e-6
-    assert abs(inter[iid]["y"] - 5.0) < 1e-6, \
-        "light ego-frame conversion wrong"
+    assert abs(inter[iid]["y"] - 5.0) < 1e-6, "light ego-frame conversion wrong"
 
     off_inter, off_lights = build_light_context(
         _ActorList([_Light(3.0, 3.0, "Off")]),
-        _Location(0, 0), ego_transform=_Transform())
+        _Location(0, 0),
+        ego_transform=_Transform(),
+    )
     assert not off_lights, "Off state must be skipped"
 
     # chain
@@ -500,32 +528,39 @@ def _run_selftest() -> int:
     w0._next = [w1]
     w1._next = [w2]
     w2._next = [w3]
-    mapd = build_map_context(_Map(w0), _Location(0, 0),
-                             ego_transform=_Transform())
+    mapd = build_map_context(_Map(w0), _Location(0, 0), ego_transform=_Transform())
     lid = list(mapd["lanes"])[0]
-    print(f"[selftest] map_context: lane={lid} "
-          f"segments={len(mapd['lanes'][lid])} "
-          f"width={mapd['lane_width'][lid]:.1f}")
+    print(
+        f"[selftest] map_context: lane={lid} "
+        f"segments={len(mapd['lanes'][lid])} "
+        f"width={mapd['lane_width'][lid]:.1f}"
+    )
     assert len(mapd["lanes"][lid]) >= 3, "lane segment walk broken"
     assert abs(mapd["lane_width"][lid] - 3.5) < 1e-6
 
     checker = TrajectoryChecker(str(ROOT / "rules"))
-    is_safe, violations = checker.check(plan, other_vehicles=agents,
-                                        map_data=mapd,
-                                        traffic_lights=lights)
-    print(f"[selftest] check(unsafe fixture): is_safe={is_safe}, "
-          f"violations={violations}")
+    is_safe, violations = checker.check(
+        plan, other_vehicles=agents, map_data=mapd, traffic_lights=lights
+    )
+    print(
+        f"[selftest] check(unsafe fixture): is_safe={is_safe}, "
+        f"violations={violations}"
+    )
     assert not is_safe, "expected violations on the unsafe fixture"
 
-    safe = np.column_stack([
-        np.linspace(0.0, 0.4, 6, dtype=np.float32),
-        np.zeros(6, dtype=np.float32)])
+    safe = np.column_stack(
+        [np.linspace(0.0, 0.4, 6, dtype=np.float32), np.zeros(6, dtype=np.float32)]
+    )
     is_safe2, violations2 = checker.check(
-        safe, other_vehicles=[], map_data=mapd,
-        traffic_lights=build_light_context(
-            _ActorList([]), _Location(0, 0))[1])
-    print(f"[selftest] check(safe fixture): is_safe={is_safe2}, "
-          f"violations={violations2}")
+        safe,
+        other_vehicles=[],
+        map_data=mapd,
+        traffic_lights=build_light_context(_ActorList([]), _Location(0, 0))[1],
+    )
+    print(
+        f"[selftest] check(safe fixture): is_safe={is_safe2}, "
+        f"violations={violations2}"
+    )
     assert is_safe2 and not violations2, "safe fixture flagged"
 
     print("SELFTEST OK")

@@ -66,7 +66,7 @@ asp-safety/
 ├── pyproject.toml           # Project metadata
 ├── .github/workflows/       # CI (Clingo-only fast suites)
 ├── configs/                 # Configuration files
-│   ├── default.yaml         # documentation-only mirror (no loader)
+│   ├── default.yaml         # reference schema (no loader)
 │   └── correction_strategies.yaml  # corrector tuning params
 ├── rules/                   # ASP traffic rules (63-rule catalog, R1-R15)
 │   ├── helpers.lp           # shared predicates (in_lane, speed, arrival, ...)
@@ -94,9 +94,9 @@ asp-safety/
 │   ├── correction_strategies.py # rule->strategy dispatch table
 │   ├── neural_planner.py    # SparseDrive wrapper (+temporal API)
 │   ├── data_loader.py       # nuScenes loading + real map extraction
+│   ├── lane_index.py        # vectorized lane-membership index (S34)
 │   ├── evaluation.py        # Metrics calculation
-│   ├── pipeline.py          # End-to-end pipeline
-│   └── utils.py             # legacy helpers (no importers)
+│   └── pipeline.py          # End-to-end pipeline
 ├── experiments/             # Harnesses (calibration, replay, ablations)
 │   ├── run_evaluation.py    # placeholder batch demo
 │   ├── run_calibration.py   # real-data baseline + trajectory dumps
@@ -124,7 +124,7 @@ asp-safety/
 │   ├── carla_metrics.py     # frozen-matrix aggregator (P25-C)
 │   ├── sign_test.py         # steering sign harness
 │   └── coverage_probe.py    # registry tripwire helper
-├── tests/                   # Unit tests (138 green)
+├── tests/                   # Unit tests (162 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -132,10 +132,12 @@ asp-safety/
 │   ├── test_corrector.py
 │   ├── test_data_loader.py
 │   ├── test_evaluation.py
+│   ├── test_lane_index.py
 │   ├── test_performance.py
 │   ├── test_pipeline.py
 │   ├── test_qp_feasibility.py
 │   ├── test_rules.py
+│   ├── test_scaleout.py
 │   ├── test_sparse_drive.py
 │   └── test_t2_coverage.py
 ├── docs/                    # Documentation
@@ -178,7 +180,24 @@ the open code items: warm N-2 nav-command sweep (converter layout
 documented, fail-safe solve timeout (`solver_timeout` sentinel,
 `SolverTimeoutError`), and `check()`/`correct()` decomposition. The
 `group_cap` sweep found no robust lower default (loses Scene 6 at 20;
-12 sits exactly on the cap), so 40 stays. 138 tests green, 63-rule
+12 sits exactly on the cap), so 40 stays. S32 (2026-11-01) pruned dead
+code, cleaned the flake8 surface, added the N-1 silence-coverage table,
+closed A6/A7/B3, and closed PR-3 conflict-aware culling. S33
+(2026-11-02, `s32` artifacts) added per-call corrector memoization and
+context-gated catalog subsetting (exact parity, −22.2% on the controlled
+probe) plus opt-in `--infer-map`/`--infer-lights` (default off). S34
+Phase 0 (2026-11-09) added opt-in checker profiling, corrector/QP
+iteration traces, replay context dumps, and
+`experiments/profile_iterations_s34.py`; the measurement gate selected
+LaneIndex as the next latency lever (build_facts 29.8% of check time).
+S34 Phase 1 added the content-keyed `LaneIndex` (2.7x on the
+ego+agent membership slice) and the two-pattern (boxed-in OR off-road
+start) early uncorrectable gate with the calibrated
+`off_road_ratio=1.0`; 40/40 parity and fixed rates 0.375/0.600
+preserved. S34 Phase 2 added scale-out flags (version/start/max/shard/
+resume), bootstrap CIs + paired McNemar, and the paper/SLR sync; the
+mini reproduction is exact with wide CIs and trainval remains
+data-blocked. 162 tests green, 63-rule
 catalog with 73/73 firing coverage, warm calibration baseline (L2 10.18
 m vs 11.54 m cold; GT 0.3 / pred 0.2 / fixed 0.5). Details:
 `whatodo.md`, `session.md`, `futuretodoist.md`. Targets below are design
@@ -192,11 +211,18 @@ checker/corrector/pipeline, real-data calibration, coverage battery,
 ASP-constrained QP correction track (S13-S17), CARLA closed-loop
 pilot (S19-S22), P-23 horizon-joint increments 1-3 (S25-S27),
 corrector audit + drift-aware stagnation (S28-S29), warm refresh + A4
-+ P-23 freeze (S30), the 45-run multi-seed CARLA matrix (S30), and the
++ P-23 freeze (S30), the 45-run multi-seed CARLA matrix (S30), the
 +S31 open-item closeout (warm nav-command sweep, ego-status limits,
-+fail-safe timeout, check/correct decomposition; group_cap null).
-Remaining: PR-3/P-8 time-to-conflict culling headroom. P-26 remains
-backlogged (>=8 GB GPU).
+fail-safe timeout, check/correct decomposition; group_cap null), and
++the S32 hygiene pass (dead code, flake8, N-1 silence table, A6/A7/B3,
++PR-3), the S33 latency/activation pass (memoization, subsetting,
++opt-in inference), and S34 Phase 0/1/2 (profiling, iteration traces,
++context dumps, LaneIndex, two-pattern early gate, scale-out + CIs).
++S34 Phase 3 (multi-shot) closed as a measured null (parse share
++11-16%, below the 30% criterion). S34 Phase 4 (CARLA OOD) closed with
++a fence: the straight nav head fixes open-loop drift, but the neural
++closed loop still collides/stalls; the lane engine stays the frozen
++reference. Remaining: P-26 backlogged (>=8 GB GPU).
 
 ## Evaluation Metrics
 
@@ -220,4 +246,4 @@ This project is for educational purposes (course project).
 
 ---
 
-*Last Updated: November 1, 2026*
+*Last Updated: November 9, 2026*

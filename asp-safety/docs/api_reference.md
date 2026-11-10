@@ -43,12 +43,16 @@ Clears instance banks/queues (cold state).
 
 ## TrajectoryChecker (`src/checker.py`)
 
-### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0, timeout_s: Optional[float] = None)
+### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0, timeout_s: Optional[float] = None, profile: bool = False)
 Pre-concatenates the catalog blob once. Raises `FileNotFoundError`
 / `RuntimeError` for bad/empty rules dir. `timeout_s` bounds
 `solve()` only (not `ground()`); on timeout the verdict is unsafe with
 a `solver_timeout` sentinel. `None` (default) is unbounded and keeps
-frozen artifacts reproducible.
+frozen artifacts reproducible. `profile=True` (S34, default off)
+records `last_profile` per `check()`: `parse_load`, `build_facts`,
+`ground`, `solve`, `shown_scan` (ms; `solve` excludes the scan),
+`n_facts`, `n_shown`. Default path has no timing overhead and
+`last_profile` stays `{}`.
 
 ### check(trajectory, other_vehicles=None, map_data=None, traffic_lights=None, zones=None, pedestrians=None, weather=None, ego_intent=None, extras=None, include_internal=False, include_constraints=False) -> Tuple[bool, List[Dict]]
 - `trajectory` (T,2), T <= 6, meters, ego-frame at `STEP_DT=1.0 s`
@@ -81,16 +85,48 @@ frozen artifacts reproducible.
 Delegates to `TrajectoryCorrector`. Safe input returns the
 IDENTICAL object (pinned); unsafe returns a new array.
 
+### lane_index_for(map_data) -> Optional[LaneIndex]
+S34: content-keyed `LaneIndex` for the given map (cached on the
+checker; rebuilt only when lane geometry or widths change). Used by
+`_add_lane_membership_to` and the early gate.
+
+---
+
+## LaneIndex (`src/lane_index.py`) — S34 Phase 1
+
+### LaneIndex(map_data)
+Flattens lanes into NumPy arrays (`x1/y1/x2/y2`, `half`, `width`,
+lane ids). `content_key(map_data)` hashes geometry + widths;
+`n_segments` is the flattened count. Lanes without a numeric width are
+skipped (mirrors the historical membership loop).
+
+### in_lane_facts(vehicle_id, trajectory) -> List[str]
+One `in_lane_fact(vid,t,lane).` per membership, vectorized with the
+same segment-line distance and past-the-end tolerance as
+`_add_lane_membership_loop` (the parity oracle).
+
+### nearest_centerline_distance(point) -> (d_min, lane_width)
+Clamped point-to-segment distance over all indexed lanes and the width
+of the nearest lane; `(inf, None)` when the index is empty. Drives the
+off-road gate ratio.
+
 ---
 
 ## TrajectoryCorrector (`src/corrector.py`)
 
-### __init__(checker, max_iterations=100, params=None, params_file=None, on_failure='raise')
+### __init__(checker, max_iterations=100, params=None, params_file=None, on_failure='raise', record_trace=False)
 - `checker` accepted by type or interface (dual-identity tolerant).
 - `params` override `configs/correction_strategies.yaml` (7 keys +
-  `group_cap`), which override built-ins.
+  `group_cap` + S34 gate knobs `early_gate_enabled`, `off_road_ratio`,
+  `boxed_in_tol_cm`), which override built-ins.
 - `on_failure`: `'raise'` (RuntimeError) or `'brake'` (flagged
   `emergency_hold_uncorrectable` hold for upstream takeover).
+- `record_trace=True` (S34, default off) writes `last_trace` per
+  `correct()`: an iteration-0 state entry, one entry per loop
+  iteration (1-based), and a `final=True` verification entry when the
+  loop exits. Entries carry `phase`, `iteration`, `check_ms`, `memo`,
+  `profile` (empty on a memo hit), `rules`, `times`, `drift_m`,
+  `dirty_from`, and `groups` (`{group, rule, time, delta_m}`).
 
 ### correct(trajectory, **kwargs) -> Tuple[np.ndarray, List[Dict]]
 Fixpoint: per-timestep batching with dirty-set guards, per-group
@@ -103,12 +139,21 @@ After each call, `last_stats` holds
 A `solver_timeout` finding short-circuits to `on_failure`:
 `'brake'` returns a flagged `emergency_hold_uncorrectable` hold;
 `'raise'` raises `SolverTimeoutError` (a `RuntimeError` subclass).
+S34: the initial check requests constraints and runs
+`early_gate(...)`; when either proof pattern fires, the fixpoint is
+skipped and `on_failure` is applied after one check.
+
+### early_gate(trajectory, violations, constraints, **kwargs) -> Dict
+S34: public wrapper over `early_gate_decision` using this corrector's
+params. Returns the diagnostics dict (`triggered`, `pattern`,
+`reason`, inputs). Disable with `params={'early_gate_enabled': False}`
+to reproduce S33 behavior.
 
 ---
 
 ## CorrectorQP (`src/corrector.py`) — S14/S15, opt-in
 
-### __init__(checker, optimizer=None, optimizer_params=None, max_rounds=3, on_failure='raise', heuristic_fallback=True, bounds='full', revalidate=True)
+### __init__(checker, optimizer=None, optimizer_params=None, max_rounds=3, on_failure='raise', heuristic_fallback=True, bounds='full', revalidate=True, record_trace=False, early_gate_enabled=True, off_road_ratio=1.0, boxed_in_tol_cm=1.0)
 - Constrained alternative to the heuristic fixpoint: calls
   `check(include_constraints=True)`, projects the trajectory with
   `ConstraintOptimizer`, then re-validates symbolically each round.
@@ -124,6 +169,22 @@ A `solver_timeout` finding short-circuits to `on_failure`:
   production corrector remains the heuristic**; QP measured at parity
   on mini (fix rate 0.375 both, `experiments/qp_ablation.json`) and is
   not yet GPU-calibrated (P-21).
+- `record_trace=True` (S34, default off) writes `qp_round` entries
+  (`round`, `solve_ms`, `status`, `constraint_counts`,
+  `revalidate_ms`, `memo`, `profile`, `residual_rules`) and merges the
+  heuristic fallback's entries into the same `last_trace` tagged
+  `phase='fallback'` (`original_phase` preserved), including the
+  `on_failure='brake'` terminal path.
+- `early_gate_enabled=True` (S34): after the initial check, skip solve
+  rounds and fallback when the two-pattern gate proves infeasibility
+  (`pattern='boxed_in'` or `'off_road_start'`). `off_road_ratio=1.0`
+  is the calibrated knee; `boxed_in_tol_cm=1.0`. `False` restores S33.
+
+### early_gate_decision(checker, trajectory, violations, constraints, params, map_data=None) -> Dict
+Module-level gate proof (S34). Disjunction of Pattern A (boxed-in) and
+Pattern B (off-road start); returns `{enabled, triggered, pattern,
+reason, ...inputs}`. A solver timeout never triggers. See
+`docs/conventions.md` for the exact conditions.
 
 ### correct(trajectory, **kwargs) -> Tuple[np.ndarray, List[Dict]]
 Same return schema as `TrajectoryCorrector.correct`. `include_*`
@@ -193,6 +254,17 @@ obstacle (T-9 hostile design).
 (18,) upstream-layout state with pose-derived planar velocity at
 indices 6,7; zeros elsewhere (mini has no CAN bus).
 
+### build_context_dump(pred, gt, agents, map_data, inferred_map_attributes=False, inferred_traffic_lights=False) -> Dict
+S34: JSON-safe per-scene replay context (`pred_traj`, `gt_traj`,
+`agents`, `map_data`, inference flags). Used by
+`replay_eval.py --dump-contexts` and
+`experiments/profile_iterations_s34.py`.
+
+### context_from_dump(entry) -> Dict
+S34: inverse of `build_context_dump`; returns `pred`, `gt`,
+`other_vehicles`, `map_data` and the inference flags. CPU-only, so
+gate/LaneIndex calibration can re-check frozen contexts without CUDA.
+
 ---
 
 ## SafetyLayerPipeline (`src/pipeline.py`)
@@ -230,3 +302,12 @@ from `run()` (pinned).
   `false_positive_rate`) — rule+time match, vehicle/vehicle2/type
   compared when both sides carry them.
 - `average_inference_time(ms_list)`.
+
+### S34 Phase 2 statistics (module-level)
+- `bootstrap_ci(values, n_boot=10000, alpha=0.05, seed=0,
+  statistic=None) -> {point, lo, hi, n, n_boot, alpha}` — percentile
+  bootstrap; empty input -> zeros; one value -> degenerate interval.
+- `paired_bootstrap_diff(a, b, ...) -> {..., mean_a, mean_b}` —
+  matched-scene mean difference CI; raises on length mismatch.
+- `mcnemar_test(a, b) -> {b01, b10, n_discordant, p_value}` — exact
+  two-sided McNemar for paired binary outcomes.

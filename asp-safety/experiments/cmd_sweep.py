@@ -24,11 +24,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from neural_planner import SparseDrivePlanner
-from data_loader import NuScenesLoader, estimate_ego_status
-from evaluation import MetricsCalculator
-from run_calibration import interp_gt
-
+from neural_planner import SparseDrivePlanner  # noqa: E402
+from data_loader import NuScenesLoader, estimate_ego_status  # noqa: E402
+from evaluation import MetricsCalculator  # noqa: E402
+from run_calibration import interp_gt  # noqa: E402
 
 # Converter layout: [1,0,0]=Right, [0,1,0]=Left, [0,0,1]=Straight.
 CMDS = (
@@ -36,7 +35,7 @@ CMDS = (
     np.array([0, 1, 0], dtype=np.float32),
     np.array([0, 0, 1], dtype=np.float32),
 )
-INTENT_TO_CMD = {'right': 0, 'left': 1, 'straight': 2}
+INTENT_TO_CMD = {"right": 0, "left": 1, "straight": 2}
 
 
 def gt_intent(gt: np.ndarray) -> str:
@@ -65,12 +64,18 @@ def _warm_predict(planner, loader, idx, cmd):
                 status = np.zeros(18, dtype=np.float32)
             else:
                 status = estimate_ego_status(
-                    prev_g, fr['ego2global'], fr['timestamp'] - prev_t)
+                    prev_g, fr["ego2global"], fr["timestamp"] - prev_t
+                )
             out = planner.predict_frame(
-                fr['images'].astype(np.float32), fr['intrinsics'],
-                fr['extrinsics'], fr['ego2global'], fr['timestamp'],
-                nav_cmd=cmd, ego_status=status)
-            prev_g, prev_t = fr['ego2global'], fr['timestamp']
+                fr["images"].astype(np.float32),
+                fr["intrinsics"],
+                fr["extrinsics"],
+                fr["ego2global"],
+                fr["timestamp"],
+                nav_cmd=cmd,
+                ego_status=status,
+            )
+            prev_g, prev_t = fr["ego2global"], fr["timestamp"]
     finally:
         planner.end_sequence()
     return out
@@ -84,8 +89,8 @@ def run_sweep(data_root, device="cuda", scenes=None, warm=True):
     if scenes is None:
         scenes = list(range(loader.num_scenes))
     planner = SparseDrivePlanner(
-        str(base / "SparseDrive" / "ckpt" / "sparsedrive_stage2.pth"),
-        device=device)
+        str(base / "SparseDrive" / "ckpt" / "sparsedrive_stage2.pth"), device=device
+    )
 
     rows = []
     print("scene | gt_y3 | intent   | L2(cmd0) L2(cmd1) L2(cmd2) | winner")
@@ -100,41 +105,55 @@ def run_sweep(data_root, device="cuda", scenes=None, warm=True):
                 out = _warm_predict(planner, loader, idx, c)
             else:
                 out = planner.predict(
-                    sample['images'].astype(np.float32),
-                    sample['intrinsics'], sample['extrinsics'],
-                    sample['ego2global'], sample['timestamp'], nav_cmd=c)
-            pred = out['trajectory']
+                    sample["images"].astype(np.float32),
+                    sample["intrinsics"],
+                    sample["extrinsics"],
+                    sample["ego2global"],
+                    sample["timestamp"],
+                    nav_cmd=c,
+                )
+            pred = out["trajectory"]
             pred_times = (np.arange(len(pred)) + 1) * 0.5
-            l2s.append(float(MetricsCalculator.l2_error(
-                pred, interp_gt(gt, pred_times))))
+            l2s.append(
+                float(MetricsCalculator.l2_error(pred, interp_gt(gt, pred_times)))
+            )
             time.sleep(0.1)
         winner = int(np.argmin(l2s))
         expected = INTENT_TO_CMD[intent]
-        rows.append({
-            'scene': int(idx), 'gt_y3': y3, 'intent': intent,
-            'l2': [round(x, 4) for x in l2s], 'winner': winner,
-            'expected_cmd': expected, 'match_expected': winner == expected,
-        })
-        print(f"{idx:5d} | {y3:+6.2f} | {intent:8s} | "
-              f"{l2s[0]:7.2f} {l2s[1]:7.2f} {l2s[2]:7.2f} | cmd{winner}")
+        rows.append(
+            {
+                "scene": int(idx),
+                "gt_y3": y3,
+                "intent": intent,
+                "l2": [round(x, 4) for x in l2s],
+                "winner": winner,
+                "expected_cmd": expected,
+                "match_expected": winner == expected,
+            }
+        )
+        print(
+            f"{idx:5d} | {y3:+6.2f} | {intent:8s} | "
+            f"{l2s[0]:7.2f} {l2s[1]:7.2f} {l2s[2]:7.2f} | cmd{winner}"
+        )
 
-    means = [float(np.mean([r['l2'][k] for r in rows]))
-             for k in range(3)]
-    wins = [sum(r['winner'] == k for r in rows) for k in range(3)]
-    matches = sum(r['match_expected'] for r in rows)
+    means = [float(np.mean([r["l2"][k] for r in rows])) for k in range(3)]
+    wins = [sum(r["winner"] == k for r in rows) for k in range(3)]
+    matches = sum(r["match_expected"] for r in rows)
     summary = {
-        'warm_predictions': bool(warm),
-        'device': device,
-        'scenes': len(rows),
-        'command_layout': {'0': 'right', '1': 'left', '2': 'straight'},
-        'l2_means': means,
-        'win_counts': wins,
-        'expected_matches': matches,
-        'rows': rows,
+        "warm_predictions": bool(warm),
+        "device": device,
+        "scenes": len(rows),
+        "command_layout": {"0": "right", "1": "left", "2": "straight"},
+        "l2_means": means,
+        "win_counts": wins,
+        "expected_matches": matches,
+        "rows": rows,
     }
-    print(f"\nmeans: cmd0 {means[0]:.2f} / cmd1 {means[1]:.2f} / "
-          f"cmd2 {means[2]:.2f} | wins {wins} | "
-          f"expected matches {matches}/{len(rows)}")
+    print(
+        f"\nmeans: cmd0 {means[0]:.2f} / cmd1 {means[1]:.2f} / "
+        f"cmd2 {means[2]:.2f} | wins {wins} | "
+        f"expected matches {matches}/{len(rows)}"
+    )
     return summary
 
 
@@ -143,15 +162,17 @@ def main():
     ap.add_argument("--data-root", default="C:/data/sets/nuscenes")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--scenes", default=None)
-    ap.add_argument("--cold", action="store_true",
-                    help="single-frame cold predictions (default is the "
-                         "N-2 warm path)")
+    ap.add_argument(
+        "--cold",
+        action="store_true",
+        help="single-frame cold predictions (default is the " "N-2 warm path)",
+    )
     ap.add_argument("--out", default=None, help="JSON summary path")
     args = ap.parse_args()
-    scenes = ([int(x) for x in args.scenes.split(",")]
-              if args.scenes else None)
-    summary = run_sweep(args.data_root, device=args.device,
-                        scenes=scenes, warm=not args.cold)
+    scenes = [int(x) for x in args.scenes.split(",")] if args.scenes else None
+    summary = run_sweep(
+        args.data_root, device=args.device, scenes=scenes, warm=not args.cold
+    )
     if args.out:
         Path(args.out).write_text(json.dumps(summary, indent=2))
         print(f"wrote {args.out}")

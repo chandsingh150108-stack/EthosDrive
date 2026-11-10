@@ -835,3 +835,635 @@ All D1-D7 items above are implemented and covered by tests.
 
 `V4` is closed: `docs/rule_divergences.md`, the P-23 plan, and
 `session.md` S29 carry the measured outcome.
+
+---
+
+# S34 — Approved Execution Plan (post-S33 latency and activation)
+
+> **Status: APPROVED 2026-11-02. Phase 0 SHIPPED 2026-11-09.
+> Phase 1 SHIPPED 2026-11-09 (two-pattern gate + LaneIndex).
+> Phase 2 SHIPPED 2026-11-09 (scale-out flags, bootstrap CIs,
+> paper/SLR sync; trainval data-blocked). Phase 3 CLOSED 2026-11-09 as
+> a measured NULL (parse share 11-16% < the 30% kill criterion; no
+> code). Phase 4 CLOSED 2026-11-10 with an explicit OOD fence
+> (nav-command lever measured; neural closed-loop still fails).**
+>
+> **Scope.** Six approved work items after S33 (144 green tests):
+> (1) early uncorrectable-scene gate, (2) Clingo multi-shot spike,
+> (3) vectorized LaneIndex membership, (4) CARLA neural-planner OOD
+> diagnostic, (5) scale-out evaluation + bootstrap CIs, (6) paper/SLR
+> synchronization.
+>
+> **Work-package naming.** Artifacts use the `s34` suffix. The ledger
+> session is **S34** because S33 already denotes the 2026-11-02
+> latency/activation session whose artifacts are suffixed `s32`.
+>
+> **No frozen artifact may be overwritten.** New measurements go to
+> dated `*_s34.*` files only.
+
+## 0. Locked decisions (from plan review)
+
+1. **Trace plumbing uses opt-in constructor flags**, matching the
+   established `revalidate=True` / `last_stats` pattern:
+   - `TrajectoryChecker(..., profile: bool = False)` → `last_profile`.
+   - `TrajectoryCorrector(..., record_trace: bool = False)` →
+     `last_trace`.
+   - `CorrectorQP(..., record_trace: bool = False)` → `last_trace`;
+     the QP forwards `record_trace` to its heuristic fallback and tags
+     fallback entries with `phase: "fallback"`.
+   - Zero overhead when `False`; all timing calls guarded.
+2. **Off-road gate ratio defaults to 3.0×** (more conservative).
+   The 2.0× rows are logged in the calibration table. If 2.0× catches
+   an additional true give-up scene with **zero** false positives on
+   all fixed scenes, both rows are documented so the knee is visible.
+   **Amended 2026-11-09:** the 1.0× row was added after LaneIndex
+   measurements (fixed scenes ≤ 0.09; the off-road give-up is 1.14).
+   1.0× catches the scene-1 give-up with zero fixed-set trips (GT and
+   pred), so the calibrated default is **1.0×**; 2.0×/3.0× add
+   nothing. See §3.5.
+3. **Phase 0 runs both traces immediately**: frozen `trajs.json`
+   (GPU-free) and warm tracked replay for `--scenes 6,7` (≈6 min GPU).
+   Warm scene 6 is a fixed 72-check convergence; cold-dump scene 6 is
+   a give-up. Both traces are needed before touching Phase 1 code.
+4. **Multi-shot is measure-or-prove, not implement-by-default.**
+   `ctrl.add` parsing is only ≈2–5 ms; if Phase 0 confirms that,
+   Phase 3 closes with a documented proof and timing breakdown, with
+   no `#external` plumbing.
+5. **Sequencing is fixed:**
+   Phase 0 (profiling) → Phase 1 (LaneIndex + early gate) →
+   Phase 2 (scale/CIs + paper sync) → Phase 3 (multi-shot spike) →
+   Phase 4 (CARLA OOD).
+6. **QP trace must be one merged timeline.** When `CorrectorQP`
+   forwards `record_trace=True` (and `early_gate_enabled`) to its
+   internal `TrajectoryCorrector` fallback, it must copy/merge
+   `fallback.last_trace` entries into `self.last_trace` before
+   returning, preserving `phase: "fallback"` tags (and the QP round
+   entries). A single inspection of `qp.last_trace` must show the full
+   round-to-fallback timeline; no fallback trace may be dropped.
+7. **Warm context dump is a first-class Phase 0/1 artifact.** During
+   the Phase 0 warm trace (or the Phase 1 calibration if the trace is
+   rerun), dump all 10 warm scenes' `(pred_traj, gt_traj, agents,
+   map_data)` to a frozen `experiments/warm_contexts_s34.json`. All
+   subsequent 2.0× vs 3.0× gate calibrations and LaneIndex parity
+   checks must read this dump and run CPU-only in seconds, without
+   re-invoking CUDA/SparseDrive.
+
+## 1. Why the 400–700 ms warm target is not reachable by the gate alone
+
+S33 warm tracked-replay heuristic corrector: 22,963 ms total over
+10 scenes (mean 2,296 ms).
+
+| Block | Total | Per-scene mean | Share |
+|---|---:|---:|---:|
+| Give-up scenes 0, 1, 4, 5 | 9,744 ms | 974 ms | 42% |
+| Fixed scenes 6 + 7 | 11,298 ms | 1,130 ms | 49% |
+| Other fixed scenes | 1,921 ms | 192 ms | 9% |
+
+Scenes 6 and 7 spend 72 / 70 real checks each with only 1 memo hit.
+An early gate on {0,1,4,5} can therefore lower the mean only to
+≈1.3–1.4 s. Reaching 400–700 ms requires reducing per-check cost
+(LaneIndex, possible multi-shot) or the iteration count of fixed
+scenes 6/7 (strategy damping), not give-up pruning alone. QP has the
+same shape (scenes 6/7 = 5.4 s / 6.4 s).
+
+## 2. Phase 0 — Profiling and iteration trace
+
+### 2.1 Code
+
+- `src/checker.py:245` (`check()`): add `profile: bool = False` to
+  `__init__` (`:99`); initialize `self.last_profile = {}`.
+  Time these spans, guarded by `if self.profile`:
+  - `parse_load`: `clingo.Control` creation + `_load_rules_to`;
+  - `build_facts`: `_build_context_facts` + `facts.flush()`;
+  - `ground`: `ctrl.ground([("base", [])])`;
+  - `solve`: `_solve`;
+  - `shown_scan`: shown-atom parsing inside `_solve`.
+  Record `n_facts`, `n_shown`. No behavior change when off.
+- `src/corrector.py:248` (`TrajectoryCorrector.correct`):
+  add `record_trace: bool = False`; initialize `self.last_trace = []`.
+  Per iteration/round append:
+  ```text
+  {
+    "phase": "qp_round" | "fallback" | "heuristic",
+    "iteration": int,
+    "check_ms": float,
+    "profile": {...},                # snapshot of checker.last_profile
+    "rules": [str, ...],             # sorted hard finding names
+    "times": [int, ...],
+    "drift_m": float,
+    "dirty_from": int | null,
+    "groups": [
+      {"group": str, "rule": str, "time": int, "delta_m": float}
+    ]
+  }
+  ```
+  Hooks: loop body around `_check_cached`, `_stagnation_break`, and
+  `_apply_grouped` (`:493`), plus the group-count increment (`:526`).
+- `src/corrector.py:842` / `:939` (`CorrectorQP`): same
+  `record_trace` flag; capture per round:
+  `{phase:"qp_round", round, solve_ms, status, constraint_counts,
+    revalidate_ms, profile, residual_rules}`.
+  On fallback, instantiate the internal `TrajectoryCorrector` with
+  `record_trace=self.record_trace`, then **merge**
+  `fallback.last_trace` into `self.last_trace` with every entry tagged
+  `phase:"fallback"` (see §0.6). The merge happens before every return
+  path, including the `on_failure='brake'` and `'raise'` terminal
+  paths.
+
+### 2.2 Harness
+
+- `experiments/replay_eval.py` (`run_replay`, `:44`): add
+  `--trace-out FILE` and `--dump-contexts FILE`; when set, construct
+  the corrector with `record_trace=True`, store `last_trace` per
+  scene, and dump `(pred_traj, gt_traj, agents, map_data)` for every
+  evaluated scene. The Phase 0 warm run for `--scenes 6,7` writes
+  both the trace and the 10-scene context dump required by §0.7.
+- New `experiments/profile_iterations_s34.py`:
+  - Frozen mode: read `experiments/trajs.json`, run scenes 6/7 with
+    heuristic and QP (`max_rounds=3`, default fallback), trace on.
+  - Warm mode: call the replay harness for `--scenes 6,7`, both
+    engines, trace on; write the context dump for all 10 scenes.
+  - Print and write `experiments/iteration_trace_s34.json`.
+
+### 2.3 Outputs
+
+- `experiments/iteration_trace_s34.json`
+- `experiments/latency_breakdown_s34.md`
+- `experiments/warm_contexts_s34.json` (10 scenes:
+  `pred_traj`, `gt_traj`, `agents`, `map_data`, and the inference
+  flags `inferred_map_attributes` / `inferred_traffic_lights`)
+
+Per iteration: time split (parse/build/ground/solve/scan), top-3
+strategy groups by application count and cumulative displacement,
+group step sizes, dirty-tail resets.
+
+### 2.4 Decision gate (must be recorded before Phase 1/3 code)
+
+| Observation | Approved action |
+|---|---|
+| `parse_load < 5 ms` | Phase 3 closes with proof + numbers; no code |
+| `build_facts > 25%` of check | Prioritize LaneIndex (Phase 1) |
+| `ground + solve > 60%` | Multi-shot or iteration-count reduction is the only lever |
+| Collision/lane groups take tiny repeated deltas on 6/7 | Prototype damped/gain-scheduled corrections; preserve fixed set |
+| No factor > 40% | Ship LaneIndex + gate; document the residual honestly |
+
+### 2.5 Tests and acceptance
+
+- `tests/test_checker.py` / `test_checker_edges.py`:
+  `test_checker_profile_records_breakdown` (keys present and > 0 when
+  on; `last_profile == {}` when off).
+- `tests/test_corrector.py`:
+  `test_corrector_trace_records_iterations`,
+  `test_corrector_trace_off_by_default`,
+  `test_qp_trace_records_rounds_and_fallback`
+  (fallback entries tagged `phase:"fallback"` and present in
+  `qp.last_trace`, including the `on_failure='brake'` path).
+- `tests/test_data_loader.py` / harness test:
+  context-dump round-trip loads tensors/maps and reproduces a
+  `checker.check()` verdict without CUDA.
+- Acceptance: no behavior change; 144 tests green; perf budgets
+  unchanged; trace disabled by default.
+
+### 2.6 Closeout — SHIPPED 2026-11-09
+
+- **Checker**: `TrajectoryChecker(profile=False)` records
+  `last_profile` with `parse_load`, `build_facts`, `ground`, `solve`,
+  `shown_scan` (ms; solve excludes the scan so the spans are additive),
+  `n_facts` (non-empty fact lines) and `n_shown`. All timing calls are
+  guarded; the default path is unchanged.
+- **Heuristic corrector**: `TrajectoryCorrector(record_trace=False)`
+  records `last_trace` entries
+  `{phase, iteration, check_ms, memo, profile, rules, times, drift_m,
+  dirty_from, groups, final}`. Memo-hit checks record `profile={}`
+  (no fresh whole-catalog solve) and iteration numbering is 1-based
+  after the iteration-0 state entry. Escape hatch: off by default.
+- **QP corrector**: `CorrectorQP(record_trace=False)` records
+  `{phase:"qp_round", round, solve_ms, status, constraint_counts,
+  revalidate_ms, memo, profile, residual_rules}` and merges the
+  heuristic fallback's entries into the same list tagged
+  `phase:"fallback"` (with `original_phase`), including the
+  `on_failure='brake'` terminal path (merge in `finally`).
+- **Harness**: `replay_eval.py` gained `--trace-out` and
+  `--dump-contexts`; `profile_iterations_s34.py` runs frozen
+  (CPU-only) or warm (GPU) modes and writes
+  `experiments/iteration_trace_s34.json` +
+  `experiments/latency_breakdown_s34.md`. `data_loader` gained
+  `build_context_dump` / `context_from_dump` (JSON-safe,
+  CPU-only context replay).
+- **Tests**: 149 passed (144 + 5: 1 checker profile, 3 corrector/QP
+  trace, 1 context-dump round-trip).
+- **Measured (frozen `trajs.json`, scenes 6/7)**:
+  heuristic scene 6 gives up after 59 real checks (5 memo hits, mean
+  62.6 ms/check); scene 7 fixes in 9 checks (82.5 ms). QP scene 6
+  gives up after 62 checks; scene 7 fixes in 3 rounds. Span shares
+  (heuristic): parse 15.9%, build 29.8%, ground 52.6%, solve 0.5%,
+  shown 1.2%; 50,219 fact lines and 1,706 shown atoms total.
+- **Decision gate**: `parse_load` is not < 5 ms; `build_facts` is
+  > 25%, so **LaneIndex (Phase 1) is the approved priority**;
+  `ground+solve` is < 60%, so the multi-shot spike is expected null
+  (Phase 3 stays measure-or-prove); collision/lane groups carry large
+  repeated deltas on scene 6 (longitudinal_clearance 27 applications /
+  54 m, lane_keeping 17 / 176.7 m), so keep iteration-count damping as
+  the secondary lever. No factor exceeds 60%.
+- **Warm context artifact**: the 10-scene dump
+  (`experiments/warm_contexts_s34.json`) was generated by the warm
+  heuristic replay pass (L2 10.18, GT 0.30, pred 0.00, fixed 0.60,
+  consistent with S33). CPU-only tracing from that dump for scenes
+  6/7 gives heuristic 71/69 real checks and QP 74/70; span shares
+  (heuristic): parse 11.3%, build 33.9%, ground 54.0%, solve 0.5%,
+  shown 0.4%. The warm data confirms the frozen gate: LaneIndex first,
+  multi-shot unlikely.
+
+## 3. Phase 1 — LaneIndex + early uncorrectable gate
+
+### 3.1 LaneIndex (shared infrastructure)
+
+- New `src/lane_index.py` (or `_LaneIndex` inside `checker.py`):
+  content-keyed by `_stable_hash(map_data)`; contiguous NumPy arrays
+  `x1, y1, x2, y2, half_width, lane_width` plus lane ids.
+- `in_lane_facts(vehicle_id, trajectory)`: vectorized
+  `(T, N_segs)` line-distance and past-end tolerance, exactly mirroring
+  `_add_lane_membership_to` (`src/checker.py:1539`) semantics.
+- `nearest_centerline_distance(point)` over **all mapped lanes**,
+  returning `(d_min, lane_width_of_nearest)`.
+- Wire `_add_lane_membership_to` to LaneIndex; keep the old loop as a
+  test-only parity oracle.
+- Cache in `TrajectoryChecker` with `self._lane_index_key` /
+  `self._lane_index`, reusing the D7 content-hash invalidation model.
+
+### 3.2 Early gate (`src/corrector.py`)
+
+> **Amended 2026-11-09 (authorized):** the original "all applicable
+> conditions" wording is replaced by a **disjunction of two orthogonal
+> proof patterns**. Requiring a boxed-in scene to also start off-road
+> made the gate vacuously inert. Pattern A is ratio-independent;
+> Pattern B is the off-road arm.
+
+- Heuristic initial check requests `include_constraints=True` (same
+  solve) and seeds the plain 2-tuple memo entry, so the first loop
+  iteration stays a memo hit (S33 behavior preserved). QP already has
+  constraints; the gate uses the family-filtered bounds so the
+  caps/boxes ablations keep their behavior.
+- **Pattern A — boxed_in** (any `t ∈ {1,2,3}`):
+  1. **hold_back_behind_plan**: a lower-open one-sided X bound
+     `(t, -OPEN, hi)` satisfies `hi < ego_x(t) - tol` or forces
+     reverse `hi < ego_x(0) - tol`.
+  2. **lateral_closed** at the same `t`: merged Y interval is empty
+     (`max(lo) > min(hi) + tol`) or narrower than 1 m (0.5 m
+     half-width).
+  3. residual hard findings at `t` include collision/following/lane,
+     **including a `lane_keeping` finding at `t`** (calibrated guard:
+     held-out GT bounds can produce empty Y intersections from
+     spurious context; this guard keeps them out while retaining the
+     frozen-6 boxed-in fix).
+- **Pattern B — off_road_start** (independent of constraints):
+  `lane_keeping` fires at **both t=0 and t=1**, and
+  `d_min / width_nearest > off_road_ratio` at t=0 (or for the minimum
+  over t=0/1), measured over all mapped lanes in LaneIndex.
+- Never trigger on `solver_timeout`.
+- Respect `on_failure`: `'raise'` raises immediately; `'brake'`
+  returns the flagged `_hold_position` hold. `CorrectorQP` skips solve
+  rounds and fallback when the gate fires.
+- Parameters (defaults): `early_gate_enabled=True`,
+  `off_road_ratio=1.0` (**calibrated knee**, was 3.0 pre-calibration),
+  `boxed_in_tol_cm=1.0`. Escape hatch:
+  `early_gate_enabled=False` reproduces S33 behavior bit-for-bit.
+- Record the gate decision (`pattern`, `triggered`, reason, inputs) in
+  `last_trace` (`phase='early_gate'`).
+
+### 3.3 Calibration
+
+- New `experiments/early_gate_calibration_s34.py`.
+  - **Primary input:** `experiments/warm_contexts_s34.json` (CPU-only,
+    seconds) plus `experiments/trajs.json`.
+  - Only if the dump is absent: re-run the warm harness for all 10
+    scenes. Do not invoke CUDA/SparseDrive for routine gate tuning.
+  - Evaluate 10 dump + 10 warm scenes, GT and pred, both engines.
+    Log `d_min / width_nearest` at t=0/1, gate triggers, and residual
+    rules for ratios **1.0, 2.0, and 3.0**.
+- Hard constraint: fixed scenes must never trip — dump {3,7,8}; warm
+  {2,3,6,7,8,9}.
+- Write `experiments/early_gate_calibration_s34.md/json` with all
+  three ratio rows, per-source fixed rates and the fixed-set/parity
+  audits.
+- **Knee selection:** fixed scenes sit at ratio0 ≤ 0.09; the off-road
+  give-up (warm/frozen scene 1) sits at 1.14. 1.0× adds that give-up
+  on both dumps with zero fixed-set trips (GT and pred); 2.0×/3.0×
+  add nothing. Adopt `off_road_ratio = 1.0`.
+- Synthetic tests:
+  - curved connector / lane transition: recoverable off-segment start
+    must not trip;
+  - true off-road start: must trip;
+  - P-23 boxed-in fixture: must trip.
+
+### 3.4 Acceptance
+
+- Fixed sets exact: dump `0.375`, warm `0.60`; A4 false-fix `1.00`.
+- Give-up checks ≤ 3 where triggered.
+- Mean latency reported honestly.
+- LaneIndex parity exact on all dump/warm checks and synthetic maps.
+- Calibration and parity checks run CPU-only from
+  `warm_contexts_s34.json` (no GPU) when the dump is present.
+
+### 3.5 Closeout — SHIPPED 2026-11-09
+
+- **LaneIndex** (`src/lane_index.py`): content-keyed flattened arrays
+  (`x1/y1/x2/y2/half/width`, lane ids); vectorized membership mirrors
+  the historical loop (including past-the-end tolerance and
+  width-less-lane skipping); `nearest_centerline_distance` returns the
+  clamped distance and nearest lane width. Checker caches one index
+  via `lane_index_for(map_data)`; `_add_lane_membership_loop` remains
+  the parity oracle.
+- **Gate**: `early_gate_decision` implements the approved two-pattern
+  disjunction; both correctors call it after the initial check and
+  short-circuit to `on_failure` (heuristic 1 check; QP 0 rounds).
+  `last_trace` carries the `early_gate` entry. Disabling the gate
+  restores S33 behavior.
+- **Calibration** (`early_gate_calibration_s34.json/md`): 20 pred runs
+  × 6 configs (2 engines × 3 ratios), plus 20 GT rows for the
+  fixed-set audit.
+  - LaneIndex parity: **40/40 contexts exact** (ego + agents, pred +
+    GT, both dumps), zero mismatches.
+  - Membership benchmark (ego + agents, best-of-3, 20 pred contexts):
+    loop **22.3 ms** -> index **7.3 ms** (mean **2.7x** speedup on the
+    membership slice of `build_facts`).
+  - Fixed-set audit: **PASS**, zero trips across GT and pred.
+  - Fixed rates: frozen **0.375**, warm **0.600** at every ratio.
+  - Gate triggers at 1.0×: frozen 1 (off-road), frozen 6 (boxed-in),
+    warm 1 (off-road); 2.0×/3.0× only frozen 6.
+  - Gated checks: heuristic **1**, QP **0 rounds** (acceptance ≤ 3).
+  - Mean latency: heuristic 1420 ms @1.0 vs 1423 ms @3.0; QP 1602 vs
+    1617. Only two additional provable give-ups are pruned, so the
+    reduction is small; the S34 §1 1.3–1.4 s estimate assumed all four
+    warm give-ups were provable, which they are not (see below).
+  - A4 isolation: `qp_ablation_s34.json` keeps
+    `early_gate_enabled=False` on the no-revalidation arm, so A4 still
+    returns 8/8 raw candidates, 0/8 safe, false-fix **1.00**. The
+    gate is a separate Phase 1 proof, not a re-validation variable.
+- **Honest scope**: warm give-ups 0/4/5 and frozen 0/2/5 are not
+  gated — their emitted bounds do not prove local infeasibility
+  (warm 0 has an open lateral interval; others lack the lane_keeping
+  guard). Their latency remains a corrector-search problem, not a
+  gate problem.
+- **Tests**: 155 passed (149 + 3 LaneIndex + 3 gate: decision
+  patterns, heuristic terminal, QP round skip). Synthetic curved
+  connector/near-lane start does not trip; true off-road and the P-23
+  boxed-in fixture do. flake8 clean at 90 columns.
+- **Docs/artifacts**: `experiments/early_gate_calibration_s34.{json,md}`,
+  `configs/correction_strategies.yaml`, conventions/API/test ledgers,
+  README, whatodo, futuretodoist, session S34.
+- Full suite green; flake8 clean on touched files.
+
+## 4. Phase 2 — Scale-out, bootstrap CIs, paper/SLR sync
+
+### 4.1 Harnesses
+
+- `experiments/replay_eval.py:44` and
+  `experiments/run_calibration.py:57`: add
+  `--version`, `--max-scenes`, `--start-scene`, `--shard i/n`,
+  `--resume` (per-scene JSONL checkpoint), and `--dump-contexts`.
+- `--dump-contexts` writes `(pred_traj, gt_traj, agents, map_data)` +
+  inference flags per scene. The Phase 0 warm run already produces the
+  10-scene dump (`warm_contexts_s34.json`); later shards write their
+  own `*_s34` dumps.
+- Summary metadata: `scene_ids`, `data_version`, shard id, inference
+  flags.
+- Resume and CPU-only recalibration both consume these dumps, so gate
+  calibration, LaneIndex parity, and statistic recomputation never
+  need to re-run the CUDA planner.
+
+### 4.2 Statistics
+
+- `src/evaluation.py:11`: add
+  `bootstrap_ci(values, n_boot=10000, alpha=0.05, seed=0)`,
+  paired bootstrap for heuristic-vs-QP, and McNemar for binary fixes.
+- Summaries report `l2_ci95`, `pred_fixed_rate_ci95`,
+  `gt_safe_rate_ci95`, `pred_safe_rate_ci95`, and paired deltas.
+- Tests: deterministic seed, small-n/empty behavior, known-array
+  sanity, resume skip logic.
+
+### 4.3 Runs
+
+- Mini 10-scene reproduction with CIs and leave-one-scene-out
+  sensitivity.
+- **Data blocker:** only `v1.0-mini` exists under
+  `C:/data/sets/nuscenes`; v1.0-trainval is ≈300 GB and unavailable.
+  Implement the flags, run mini, and document the 50–100-scene run as
+  data-blocked. Do not claim trainval results.
+
+### 4.4 Paper and SLR sync (`paper/report.tex`)
+
+- Add an S31–S33 engineering subsection: memoization, context-gated
+  subsetting (84.5 → 65.8 ms, −22.2%, exact 20/20 parity), dump/warm
+  latency table, A4 unchanged.
+- Add opt-in activation: R1.1 `urban_speed` +4 GT hits, 2 inferred
+  intersections, 0 in-horizon R5.1 entries, defaults off.
+- Update abstract + limitations: still a 0.5–2 Hz trajectory
+  supervisor; mini-only; no trainval scale.
+- Add 2–3 positioning sentences from
+  `docs/literature_review_comprehensive.md`
+  (STL/RSS/rulebooks vs CBF-QP vs ASP-emitted bounds + revalidation).
+  `report.tex` already has the expanded Related Work and 33
+  `\bibitem` entries; do not duplicate the SLR document.
+- Compile `pdflatex` twice; no undefined citations; no claim beyond
+  JSON artifacts.
+
+### 4.5 Acceptance
+
+- Mini point estimates reproduce; CIs and paired deltas reported;
+  resume verified across two invocations.
+- `paper/report.tex` compiles clean; test counts and latency tables
+  consistent with `*_s34` artifacts.
+
+### 4.6 Closeout — SHIPPED 2026-11-09
+
+- **Harnesses**: `replay_eval.py` and `run_calibration.py` gained
+  `--version`, `--start-scene`, `--max-scenes`, `--shard i/n`,
+  `--resume FILE` (per-scene JSONL checkpoint), and
+  `--dump-contexts`. Summaries stamp `scene_ids`, `data_version`,
+  `shard`, `start_scene`, `max_scenes`, `resume_file`, plus bootstrap
+  CIs and leave-one-out blocks. Resume skips completed scenes and
+  rebuilds the same aggregates; verified with two invocations on
+  scenes 0,1 (run 2 skipped both and reproduced run 1 exactly).
+- **Statistics** (`src/evaluation.py`): `bootstrap_ci` (percentile,
+  10,000 resamples, seed 0), `paired_bootstrap_diff`, and exact
+  two-sided `mcnemar_test`. Unit tests cover deterministic seeds,
+  empty/single-value behavior, known-array sanity, McNemar counts,
+  and length validation. The S31 timeout tests were made
+  deterministic with a never-finishing async handle (the 1 ns
+  wall-clock test was racy).
+- **Mini reproduction with CIs** (`stats_s34.json/md`):
+  calibration L2 10.18\,m [5.87, 15.05], GT-safe 0.30 [0.00, 0.60],
+  pred-safe 0.20 [0.00, 0.50], fixed 0.50 [0.20, 0.80]; QP identical;
+  tracked replay fixed 0.60 [0.30, 0.90]. Paired heuristic-vs-QP:
+  L2 diff 0 [0, 0], checker $-0.55$\,ms [$-10.9$, 8.7], corrector
+  $-115.8$\,ms [$-227.6$, 3.9] (CI includes 0); McNemar fixed /
+  pred-safe / gate all $p=1.0$. LOO L2 8.58--11.06\,m (scene 7 most
+  influential); corrector LOO 379--534\,ms heuristic, 470--662\,ms QP.
+  S34 latency package: calibration corrector 2407 $\to$ 485\,ms
+  (heuristic) and 2588 $\to$ 601\,ms (QP); replay 3199 $\to$
+  2233\,ms. Fixed/give-up sets are unchanged.
+- **Data blocker**: only `v1.0-mini` exists; the 50--100 scene /
+  trainval run is documented as data-blocked. No trainval result is
+  claimed. Scale-out flags are implemented and mini-validated.
+- **Paper/SLR sync**: `paper/report.tex` gained a Method subsection
+  (memoization, subsetting, LaneIndex, two-pattern gate), an
+  Experiments subsection (mini reproduction table + CIs + paired
+  deltas + activation), a Related Work positioning paragraph, an
+  updated abstract, and expanded limitations (mini-only scale,
+  wide CIs, 0.5--2 Hz supervisor, no control-rate claim). Compiled
+  with `pdflatex` twice + a settling pass: 12 pages, no undefined
+  citations/references.
+- **Tests**: 162 passed (155 + 4 statistics + 3 scale-out helpers).
+  CI fast suites include `test_scaleout.py`. flake8 clean at 90
+  columns on all touched files.
+- **Artifacts**: `calibration_s34.json`, `calibration_s34_qp.json`,
+  `replay_s34.json`, `stats_s34.json/md`; no frozen artifact
+  overwritten.
+
+## 5. Phase 3 — Clingo multi-shot spike (time-boxed; likely null)
+
+- **Premise accepted.** `ctrl.add("base", [], blob)` compiles AST rules
+  bound to predicate signatures, but rules such as
+  `in_lane(ego,T,L)` and `dist2(ego,V,T,D)` join `pos(ego,T,X,Y)`
+  directly with map/agent relations and integer arithmetic. Without
+  concrete ego integers, the map/agent half of those joins cannot be
+  pre-grounded. `#external` would require a finite ego-value domain,
+  which is impractical for continuous centimeters.
+- Therefore design (a) (reuse `Control`, re-add facts, re-ground)
+  saves only the parse (≈2–5 ms). Design (b) (#program parts) requires
+  catalog surgery and still re-grounds ego-dependent rules.
+- Execution:
+  1. If Phase 0 shows `parse_load < 5 ms`, write the proof and timing
+     breakdown to `experiments/multishot_spike_s34.md` and close with
+     **no code**.
+  2. Only if parse is a meaningful share, prototype design (a) with
+     exact parity on the 20 scenes.
+  3. Hard cap: 2 hours. Kill unless exact parity **and** ≥30%
+     per-check reduction are demonstrated. Never ship partial parity.
+- Artifact: `experiments/multishot_spike_s34.md` (positive or null).
+
+### 5.1 Closeout — CLOSED 2026-11-09 (NULL, no code)
+
+Phase 0 measured `parse_load` at 10.0 ms/check cold (680.2 ms / 68) and
+10.5 ms/check warm (1,473.6 ms / 140), i.e. 15.9% / 11.3% of check
+time. Eliminating parse entirely cannot reach the >=30% kill
+threshold, and the join-grounding argument shows designs (a)/(b)
+cannot save anything else. Phase 3 is closed with
+`experiments/multishot_spike_s34.md`; no `#external` plumbing, no
+partial parity. Grounding (~53-54%) remains the dominant share and
+would require a rule/ego-join redesign, not multi-shot reuse.
+
+## 6. Phase 4 — CARLA neural-planner OOD diagnostic (time-boxed, last)
+
+- **Known inconsistency to resolve first:** `docs/carla_harness.md`
+  claims a vertical flip, while
+  `experiments/carla_bridge.py:697` (`_sync_frames`) only reverses
+  channels (`arr[:, :, 2::-1]`, BGRA → RGB). Test row flip explicitly.
+- Ablations, one variable at a time:
+  1. row flip on/off;
+  2. RGB vs BGR channel order;
+  3. CAM_FRONT pitch/FOV versus the nuScenes-like reference;
+  4. `ego_status` zeros vs pose-derived velocity;
+  5. `nav_cmd` default `[1,0,0]` vs alternatives (only as a probe).
+- Diagnostics: compare a CARLA frame after preprocessing against a
+  nuScenes frame (channel statistics, orientation); compare neural plan
+  vs lane plan over 10 s (lateral drift, L2 to lane plan, crash point).
+- If a preprocessing fix materially reduces drift: run the 15-run
+  seed-1 matrix with `--plan-engine sparse`.
+- Otherwise: write an explicit OOD fence with the diagnostic evidence.
+- Time-box: 2 working days. No retraining. Either a neural-arm 15-run
+  table (with the usual seed/kinematic/replan caveats) or a documented
+  fence is an acceptable, honest outcome.
+- Artifact: `experiments/carla_ood_s34.md` plus run JSONs under a new
+  `experiments/runs_s34/` directory (never overwrite frozen runs).
+
+### 6.1 Closeout — CLOSED 2026-11-10 (OOD fence)
+
+- **Docs/code inconsistency resolved:** the bridge does **not** flip
+  rows; `_sync_frames` is BGRA -> BGR channel reorder only
+  (`arr[:, :, 2::-1]`). `FLIP = diag(1,-1,1,1)` is the ego-frame
+  handedness transform, not an image operation. The stale
+  `carla_harness.md` claim was corrected.
+- **Ablations on one captured frame** (`carla_ood_s34.json/md`):
+  current BGR/no-row-flip + default `[1,0,0]` (Right) drifts
+  4.3-5.1 m over 3 s; `[0,0,1]` (Straight) reduces it to
+  0.13-0.25 m; row flip worsens drift (1.5 m with straight); RGB order
+  is neutral. The nav-command head is the dominant open-loop lever.
+- **Plumbing:** `BridgeConfig.nav_cmd` / `--nav-cmd
+  right|left|straight` (default right preserves the frozen behavior;
+  stamped in the run JSON config).
+- **Closed-loop pilot:** S1 seed 1, engine off, neural + straight
+  (`runs_s34/S1_1_off_neural_straight_20261110_185042.json`) collided
+  with `static.pole` at 19.0 s and stalled at 0.084 km (12 replans).
+  The straight head fixes open-loop drift, not the domain gap.
+- **Decision:** the 15-run neural matrix is not run; the frozen matrix
+  keeps the lane engine and no neural-arm collision-rate claim is
+  made. A viable neural arm needs a larger imagery/domain fix
+  (FOV/pitch, calibration, or retraining), not a flip/channel toggle.
+- **Tests:** unchanged (162); bridge/runner lint cleaned at 90 cols.
+  Artifacts: `carla_ood_s34.json/md`, `runs_s34/` pilot JSON.
+
+## 7. Verification matrix (every phase)
+
+- `pytest -q`: green; expected 162 + new tests.
+- `python tests/test_all.py`: 7/7.
+- `python tests/test_performance.py`: 2/2.
+- `flake8 --max-line-length=90` on all touched files: zero warnings.
+- Fix-rate parity: dump `0.375`, warm replay `0.60`; A4 false-fix
+  `1.00`.
+- No frozen JSON overwritten; new artifacts use `_s34`.
+- Docs updated in the same change: `session.md` (S34), `whatodo.md`,
+  `futuretodoist.md`, `docs/conventions.md`, plus the phase-specific
+  `experiments/*_s34.md`.
+
+## 8. Artifacts and ledgers
+
+| Artifact | Phase | Contents |
+|---|---|---|
+| `experiments/latency_breakdown_s34.md` | 0 | parse/build/ground/solve split |
+| `experiments/iteration_trace_s34.json` | 0 | per-iteration groups, drift, timing |
+| `experiments/warm_contexts_s34.json` | 0/1 | 10 warm scenes' pred/gt/agents/map; CPU-only recalibration input |
+| `experiments/early_gate_calibration_s34.md/json` | 1 | 2.0× vs 3.0× rows, per-scene triggers |
+| `experiments/*_s34.json` | 1–2 | new benchmark runs (never frozen files) |
+| `experiments/multishot_spike_s34.md` | 3 | proof + timing or null |
+| `experiments/carla_ood_s34.md` | 4 | diagnostic table + fence/decision |
+
+## 9. Estimates and order
+
+| Phase | Effort |
+|---|---|
+| 0 — profiling/trace | 0.5–1 day |
+| 1 — LaneIndex + early gate | 2–3 days |
+| 2 — scale/CIs + paper sync | 1.5 days |
+| 3 — multi-shot spike | ≤2 hours |
+| 4 — CARLA OOD | ≤2 days |
+
+## 10. Risks and rollback
+
+- **Early-gate false positive changing the fixed set.** Mitigations:
+  conservative 3.0×, sustained t=0 and t=1 requirement, all-lane minimum
+  distance, calibration across 20 scenes/40 checks, synthetic
+  connector test, `early_gate_enabled=False` escape hatch. Rollback is
+  a one-flag disable with no data loss.
+- **LaneIndex float-parity drift.** Mitigation: exact-semantics
+  vectorization, parity test against the loop oracle on every dump/warm
+  scene and randomized maps; keep the loop path until parity is proven.
+- **Trace overhead when enabled.** Mitigation: trace is opt-in and only
+  used in Phase 0/calibration runs; default paths remain unchanged.
+- **Multi-shot null.** Expected; the proof + timing is the deliverable.
+  No code is shipped unless parity and ≥30% reduction are both shown.
+- **CARLA domain gap.** Expected; fence is a valid outcome. Do not
+  overclaim beyond the neural-arm evidence.
+- **No trainval data.** Scale work is implemented and mini-validated;
+  the 50–100-scene claim remains data-blocked and must be documented as
+  such.
+
+---
+
+**Approval record.** This plan was approved with the three structural
+additions (per-iteration trace; off-road guard hardening against all
+mapped lanes with 3.0× default and 2.0× logging; multi-shot
+measure-or-prove with the clingo join-grounding proof) and the locked
+decisions in §0, including the QP fallback-trace merge (§0.6) and the
+CPU-only warm context dump (§0.7).

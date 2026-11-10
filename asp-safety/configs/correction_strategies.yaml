@@ -34,3 +34,12 @@ group_cap: 40
 # non-decreasing, or when drift exceeds the absolute cap.
 stagnation_cycles: 3
 max_stagnation_drift_m: 10.0
+
+# S34 Phase 1: early uncorrectable-scene gate. Trigger only when one
+# of two proof patterns holds: boxed-in (behind-plan hold-back plus a
+# closed lateral interval) or off-road start (sustained lane_keeping at
+# t=0/1 plus d_min/width > ratio). The 1.0x ratio is the measured knee
+# (fixed scenes <= 0.09; the off-road give-up is 1.14).
+early_gate_enabled: true
+off_road_ratio: 1.0
+boxed_in_tol_cm: 1.0

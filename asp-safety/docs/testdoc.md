@@ -355,3 +355,99 @@ group counts and elapsed ms.
 **What it demonstrates:** A timed-out solve can never be reported as
 safe and cannot burn the correction budget; existing callers that catch
 `RuntimeError` keep working.
+
+---
+
+## 16. S34 Phase 0 profiling + trace
+
+**Commands:**
+
+```powershell
+python -m pytest tests/test_checker_edges.py::test_checker_profile_records_breakdown
+python -m pytest tests/test_corrector.py -k trace
+python -m pytest tests/test_data_loader.py::test_context_dump_round_trip
+```
+
+**What we are doing:** `TrajectoryChecker(profile=True)` must populate
+`last_profile` (`parse_load`/`build_facts`/`ground`/`solve`/
+`shown_scan`, `n_facts`, `n_shown`) and leave it `{}` when profile is
+off. `TrajectoryCorrector(record_trace=True)` must record iteration-0,
+per-iteration and final entries with groups/dirty tails;
+`CorrectorQP(record_trace=True)` must record `qp_round` entries and
+merge fallback entries tagged `phase='fallback'` (including the brake
+terminal path). Tracing is off by default. `build_context_dump` /
+`context_from_dump` must round-trip through JSON and reproduce the
+same checker verdict without CUDA.
+
+**What it demonstrates:** The Phase 0 measurement surface is opt-in
+and behavior-neutral, and the warm context dump is a sound CPU-only
+input for Phase 1 gate calibration.
+
+**Frozen harness:** `python experiments/profile_iterations_s34.py`
+writes `experiments/iteration_trace_s34.json` and
+`experiments/latency_breakdown_s34.md` (warm mode adds
+`--warm --dump-contexts experiments/warm_contexts_s34.json`).
+
+---
+
+## 17. S34 Phase 1 LaneIndex + early gate
+
+**Commands:**
+
+```powershell
+python -m pytest tests/test_lane_index.py
+python -m pytest tests/test_corrector.py -k gate
+python experiments/early_gate_calibration_s34.py
+```
+
+**What we are doing:** `LaneIndex` membership must equal the historical
+loop oracle on synthetic straight/rotated/narrow/degenerate segments,
+including past-the-end tolerance and width-less-lane skipping. The
+cache must reuse an unchanged index and rebuild on a width change.
+`early_gate_decision` must fire on Pattern A (boxed-in: behind-plan
+hold-back + closed lateral + collision/lane/follow with
+`lane_keeping` at t) or Pattern B (off-road start: sustained
+`lane_keeping` at t=0/1 + ratio above the knee), never on a timeout,
+and both correctors must short-circuit to `on_failure` (heuristic one
+check, QP zero rounds). `early_gate_enabled=False` restores S33. The
+calibration sweep evaluates ratios 1.0/2.0/3.0 on 20 dump+warm pred
+cases and 20 GT rows: fixed rates must stay frozen 0.375 / warm 0.600,
+and the fixed sets must never trip.
+
+**What it demonstrates:** The gate is a measured, two-pattern proof
+(not a heuristic guess), and it prunes the provably infeasible
+give-ups (frozen 1, frozen 6, warm 1) without changing the fixed set.
+Calibrated knee: fixed scenes ratio0 <= 0.09, give-up 1.14 -> 1.0x.
+The membership benchmark shows 22.3 ms (loop) -> 7.3 ms (LaneIndex),
+a 2.7x speedup on the ego+agents membership slice.
+
+**Frozen harness:** `experiments/early_gate_calibration_s34.py` writes
+`experiments/early_gate_calibration_s34.json` and `.md` (CPU-only;
+LaneIndex parity 40/40, zero fixed-set trips, gated checks 1/0).
+
+---
+
+## 18. S34 Phase 2 scale-out and statistics
+
+**Commands:**
+
+```powershell
+python -m pytest tests/test_evaluation.py tests/test_scaleout.py
+python experiments/replay_eval.py --scenes 0,1 \
+    --resume experiments/_resume_test.jsonl
+python experiments/stats_s34.py
+```
+
+**What we are doing:** `bootstrap_ci`, `paired_bootstrap_diff`, and
+exact `mcnemar_test` must be deterministic under a fixed seed, handle
+empty/single-value inputs, and reject unmatched pairs.
+`select_scenes` must honor explicit lists, start/max ranges, and `i/n`
+shards; JSONL resume must skip completed scene ids and reconstruct the
+same aggregates; leave-one-scene-out must match a hand check. The
+harnesses gain `--version/--start-scene/--max-scenes/--shard/--resume/
+--dump-contexts` and stamp provenance plus CI/LOO blocks.
+
+**What it demonstrates:** The mini estimates carry honest uncertainty
+and paired tests; resume is a real checkpoint, not a replay; and the
+50-100 scene/trainval claim is explicitly data-blocked rather than
+inferred from the 10-scene split.

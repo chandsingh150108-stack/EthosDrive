@@ -4,6 +4,7 @@ This module provides the TrajectoryCorrector class that fixes
 invalid trajectories to satisfy ASP traffic rules.
 """
 
+import copy
 import time
 import numpy as np
 from pathlib import Path
@@ -24,15 +25,18 @@ class SolverTimeoutError(RuntimeError):
     distinct type lets timeout tests assert the fail-safe path.
     """
 
+
 # Central rule -> strategy mapping (IF-1). This module must be the
 # ONLY place that maps finding names to strategies.
 try:
     from correction_strategies import (
-        strategy_for, DEFAULT_PARAMS, all_known_rules,
+        strategy_for,
+        DEFAULT_PARAMS,
     )
 except ImportError:
     from src.correction_strategies import (
-        strategy_for, DEFAULT_PARAMS, all_known_rules,
+        strategy_for,
+        DEFAULT_PARAMS,
     )
 
 # Continuous optimizer over ASP-emitted bounds (P3/P4). Pure-NumPy
@@ -41,6 +45,297 @@ try:
     from constraint_optimizer import ConstraintOptimizer
 except ImportError:
     from src.constraint_optimizer import ConstraintOptimizer
+
+try:
+    from lane_index import LaneIndex
+except ImportError:
+    from src.lane_index import LaneIndex
+
+# S34 Phase 1 early-gate constants.
+_GATE_GROUPS = frozenset({"collision", "lane", "follow"})
+_OPEN_CM = 900000.0  # one-sided half-spaces use +/-1000000 cm
+_GATE_TOL_CM = 1.0
+_GATE_NARROW_CM = 100.0  # 1 m interval => 0.5 m lateral half-width
+
+
+def _hold_from(trajectory: np.ndarray, t: int):
+    """Stop-and-hold from timestep t (shared by both correctors)."""
+    if t <= 0:
+        return trajectory, "hold_from_start_noop"
+    stop_x, stop_y = trajectory[t - 1, 0], trajectory[t - 1, 1]
+    for t2 in range(t, len(trajectory)):
+        trajectory[t2, 0] = stop_x
+        trajectory[t2, 1] = stop_y
+    return trajectory, "hold_position"
+
+
+def _finding_group(rule: str) -> str:
+    """Map a finding name to its correction group (empty when unknown)."""
+    try:
+        group, _ = strategy_for(rule)
+    except (KeyError, TypeError):
+        return ""
+    return group or ""
+
+
+def _merge_interval(store: Dict[int, Tuple[float, float]], t: int, lo, hi) -> None:
+    """Intersect (lo, hi) into the per-timestep interval store."""
+    lo, hi = float(lo), float(hi)
+    cur = store.get(t)
+    if cur is None:
+        store[t] = (lo, hi)
+    else:
+        store[t] = (max(cur[0], lo), min(cur[1], hi))
+
+
+def early_gate_decision(
+    checker,
+    trajectory: np.ndarray,
+    violations: List[Dict],
+    constraints: Optional[Dict[str, list]],
+    params: Dict,
+    map_data: Optional[Dict] = None,
+) -> Dict:
+    """Prove local infeasibility for the S34 early uncorrectable gate.
+
+    Two orthogonal proof patterns are evaluated; the gate fires on
+    either (disjunction, not a conjunction):
+
+    Pattern A - boxed-in: at some t in {1,2,3}
+      1. a lower-open one-sided X bound holds ego back behind its
+         planned position (`hi < ego_x(t) - tol`) or forces reverse
+         (`hi < ego_x(0) - tol`),
+      2. the merged lateral (Y) interval at t is empty or narrower
+         than 1 m (0.5 m half-width),
+      3. residual hard findings at t belong to collision/lane/follow,
+         including a `lane_keeping` finding at t (calibrated guard:
+         the held-out GT trajectories can emit empty Y intersections
+         from spurious context bounds; requiring lane_keeping at t
+         keeps those out while retaining the frozen-6 boxed-in fix).
+
+    Pattern B - off-road start: `lane_keeping` fires at T=0 and T=1
+    and `d_min / width_nearest > off_road_ratio` at T=0 (the
+    calibrated 1.0x knee) or for the minimum over both sampled
+    timesteps, measured against all mapped lanes in LaneIndex.
+
+    A solver timeout never triggers the gate.
+    """
+    info: Dict = {"enabled": bool(params.get("early_gate_enabled", True))}
+    if not info["enabled"]:
+        info.update({"triggered": False, "reason": "disabled", "pattern": None})
+        return info
+    if any(v.get("rule") == SOLVER_TIMEOUT_RULE for v in violations):
+        info.update(
+            {"triggered": False, "reason": "solver_timeout", "pattern": None}
+        )
+        return info
+    hard = [
+        v
+        for v in violations
+        if v.get("type", "violation") != "warning"
+        and v.get("rule") != "late_signal"
+    ]
+    if not hard:
+        info.update(
+            {"triggered": False, "reason": "no_hard_findings", "pattern": None}
+        )
+        return info
+    try:
+        traj = np.asarray(trajectory, dtype=float)
+    except (TypeError, ValueError):
+        info.update(
+            {"triggered": False, "reason": "bad_trajectory", "pattern": None}
+        )
+        return info
+    if traj.ndim != 2 or traj.shape[1] != 2 or len(traj) < 2:
+        info.update(
+            {"triggered": False, "reason": "bad_trajectory", "pattern": None}
+        )
+        return info
+
+    tol = float(params.get("boxed_in_tol_cm", _GATE_TOL_CM))
+    ratio_threshold = float(params.get("off_road_ratio", 1.0))
+    t_max = min(3, len(traj) - 1)
+    constraints = constraints or {}
+
+    x_open_hi: Dict[int, float] = {}
+    y_intervals: Dict[int, Tuple[float, float]] = {}
+    for entry in constraints.get("x_bounds", []) or []:
+        try:
+            t, lo, hi = int(entry[0]), float(entry[1]), float(entry[2])
+        except (IndexError, TypeError, ValueError):
+            continue
+        if 1 <= t <= t_max and lo <= -_OPEN_CM and hi < _OPEN_CM:
+            x_open_hi[t] = min(x_open_hi.get(t, float("inf")), hi)
+    for entry in constraints.get("y_bounds", []) or []:
+        try:
+            t, lo, hi = int(entry[0]), float(entry[1]), float(entry[2])
+        except (IndexError, TypeError, ValueError):
+            continue
+        if 1 <= t <= t_max:
+            _merge_interval(y_intervals, t, lo, hi)
+    for entry in constraints.get("y_bounds_range", []) or []:
+        try:
+            t0, t1, lo, hi = (
+                int(entry[0]),
+                int(entry[1]),
+                float(entry[2]),
+                float(entry[3]),
+            )
+        except (IndexError, TypeError, ValueError):
+            continue
+        for t in range(max(1, t0), min(t_max, t1) + 1):
+            _merge_interval(y_intervals, t, lo, hi)
+
+    lane_keeping_times = {
+        int(v.get("time", -1)) for v in hard if v["rule"] == "lane_keeping"
+    }
+    sustained = 0 in lane_keeping_times and 1 in lane_keeping_times
+    index = None
+    getter = getattr(checker, "lane_index_for", None)
+    if callable(getter):
+        index = getter(map_data)
+    elif map_data:
+        index = LaneIndex(map_data)
+    off_road = None
+    if index is not None and index.n_segments:
+        d0, w0 = index.nearest_centerline_distance(traj[0])
+        d1, w1 = index.nearest_centerline_distance(traj[1])
+        if np.isfinite(d0) and w0 is not None and w0 > 0:
+            off_road = {
+                "d0_m": float(d0),
+                "width0_m": float(w0),
+                "ratio0": float(d0 / w0),
+                "d1_m": float(d1),
+                "width1_m": None if w1 is None else float(w1),
+                "ratio1": (
+                    None
+                    if w1 is None or w1 <= 0 or not np.isfinite(d1)
+                    else float(d1 / w1)
+                ),
+            }
+    egox0_cm = float(traj[0, 0]) * 100.0
+    ego_x_cm = {t: float(traj[t, 0]) * 100.0 for t in range(len(traj))}
+    info.update(
+        {
+            "lane_keeping_t0_t1": bool(sustained),
+            "off_road": off_road,
+            "off_road_ratio_threshold": ratio_threshold,
+            "reverse_required": bool(x_open_hi),
+            "reverse_hi_cm": {
+                str(t): float(hi) for t, hi in sorted(x_open_hi.items())
+            },
+            "ego_x0_cm": egox0_cm,
+            "pattern": None,
+        }
+    )
+
+    # Pattern B: off-road start (independent of constraint bounds).
+    if sustained and off_road is not None:
+        ratios = [
+            r for r in (off_road["ratio0"], off_road["ratio1"])
+            if r is not None
+        ]
+        min_ratio = min(ratios) if ratios else None
+        info["off_road_min_ratio"] = min_ratio
+        if off_road["ratio0"] > ratio_threshold or (
+            min_ratio is not None and min_ratio > ratio_threshold
+        ):
+            info.update(
+                {
+                    "triggered": True,
+                    "pattern": "off_road_start",
+                    "reason": "off_road_start",
+                    "t": 0,
+                }
+            )
+            return info
+
+    # Pattern A: boxed-in (behind-plan hold-back + closed lateral).
+    hard_by_t: Dict[int, List[Dict]] = {}
+    for v in hard:
+        hard_by_t.setdefault(int(v.get("time", -1)), []).append(v)
+    for t in sorted(x_open_hi):
+        hi = x_open_hi[t]
+        behind = (
+            hi < ego_x_cm.get(t, 0.0) - tol
+            or hi < egox0_cm - tol
+        )
+        if not behind:
+            continue
+        interval = y_intervals.get(t)
+        if interval is None:
+            continue
+        lo_y, hi_y = interval
+        empty = lo_y > hi_y + tol
+        narrow = (hi_y - lo_y) < _GATE_NARROW_CM - tol
+        if not (empty or narrow):
+            continue
+        residual = sorted(
+            {
+                v["rule"]
+                for v in hard_by_t.get(t, [])
+                if _finding_group(v["rule"]) in _GATE_GROUPS
+            }
+        )
+        lane_keeping_at_t = any(
+            v["rule"] == "lane_keeping" and int(v.get("time", -1)) == t
+            for v in hard
+        )
+        if not residual or not lane_keeping_at_t:
+            continue
+        info.update(
+            {
+                "triggered": True,
+                "pattern": "boxed_in",
+                "reason": "boxed_in",
+                "t": int(t),
+                "bound_hi_cm": float(x_open_hi[t]),
+                "ego_x_cm": float(ego_x_cm.get(t, 0.0)),
+                "y_interval_cm": [float(lo_y), float(hi_y)],
+                "y_empty": bool(empty),
+                "y_narrow": bool(narrow),
+                "residual_rules": residual,
+            }
+        )
+        return info
+
+    reason = "conditions_not_met"
+    if not x_open_hi and not sustained:
+        reason = "no_proof_inputs"
+    elif sustained and off_road is None:
+        reason = "no_map"
+    elif sustained and off_road is not None:
+        if (
+            off_road["ratio0"] <= ratio_threshold
+            and info.get("off_road_min_ratio") is not None
+            and info["off_road_min_ratio"] <= ratio_threshold
+        ):
+            reason = "off_road_ratio_low"
+    info.update({"triggered": False, "reason": reason, "pattern": None})
+    return info
+
+
+def _gate_terminal(
+    trajectory: np.ndarray, hard: List[Dict], on_failure: str
+) -> Tuple[np.ndarray, List[Dict]]:
+    """Apply the on_failure contract when the early gate fires."""
+    t0 = max(min(int(v.get("time", 1)) for v in hard), 1)
+    t0 = min(t0, len(trajectory) - 1)
+    if on_failure == "brake":
+        corrected, _ = _hold_from(trajectory.copy(), t0)
+        entry = {
+            "rule": hard[0]["rule"],
+            "timestep": t0,
+            "correction_type": "emergency_hold_uncorrectable",
+            "original_value": trajectory[t0].tolist(),
+            "corrected_value": corrected[t0].tolist(),
+        }
+        return corrected, [entry]
+    raise RuntimeError(
+        "early gate: locally infeasible trajectory (reverse required, "
+        "lateral closed, off-road start)"
+    )
 
 
 def _is_checker_like(checker) -> bool:
@@ -53,25 +348,85 @@ def _is_checker_like(checker) -> bool:
     """
     if isinstance(checker, TrajectoryChecker):
         return True
-    return callable(getattr(checker, 'check', None)) and callable(
-        getattr(checker, 'get_safe_trajectory', None))
+    return callable(getattr(checker, "check", None)) and callable(
+        getattr(checker, "get_safe_trajectory", None)
+    )
+
+
+def _memo_key(trajectory: np.ndarray, kwargs: Dict) -> bytes:
+    """Quantize an ego trajectory exactly as the checker does (S32).
+
+    `TrajectoryChecker._add_trajectory_to` rounds each coordinate to
+    integer centimeters before emitting `pos/4`; two float arrays that
+    round to the same centimeters therefore ground to identical facts
+    and yield identical verdicts. The flag byte keeps the legacy
+    2-tuple and the `include_constraints` 3-tuple contracts apart.
+    """
+    arr = np.asarray(trajectory, dtype=np.float64)
+    cm = np.empty(arr.shape, dtype=np.int64)
+    for t in range(arr.shape[0]):
+        cm[t, 0] = int(round(float(arr[t, 0]) * 100.0))
+        cm[t, 1] = int(round(float(arr[t, 1]) * 100.0))
+    flags = bytes(
+        (
+            1 if kwargs.get("include_constraints") else 0,
+            1 if kwargs.get("include_internal") else 0,
+        )
+    )
+    return cm.tobytes() + flags
+
+
+def _copy_check_result(result):
+    """Deep-copy a check() return so cached entries cannot be mutated."""
+    if isinstance(result, tuple):
+        return tuple(copy.deepcopy(part) for part in result)
+    return copy.deepcopy(result)
+
+
+def _check_cached(
+    owner, memo: Dict[bytes, tuple], trajectory: np.ndarray, **kwargs
+) -> tuple:
+    """Check a trajectory, reusing an identical quantized state (S32).
+
+    The fixpoint/rounds loop can revisit the exact same centimeter
+    trajectory (period-2/3 oscillations, a strategy clipping to a
+    boundary it already tested, a no-op solve, or a cap-0 iteration).
+    Those revisits cannot change the ASP verdict, so a per-call memo
+    avoids a redundant Clingo ground+solve. Cached tuples are
+    deep-copied on both store and hit so caller mutation can never
+    poison the cache. `owner` supplies the checker and the per-call
+    `_memo_hits` counter.
+    """
+    key = _memo_key(trajectory, kwargs)
+    cached = memo.get(key)
+    if cached is not None:
+        owner._memo_hits += 1
+        return _copy_check_result(cached)
+    result = owner.checker.check(trajectory, **kwargs)
+    memo[key] = _copy_check_result(result)
+    return result
 
 
 class TrajectoryCorrector:
     """Corrects invalid trajectories to satisfy traffic rules.
-    
+
     This class takes an invalid trajectory and applies corrections
     to make it satisfy all ASP traffic rules.
-    
+
     Attributes:
         checker: TrajectoryChecker instance
         max_iterations: Maximum optimization iterations
     """
-    
-    def __init__(self, checker: TrajectoryChecker, max_iterations: int = 100,
-                 params: Optional[Dict] = None,
-                 params_file: Optional[str] = None,
-                 on_failure: str = 'raise'):
+
+    def __init__(
+        self,
+        checker: TrajectoryChecker,
+        max_iterations: int = 100,
+        params: Optional[Dict] = None,
+        params_file: Optional[str] = None,
+        on_failure: str = "raise",
+        record_trace: bool = False,
+    ):
         """Initialize the corrector.
 
         Args:
@@ -86,6 +441,11 @@ class TrajectoryCorrector:
                 (maximum-braking fallback) and returns it with an
                 'emergency_hold_uncorrectable' entry -- the upstream
                 uncorrectable-plan contract (flag + hold + takeover).
+            record_trace: S34 Phase 0: record a per-iteration trace in
+                `last_trace` (check timing, checker profile snapshot,
+                hard rules, drift, dirty tail, applied groups). Off by
+                default; timing calls are guarded so the default path
+                is unchanged.
 
         Raises:
             TypeError: If checker is not a TrajectoryChecker
@@ -93,7 +453,7 @@ class TrajectoryCorrector:
         """
         if not _is_checker_like(checker):
             raise TypeError("checker must be a TrajectoryChecker instance")
-        if on_failure not in ('raise', 'brake'):
+        if on_failure not in ("raise", "brake"):
             raise ValueError("on_failure must be 'raise' or 'brake'")
 
         self.checker = checker
@@ -105,7 +465,9 @@ class TrajectoryCorrector:
             self.params.update(params)
         # Additive introspection for profiling/parity checks (P-8/PR-3).
         self.last_stats: Dict = {}
-    
+        self.record_trace = bool(record_trace)
+        self.last_trace: List[Dict] = []
+
     @staticmethod
     def _load_params(params_file: Optional[str]) -> Dict:
         """Load numeric params from a YAML file (RQ-1).
@@ -119,21 +481,102 @@ class TrajectoryCorrector:
             candidates.append(Path(params_file))
         else:
             candidates.append(
-                Path(__file__).parent.parent / "configs"
-                / "correction_strategies.yaml"
+                Path(__file__).parent.parent / "configs" / "correction_strategies.yaml"
             )
         for path in candidates:
             try:
                 if path.exists():
                     import yaml
-                    with open(path, 'r') as f:
+
+                    with open(path, "r") as f:
                         data = yaml.safe_load(f) or {}
-                    return {k: v for k, v in data.items()
-                            if k in DEFAULT_PARAMS}
+                    return {k: v for k, v in data.items() if k in DEFAULT_PARAMS}
             except Exception:
                 continue
         return {}
-    
+
+    def _check_cached(
+        self, memo: Dict[bytes, tuple], trajectory: np.ndarray, **kwargs
+    ) -> tuple:
+        """Delegate to the module-level per-call memo (S32)."""
+        return _check_cached(self, memo, trajectory, **kwargs)
+
+    def _do_check(
+        self, memo: Dict[bytes, tuple], trajectory: np.ndarray, **kwargs
+    ) -> tuple:
+        """Check, recording per-check timing when tracing is enabled."""
+        if not self.record_trace:
+            return self._check_cached(memo, trajectory, **kwargs)
+        hits_before = self._memo_hits
+        t0 = time.perf_counter()
+        result = self._check_cached(memo, trajectory, **kwargs)
+        self._last_check_ms = (time.perf_counter() - t0) * 1000.0
+        self._last_check_memo = self._memo_hits > hits_before
+        return result
+
+    def _trace_gate(self, gate_info: Dict) -> None:
+        """Append the early-gate decision to the trace (S34)."""
+        if self.record_trace:
+            self.last_trace.append(
+                {"phase": "early_gate", "gate": gate_info, "final": False}
+            )
+
+    def early_gate(
+        self,
+        trajectory: np.ndarray,
+        violations: List[Dict],
+        constraints: Optional[Dict[str, list]],
+        **kwargs,
+    ) -> Dict:
+        """Public wrapper over the S34 early-gate decision."""
+        return early_gate_decision(
+            self.checker,
+            trajectory,
+            violations,
+            constraints,
+            self.params,
+            map_data=kwargs.get("map_data"),
+        )
+
+    def _trace_entry(
+        self,
+        iteration: int,
+        violations: List[Dict],
+        drift: float,
+        final: bool = False,
+    ) -> Optional[Dict]:
+        """Append one per-iteration trace entry when enabled (S34)."""
+        if not self.record_trace:
+            return None
+        memo_hit = bool(getattr(self, "_last_check_memo", False))
+        hard = [
+            v
+            for v in violations
+            if v.get("type", "violation") != "warning"
+            and v["rule"] != "late_signal"
+        ]
+        entry = {
+            "phase": "heuristic",
+            "iteration": int(iteration),
+            "check_ms": float(getattr(self, "_last_check_ms", 0.0)),
+            "memo": memo_hit,
+            # A memo hit does not run the checker, so the previous
+            # profile would be stale; record an empty snapshot instead.
+            "profile": (
+                {}
+                if memo_hit
+                else copy.deepcopy(getattr(self.checker, "last_profile", {}))
+            ),
+            "rules": sorted({v["rule"] for v in hard}),
+            "times": sorted({int(v["time"]) for v in hard}),
+            "drift_m": float(drift),
+            "dirty_from": None,
+            "groups": [],
+            "final": bool(final),
+        }
+        self.last_trace.append(entry)
+        return entry
+
     @staticmethod
     def _periodic_stagnation(
         sig_history: List[frozenset],
@@ -164,31 +607,28 @@ class TrajectoryCorrector:
         # Compare cycle maxima, not just the triggering phase: drift can
         # grow in one phase while the other stays flat.
         window = drift_history[-(cycles + 1) * period:]
-        block_max = [max(window[k * period:(k + 1) * period])
-                     for k in range(cycles + 1)]
+        block_max = [
+            max(window[k * period:(k + 1) * period]) for k in range(cycles + 1)
+        ]
         if period <= 2:
             # Collision/lane ping-pong is a 2-cycle and may be bounded;
             # the exact-return form is still a stall.
-            stalled = all(block_max[k] <= block_max[k + 1] + eps
-                          for k in range(cycles))
+            stalled = all(block_max[k] <= block_max[k + 1] + eps for k in range(cycles))
         else:
             # Period-3 bounded cycles occur on legitimate scenes that
             # still resolve later; only growing drift is safe to cut.
-            stalled = all(block_max[k] < block_max[k + 1] - eps
-                          for k in range(cycles))
+            stalled = all(block_max[k] < block_max[k + 1] - eps for k in range(cycles))
         return stalled or drift_history[-1] >= max_drift_m
 
     def correct(
-        self,
-        trajectory: np.ndarray,
-        **kwargs
+        self, trajectory: np.ndarray, **kwargs
     ) -> Tuple[np.ndarray, List[Dict]]:
         """Correct an invalid trajectory.
-        
+
         Args:
             trajectory: Invalid trajectory, shape (T, 2)
             **kwargs: Arguments for TrajectoryChecker.check()
-            
+
         Returns:
             Tuple of:
                 - corrected_trajectory: Shape (T, 2)
@@ -200,7 +640,7 @@ class TrajectoryCorrector:
                         'original_value': Any,
                         'corrected_value': Any
                     }
-                    
+
         Raises:
             RuntimeError: If correction fails after max_iterations
                 (unless on_failure='brake', which holds instead)
@@ -209,7 +649,34 @@ class TrajectoryCorrector:
         t_start = time.perf_counter()
         checks = 1
         iteration = 0
-        is_safe, violations = self.checker.check(trajectory, **kwargs)
+        # S32: per-call cache keyed by the exact centimeter trajectory
+        # the checker would flat-map. Context (map/agents/lights) is
+        # invariant across one correct() call by contract.
+        memo: Dict[bytes, tuple] = {}
+        self._memo_hits = 0
+        if self.record_trace:
+            self.last_trace = []
+        # S34 Phase 1: the gate needs the emitted constraints, so the
+        # initial check requests them (same ground+solve). Seed the
+        # plain 2-tuple memo entry with the identical verdict so the
+        # first loop iteration stays a memo hit (S33 behavior).
+        gate_enabled = bool(self.params.get("early_gate_enabled", True))
+        first_kwargs = dict(kwargs)
+        if gate_enabled:
+            first_kwargs["include_constraints"] = True
+        result = self._do_check(memo, trajectory, **first_kwargs)
+        if len(result) == 3:
+            is_safe, violations, constraints = result
+        else:
+            is_safe, violations = result
+            constraints = {}
+        if gate_enabled and len(result) == 3:
+            plain = dict(kwargs)
+            plain.pop("include_constraints", None)
+            memo[_memo_key(trajectory, plain)] = _copy_check_result(
+                (is_safe, violations)
+            )
+        self._trace_entry(0, violations, 0.0)
 
         if is_safe:
             self._record_stats(t_start, checks, iteration, {})
@@ -217,9 +684,24 @@ class TrajectoryCorrector:
 
         # Fail-safe timeout: do not run the fixpoint against a solver
         # that already timed out (every re-check would time out again).
-        if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+        if any(v["rule"] == SOLVER_TIMEOUT_RULE for v in violations):
             self._record_stats(t_start, checks, iteration, {})
             return self._timeout_terminal(trajectory, violations)
+
+        # S34 Phase 1: early uncorrectable-scene gate. Fires only when
+        # the emitted bounds prove local infeasibility, so the fixpoint
+        # cannot help; apply on_failure after one check.
+        gate_info = self.early_gate(trajectory, violations, constraints, **kwargs)
+        self._trace_gate(gate_info)
+        if gate_info.get("triggered"):
+            hard = [
+                v
+                for v in violations
+                if v.get("type", "violation") != "warning"
+                and v["rule"] != "late_signal"
+            ]
+            self._record_stats(t_start, checks, iteration, {})
+            return _gate_terminal(trajectory, hard, self.on_failure)
 
         # Apply corrections iteratively, grouped by timestep. Warnings
         # (advisory) and non-geometric findings (late_signal) are
@@ -227,7 +709,7 @@ class TrajectoryCorrector:
         corrected = trajectory.copy()
         applied_corrections = []
         group_counts: Dict[str, int] = {}
-        group_cap = int(self.params.get('group_cap', 40))
+        group_cap = int(self.params.get("group_cap", 40))
         # Stagnation detection (PR-1/D5): repeated period-1/2/3
         # finding cycles stop improving the plan; break to the fallback
         # early instead of burning max_iterations x full re-grounds.
@@ -237,15 +719,17 @@ class TrajectoryCorrector:
         drift_history: List[float] = []
         stagnant = 0
         last_sig = None
-        stagnation_cycles = max(1, int(self.params.get(
-            'stagnation_cycles', 3)))
-        max_stagnation_drift_m = float(self.params.get(
-            'max_stagnation_drift_m', 10.0))
+        stagnation_cycles = max(1, int(self.params.get("stagnation_cycles", 3)))
+        max_stagnation_drift_m = float(self.params.get("max_stagnation_drift_m", 10.0))
 
         for iteration in range(self.max_iterations):
             # Check current state
             checks += 1
-            is_safe, violations = self.checker.check(corrected, **kwargs)
+            is_safe, violations = self._do_check(memo, corrected, **kwargs)
+            drift = float(np.max(np.abs(corrected - trajectory)))
+            # Trace iteration numbering is 1-based after the initial
+            # state entry (iteration 0).
+            entry = self._trace_entry(iteration + 1, violations, drift)
 
             if is_safe:
                 self._record_stats(t_start, checks, iteration, group_counts)
@@ -253,61 +737,97 @@ class TrajectoryCorrector:
 
             # Late timeout (first check was fine): stop instead of
             # burning the remaining iteration budget.
-            if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+            if any(v["rule"] == SOLVER_TIMEOUT_RULE for v in violations):
                 self._record_stats(t_start, checks, iteration, group_counts)
                 return self._timeout_terminal(corrected, violations)
 
-            hard = [v for v in violations
-                    if v.get("type", "violation") != "warning"
-                    and v["rule"] != "late_signal"]
+            hard = [
+                v
+                for v in violations
+                if v.get("type", "violation") != "warning"
+                and v["rule"] != "late_signal"
+            ]
             if not hard:
                 applied_corrections.extend(
-                    self._advisory_entries(violations, corrected))
+                    self._advisory_entries(violations, corrected)
+                )
                 self._record_stats(t_start, checks, iteration, group_counts)
                 return corrected, applied_corrections
 
-            sig = frozenset((v['rule'], v.get('vehicle', ''),
-                             v.get('vehicle2', ''), v['time'])
-                            for v in hard)
-            drift = float(np.max(np.abs(corrected - trajectory)))
-            (stagnant, last_sig, sig_history, drift_history,
-             stalled) = self._stagnation_break(
-                sig, last_sig, stagnant, sig_history, drift_history,
-                drift, stagnation_cycles, max_stagnation_drift_m)
+            sig = frozenset(
+                (v["rule"], v.get("vehicle", ""), v.get("vehicle2", ""), v["time"])
+                for v in hard
+            )
+            stagnant, last_sig, sig_history, drift_history, stalled = (
+                self._stagnation_break(
+                    sig,
+                    last_sig,
+                    stagnant,
+                    sig_history,
+                    drift_history,
+                    drift,
+                    stagnation_cycles,
+                    max_stagnation_drift_m,
+                )
+            )
             if stalled:
                 break
 
-            corrected = self._apply_grouped(
-                corrected, hard, group_counts, group_cap,
-                applied_corrections, kwargs)
+            trace_groups: Optional[List[Dict]] = [] if entry is not None else None
+            corrected, dirty_from = self._apply_grouped(
+                corrected,
+                hard,
+                group_counts,
+                group_cap,
+                applied_corrections,
+                kwargs,
+                trace_groups=trace_groups,
+            )
+            if entry is not None:
+                entry["dirty_from"] = dirty_from
+                entry["groups"] = trace_groups or []
 
         # Final check
         checks += 1
-        is_safe, violations = self.checker.check(corrected, **kwargs)
+        is_safe, violations = self._do_check(memo, corrected, **kwargs)
+        if self.record_trace:
+            final_entry = self._trace_entry(
+                int(iteration) + 2,
+                violations,
+                float(np.max(np.abs(corrected - trajectory))),
+                final=True,
+            )
+            if final_entry is not None:
+                final_entry["dirty_from"] = None
         if not is_safe:
-            if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+            if any(v["rule"] == SOLVER_TIMEOUT_RULE for v in violations):
                 self._record_stats(t_start, checks, iteration, group_counts)
                 return self._timeout_terminal(corrected, violations)
-            if self.on_failure == 'brake':
+            if self.on_failure == "brake":
                 # Maximum-braking fallback: hold from the earliest
                 # remaining violation and flag the plan uncorrectable
                 # for upstream takeover instead of raising.
-                hard = [v for v in violations
-                        if v.get("type", "violation") != "warning"
-                        and v["rule"] != "late_signal"] or violations
-                t0 = max(min(v['time'] for v in hard), 1)
-                corrected, _ = self._hold_position(
-                    corrected, t0, **kwargs)
-                applied_corrections.append({
-                    'rule': hard[0]['rule'],
-                    'timestep': t0,
-                    'correction_type':
-                        'emergency_hold_uncorrectable',
-                    'original_value': trajectory[
-                        min(t0, len(trajectory) - 1)].tolist(),
-                        'corrected_value': corrected[
-                            min(t0, len(corrected) - 1)].tolist(),
-                })
+                hard = [
+                    v
+                    for v in violations
+                    if v.get("type", "violation") != "warning"
+                    and v["rule"] != "late_signal"
+                ] or violations
+                t0 = max(min(v["time"] for v in hard), 1)
+                corrected, _ = self._hold_position(corrected, t0, **kwargs)
+                applied_corrections.append(
+                    {
+                        "rule": hard[0]["rule"],
+                        "timestep": t0,
+                        "correction_type": "emergency_hold_uncorrectable",
+                        "original_value": trajectory[
+                            min(t0, len(trajectory) - 1)
+                        ].tolist(),
+                        "corrected_value": corrected[
+                            min(t0, len(corrected) - 1)
+                        ].tolist(),
+                    }
+                )
                 self._record_stats(t_start, checks, iteration, group_counts)
                 return corrected, applied_corrections
             self._record_stats(t_start, checks, iteration, group_counts)
@@ -318,18 +838,19 @@ class TrajectoryCorrector:
         self._record_stats(t_start, checks, iteration, group_counts)
         return corrected, applied_corrections
 
-    def _record_stats(self, t_start: float, checks: int, iteration: int,
-                      group_counts: Dict[str, int]) -> None:
+    def _record_stats(
+        self, t_start: float, checks: int, iteration: int, group_counts: Dict[str, int]
+    ) -> None:
         """Store additive per-call introspection (P-8/PR-3)."""
         self.last_stats = {
-            'iterations': int(iteration),
-            'checks': int(checks),
-            'group_counts': dict(group_counts),
-            'elapsed_ms': (time.perf_counter() - t_start) * 1000.0,
+            "iterations": int(iteration),
+            "checks": int(checks),
+            "memo_hits": int(getattr(self, "_memo_hits", 0)),
+            "group_counts": dict(group_counts),
+            "elapsed_ms": (time.perf_counter() - t_start) * 1000.0,
         }
 
-    def _timeout_terminal(self, trajectory: np.ndarray,
-                          violations: List[Dict]):
+    def _timeout_terminal(self, trajectory: np.ndarray, violations: List[Dict]):
         """Apply on_failure immediately after a solver timeout.
 
         A timeout is not a rule violation the fixpoint can repair; the
@@ -337,33 +858,35 @@ class TrajectoryCorrector:
         'brake' holds from the earliest finding (or start), 'raise'
         raises SolverTimeoutError (a RuntimeError subclass).
         """
-        t0 = max(min(int(v.get('time', 1)) for v in violations), 1)
+        t0 = max(min(int(v.get("time", 1)) for v in violations), 1)
         t0 = min(t0, len(trajectory) - 1)
-        if self.on_failure == 'brake':
+        if self.on_failure == "brake":
             corrected, _ = self._hold_position(trajectory.copy(), t0)
             entry = {
-                'rule': SOLVER_TIMEOUT_RULE,
-                'timestep': t0,
-                'correction_type': 'emergency_hold_uncorrectable',
-                'original_value': trajectory[t0].tolist(),
-                'corrected_value': corrected[t0].tolist(),
+                "rule": SOLVER_TIMEOUT_RULE,
+                "timestep": t0,
+                "correction_type": "emergency_hold_uncorrectable",
+                "original_value": trajectory[t0].tolist(),
+                "corrected_value": corrected[t0].tolist(),
             }
             return corrected, [entry]
         raise SolverTimeoutError(
-            "solver exceeded timeout_s="
-            f"{getattr(self.checker, 'timeout_s', None)}")
+            "solver exceeded timeout_s=" f"{getattr(self.checker, 'timeout_s', None)}"
+        )
 
     @staticmethod
-    def _advisory_entries(violations: List[Dict],
-                          corrected: np.ndarray) -> List[Dict]:
+    def _advisory_entries(violations: List[Dict], corrected: np.ndarray) -> List[Dict]:
         """Report advisory findings without touching the trajectory."""
-        return [{
-            'rule': v['rule'],
-            'timestep': v['time'],
-            'correction_type': 'advisory_no_change',
-            'original_value': corrected[v['time']].tolist(),
-            'corrected_value': corrected[v['time']].tolist(),
-        } for v in violations]
+        return [
+            {
+                "rule": v["rule"],
+                "timestep": v["time"],
+                "correction_type": "advisory_no_change",
+                "original_value": corrected[v["time"]].tolist(),
+                "corrected_value": corrected[v["time"]].tolist(),
+            }
+            for v in violations
+        ]
 
     def _stagnation_break(
         self,
@@ -375,16 +898,14 @@ class TrajectoryCorrector:
         drift: float,
         stagnation_cycles: int,
         max_stagnation_drift_m: float,
-    ) -> Tuple[int, Optional[frozenset], List[frozenset], List[float],
-               bool]:
+    ) -> Tuple[int, Optional[frozenset], List[frozenset], List[float], bool]:
         """Update period-1/2/3 stagnation state; return whether to break."""
         # Period-1: preserve the original early break on identical
         # consecutive finding sets (group_cap=0 fixtures).
         if sig == last_sig:
             stagnant += 1
             if stagnant >= 3:
-                return (stagnant, last_sig,
-                        sig_history, drift_history, True)
+                return (stagnant, last_sig, sig_history, drift_history, True)
         else:
             stagnant = 0
             last_sig = sig
@@ -397,9 +918,10 @@ class TrajectoryCorrector:
             drift_history = drift_history[-max_hist:]
         stalled = any(
             self._periodic_stagnation(
-                sig_history, drift_history, p, stagnation_cycles,
-                max_stagnation_drift_m)
-            for p in (2, 3))
+                sig_history, drift_history, p, stagnation_cycles, max_stagnation_drift_m
+            )
+            for p in (2, 3)
+        )
         return (stagnant, last_sig, sig_history, drift_history, stalled)
 
     def _apply_grouped(
@@ -410,24 +932,29 @@ class TrajectoryCorrector:
         group_cap: int,
         applied_corrections: List[Dict],
         kwargs: Dict,
-    ) -> np.ndarray:
+        trace_groups: Optional[List[Dict]] = None,
+    ) -> Tuple[np.ndarray, int]:
         """Apply one correction per timestep under the dirty-tail guard.
 
         Stale-snapshot guard (P-16): tail-rewriting strategies
         (hold/speed/boost) invalidate later timesteps in the same pass;
         dirty timesteps are revisited next iteration with a fresh
         check. Per-group caps bound single-strategy churn (P-6).
+
+        Returns `(corrected, dirty_from)`; when `trace_groups` is a
+        list, one `{group, rule, time, delta_m}` entry is appended per
+        applied correction (S34 Phase 0 trace).
         """
         by_time: Dict[int, List[Dict]] = {}
         for v in hard:
-            by_time.setdefault(v['time'], []).append(v)
+            by_time.setdefault(v["time"], []).append(v)
         dirty_from = len(corrected)
         for t in sorted(by_time):
             if t >= dirty_from:
                 continue
-            rule = by_time[t][0]['rule']
+            rule = by_time[t][0]["rule"]
             group, _ = strategy_for(rule)
-            group_key = group or 'advisory'
+            group_key = group or "advisory"
             if group_counts.get(group_key, 0) >= group_cap:
                 continue
             before = corrected.copy()
@@ -436,33 +963,41 @@ class TrajectoryCorrector:
             )
             applied_corrections.append(correction)
             group_counts[group_key] = group_counts.get(group_key, 0) + 1
+            if trace_groups is not None:
+                trace_groups.append(
+                    {
+                        "group": group_key,
+                        "rule": rule,
+                        "time": int(t),
+                        "delta_m": float(
+                            np.linalg.norm(corrected[t] - before[t])
+                        ),
+                    }
+                )
             if not np.array_equal(before[t:], corrected[t:]):
                 dirty_from = min(dirty_from, t)
-        return corrected
+        return corrected, dirty_from
 
     def _apply_correction(
-        self,
-        trajectory: np.ndarray,
-        violation: Dict,
-        **kwargs
+        self, trajectory: np.ndarray, violation: Dict, **kwargs
     ) -> Tuple[np.ndarray, Dict]:
         """Apply correction for a specific violation.
-        
+
         Args:
             trajectory: Current trajectory
             violation: Violation dictionary
-            
+
         Returns:
             Tuple of (corrected_trajectory, correction_info)
         """
-        rule = violation['rule']
-        t = violation['time']
+        rule = violation["rule"]
+        t = violation["time"]
 
         corrected = trajectory.copy()
         correction_info = {
-            'rule': rule,
-            'timestep': t,
-            'original_value': trajectory[t].tolist()
+            "rule": rule,
+            "timestep": t,
+            "original_value": trajectory[t].tolist(),
         }
 
         # Dispatch via the central rule -> strategy table (IF-1).
@@ -473,30 +1008,23 @@ class TrajectoryCorrector:
 
         if group is None:
             # Advisory finding: report, do not touch the trajectory.
-            correction_info['correction_type'] = 'advisory_no_change'
+            correction_info["correction_type"] = "advisory_no_change"
 
-        elif group == 'unknown':
+        elif group == "unknown":
             # Unknown future rule: conservative hold guarantees progress.
-            corrected, correction_type = self._hold_position(
-                corrected, t, **kwargs
-            )
-            correction_info['correction_type'] = (
-                f"hold_unknown_{correction_type}"
-            )
+            corrected, correction_type = self._hold_position(corrected, t, **kwargs)
+            correction_info["correction_type"] = f"hold_unknown_{correction_type}"
 
         else:
             strategy = getattr(self, method_name)
-            corrected, correction_type = strategy(
-                corrected, t, **kwargs
-            )
-            correction_info['correction_type'] = correction_type
+            corrected, correction_type = strategy(corrected, t, **kwargs)
+            correction_info["correction_type"] = correction_type
 
-        correction_info['corrected_value'] = corrected[t].tolist()
+        correction_info["corrected_value"] = corrected[t].tolist()
 
         return corrected, correction_info
-    
-    def _resolve_speed_target(self, trajectory: np.ndarray, t: int,
-                                **kwargs) -> float:
+
+    def _resolve_speed_target(self, trajectory: np.ndarray, t: int, **kwargs) -> float:
         """Resolve the applicable speed target in m/s (P-16).
 
         Conservative minimum over: active zone speed limits covering
@@ -506,28 +1034,28 @@ class TrajectoryCorrector:
         """
         candidates = []
         x, y = float(trajectory[t, 0]), float(trajectory[t, 1])
-        for zone in kwargs.get('zones') or []:
+        for zone in kwargs.get("zones") or []:
             try:
-                if not zone.get('active', False):
+                if not zone.get("active", False):
                     continue
-                if (zone['x1'] <= x <= zone['x2']
-                        and zone['y1'] <= y <= zone['y2']
-                        and 'speed_limit' in zone):
-                    candidates.append(float(zone['speed_limit']))
+                if (
+                    zone["x1"] <= x <= zone["x2"]
+                    and zone["y1"] <= y <= zone["y2"]
+                    and "speed_limit" in zone
+                ):
+                    candidates.append(float(zone["speed_limit"]))
             except (KeyError, TypeError):
                 continue
-        map_data = kwargs.get('map_data') or {}
-        for lim in (map_data.get('speed_limit') or {}).values():
+        map_data = kwargs.get("map_data") or {}
+        for lim in (map_data.get("speed_limit") or {}).values():
             try:
                 candidates.append(float(lim))
             except (TypeError, ValueError):
                 continue
-        candidates.append(float(
-            self.params['default_speed_target_ms']))
+        candidates.append(float(self.params["default_speed_target_ms"]))
         return max(0.1, min(candidates))
-    
-    def _resolve_lane_center(self, trajectory: np.ndarray, t: int,
-                             **kwargs) -> float:
+
+    def _resolve_lane_center(self, trajectory: np.ndarray, t: int, **kwargs) -> float:
         """Resolve the lane-center y in meters for the violation point.
 
         Uses the nearest map lane centerline covering the point's x
@@ -537,12 +1065,16 @@ class TrajectoryCorrector:
         x = float(trajectory[t, 0])
         best_y = None
         best_dist = None
-        map_data = kwargs.get('map_data') or {}
-        for segments in (map_data.get('lanes') or {}).values():
+        map_data = kwargs.get("map_data") or {}
+        for segments in (map_data.get("lanes") or {}).values():
             for seg in segments:
                 try:
-                    x1, y1, x2, y2 = (float(seg['x1']), float(seg['y1']),
-                                      float(seg['x2']), float(seg['y2']))
+                    x1, y1, x2, y2 = (
+                        float(seg["x1"]),
+                        float(seg["y1"]),
+                        float(seg["x2"]),
+                        float(seg["y2"]),
+                    )
                 except (KeyError, TypeError, ValueError):
                     continue
                 if y1 == y2 and min(x1, x2) <= x <= max(x1, x2):
@@ -550,57 +1082,50 @@ class TrajectoryCorrector:
                     if best_dist is None or d < best_dist:
                         best_dist, best_y = d, y1
         if best_y is None:
-            return float(self.params['fallback_lane_center_y'])
+            return float(self.params["fallback_lane_center_y"])
         return best_y
-    
+
     def _correct_speed_limit(
-        self,
-        trajectory: np.ndarray,
-        t: int,
-        **kwargs
+        self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
         """Correct speed limit violation.
-        
+
         Strategy: Scale trajectory from the violation point onward so
         velocity stays under the applicable limit (map/zone-aware,
         config default otherwise).
-        
+
         Args:
             trajectory: Current trajectory
             t: Violation timestep
-            
+
         Returns:
             Tuple of (corrected_trajectory, correction_type)
         """
         if t == 0:
             return trajectory, "no_change"
-        
+
         # Compute current velocity magnitude at violation timestep
-        dx = trajectory[t, 0] - trajectory[t-1, 0]
-        dy = trajectory[t, 1] - trajectory[t-1, 1]
+        dx = trajectory[t, 0] - trajectory[t - 1, 0]
+        dy = trajectory[t, 1] - trajectory[t - 1, 1]
         current_speed_ms = np.sqrt(dx**2 + dy**2)  # m/s (positions are in meters)
-        
-        target_speed_ms = self._resolve_speed_target(
-            trajectory, t, **kwargs)
-        
+
+        target_speed_ms = self._resolve_speed_target(trajectory, t, **kwargs)
+
         if current_speed_ms > target_speed_ms:
             scale = target_speed_ms / current_speed_ms
             # Scale entire trajectory from the violation point onward
-            base_x = trajectory[t-1, 0]
-            base_y = trajectory[t-1, 1]
+            base_x = trajectory[t - 1, 0]
+            base_y = trajectory[t - 1, 1]
             for t2 in range(t, len(trajectory)):
                 rel_x = trajectory[t2, 0] - base_x
                 rel_y = trajectory[t2, 1] - base_y
                 trajectory[t2, 0] = base_x + rel_x * scale
                 trajectory[t2, 1] = base_y + rel_y * scale
-        
+
         return trajectory, "velocity_scaled_to_limit"
-    
+
     def _correct_collision(
-        self,
-        trajectory: np.ndarray,
-        t: int,
-        **kwargs
+        self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
         """Correct collision avoidance violation.
 
@@ -610,30 +1135,26 @@ class TrajectoryCorrector:
         tail translation preserves every downstream segment shape, so
         only the t-1 -> t entry segment changes.
         """
-        shift = float(self.params['lateral_shift_m'])
+        shift = float(self.params["lateral_shift_m"])
         trajectory[t:, 1] += shift
         return trajectory, f"lateral_shift_{shift:g}m"
-    
+
     def _correct_lane_keeping(
-        self,
-        trajectory: np.ndarray,
-        t: int,
-        **kwargs
+        self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
         """Correct lane keeping violation.
-        
+
         Strategy: Project to the nearest map lane center (config
         fallback when no map lane matches).
-        
+
         Args:
             trajectory: Current trajectory
             t: Violation timestep
-            
+
         Returns:
             Tuple of (corrected_trajectory, correction_type)
         """
-        lane_center = self._resolve_lane_center(
-            trajectory, t, **kwargs)
+        lane_center = self._resolve_lane_center(trajectory, t, **kwargs)
         if t == 0:
             # T=0 is the anchored ego pose; do not shift the whole plan
             # from a start-state violation.
@@ -643,43 +1164,35 @@ class TrajectoryCorrector:
             # corrections) so later timesteps are not left off-lane.
             trajectory[t:, 1] += lane_center - trajectory[t, 1]
         return trajectory, "project_to_lane_center"
-    
+
     def _correct_safe_following(
-        self,
-        trajectory: np.ndarray,
-        t: int,
-        **kwargs
+        self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
         """Correct safe following distance violation.
-        
+
         Strategy: Reduce speed by 30% to increase following distance.
-        
+
         Args:
             trajectory: Current trajectory
             t: Violation timestep
-            
+
         Returns:
             Tuple of (corrected_trajectory, correction_type)
         """
         if t == 0:
             return trajectory, "no_change"
-        
-        scale = float(self.params['follow_scale'])
-        base_x = trajectory[t-1, 0]
-        base_y = trajectory[t-1, 1]
+
+        scale = float(self.params["follow_scale"])
+        base_x = trajectory[t - 1, 0]
+        base_y = trajectory[t - 1, 1]
         for t2 in range(t, len(trajectory)):
-            trajectory[t2, 0] = base_x + (
-                trajectory[t2, 0] - base_x) * scale
-            trajectory[t2, 1] = base_y + (
-                trajectory[t2, 1] - base_y) * scale
+            trajectory[t2, 0] = base_x + (trajectory[t2, 0] - base_x) * scale
+            trajectory[t2, 1] = base_y + (trajectory[t2, 1] - base_y) * scale
 
         return trajectory, "velocity_reduction_30pct"
 
     def _hold_position(
-        self,
-        trajectory: np.ndarray,
-        t: int,
-        **kwargs
+        self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
         """Stop-and-hold: zero velocity at t and freeze the tail.
 
@@ -694,45 +1207,33 @@ class TrajectoryCorrector:
         obstacle/box on red). Return unchanged so the caller can try
         other strategies or honestly report uncorrectable.
         """
-        if t <= 0:
-            return trajectory, "hold_from_start_noop"
-        stop_x, stop_y = trajectory[t-1, 0], trajectory[t-1, 1]
-        for t2 in range(t, len(trajectory)):
-            trajectory[t2, 0] = stop_x
-            trajectory[t2, 1] = stop_y
-        return trajectory, "hold_position"
+        return _hold_from(trajectory, t)
 
     def _smooth_point(
-        self,
-        trajectory: np.ndarray,
-        t: int,
-        **kwargs
+        self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
         """Gently pull a point 25% toward its neighbors' midpoint.
 
         Used for comfort/quality findings (R12.x, R7.5).
         """
         n = len(trajectory)
-        dampen = float(self.params['smooth_edge_dampen'])
-        blend = float(self.params['smooth_blend'])
+        dampen = float(self.params["smooth_edge_dampen"])
+        blend = float(self.params["smooth_blend"])
         if n < 3 or t <= 0 or t >= n - 1:
             if t > 0:
-                dx = trajectory[t, 0] - trajectory[t-1, 0]
-                dy = trajectory[t, 1] - trajectory[t-1, 1]
-                trajectory[t, 0] = trajectory[t-1, 0] + dx * dampen
-                trajectory[t, 1] = trajectory[t-1, 1] + dy * dampen
+                dx = trajectory[t, 0] - trajectory[t - 1, 0]
+                dy = trajectory[t, 1] - trajectory[t - 1, 1]
+                trajectory[t, 0] = trajectory[t - 1, 0] + dx * dampen
+                trajectory[t, 1] = trajectory[t - 1, 1] + dy * dampen
             return trajectory, "smooth_edge_dampen"
-        mid_x = (trajectory[t-1, 0] + trajectory[t+1, 0]) / 2.0
-        mid_y = (trajectory[t-1, 1] + trajectory[t+1, 1]) / 2.0
+        mid_x = (trajectory[t - 1, 0] + trajectory[t + 1, 0]) / 2.0
+        mid_y = (trajectory[t - 1, 1] + trajectory[t + 1, 1]) / 2.0
         trajectory[t, 0] += (mid_x - trajectory[t, 0]) * blend
         trajectory[t, 1] += (mid_y - trajectory[t, 1]) * blend
         return trajectory, "smooth_midpoint_blend"
 
     def _accelerate_point(
-        self,
-        trajectory: np.ndarray,
-        t: int,
-        **kwargs
+        self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
         """Raise speed toward the posted minimum (R1.4).
 
@@ -746,20 +1247,21 @@ class TrajectoryCorrector:
         """
         if t == 0:
             return trajectory, "no_change"
-        segs = [float(np.linalg.norm(trajectory[k] - trajectory[k - 1]))
-                for k in range(t, len(trajectory))]
+        segs = [
+            float(np.linalg.norm(trajectory[k] - trajectory[k - 1]))
+            for k in range(t, len(trajectory))
+        ]
         if not segs:
             return trajectory, "no_change"
         cur_min = min(segs)
         if cur_min < 0.5:
-            boost = float(self.params['min_speed_boost'])
+            boost = float(self.params["min_speed_boost"])
         else:
             target = self._resolve_min_target(**kwargs)
             if target <= cur_min:
                 return trajectory, "min_target_met"
-            boost = min(target / cur_min,
-                        float(self.params['min_speed_boost']) * 4)
-        base_x, base_y = trajectory[t-1, 0], trajectory[t-1, 1]
+            boost = min(target / cur_min, float(self.params["min_speed_boost"]) * 4)
+        base_x, base_y = trajectory[t - 1, 0], trajectory[t - 1, 1]
         for t2 in range(t, len(trajectory)):
             trajectory[t2, 0] = base_x + (trajectory[t2, 0] - base_x) * boost
             trajectory[t2, 1] = base_y + (trajectory[t2, 1] - base_y) * boost
@@ -772,8 +1274,8 @@ class TrajectoryCorrector:
         (callers then fall back to a gentle fixed boost).
         """
         best = 0.0
-        map_data = kwargs.get('map_data') or {}
-        for lim in (map_data.get('min_speed_limit') or {}).values():
+        map_data = kwargs.get("map_data") or {}
+        for lim in (map_data.get("min_speed_limit") or {}).values():
             try:
                 best = max(best, float(lim))
             except (TypeError, ValueError):
@@ -797,13 +1299,21 @@ class CorrectorQP:
         on_failure: 'raise' or 'brake' (mirrors TrajectoryCorrector).
     """
 
-    def __init__(self, checker, optimizer=None,
-                 optimizer_params: Optional[Dict] = None,
-                 max_rounds: int = 3,
-                 on_failure: str = 'raise',
-                 heuristic_fallback: bool = True,
-                 bounds: str = 'full',
-                 revalidate: bool = True):
+    def __init__(
+        self,
+        checker,
+        optimizer=None,
+        optimizer_params: Optional[Dict] = None,
+        max_rounds: int = 3,
+        on_failure: str = "raise",
+        heuristic_fallback: bool = True,
+        bounds: str = "full",
+        revalidate: bool = True,
+        record_trace: bool = False,
+        early_gate_enabled: bool = True,
+        off_road_ratio: float = 1.0,
+        boxed_in_tol_cm: float = 1.0,
+    ):
         """Initialize the QP corrector.
 
         Args:
@@ -830,6 +1340,20 @@ class CorrectorQP:
                 return the first solved trajectory without a symbolic
                 re-check; this is the A4 no-revalidation ablation only,
                 never a production mode.
+            record_trace: S34 Phase 0: record per-round trace entries
+                in `last_trace`; heuristic-fallback entries are merged
+                into the same timeline tagged `phase='fallback'`. Off
+                by default; timing calls are guarded.
+            early_gate_enabled: S34 Phase 1: when the initial emitted
+                bounds prove local infeasibility (reverse required,
+                lateral closed, off-road start), skip solve rounds and
+                the heuristic fallback and apply `on_failure` directly.
+                False reproduces S33 behavior.
+            off_road_ratio: `d_min / width_nearest` threshold for the
+                off-road-start condition (calibrated 1.0x knee: fixed
+                scenes sit <= 0.09, the off-road give-up at 1.14).
+            boxed_in_tol_cm: tolerance for empty/narrow lateral
+                intervals in the gate (default 1 cm).
 
         Raises:
             TypeError: If checker is not checker-like.
@@ -838,13 +1362,12 @@ class CorrectorQP:
         """
         if not _is_checker_like(checker):
             raise TypeError("checker must be a TrajectoryChecker instance")
-        if on_failure not in ('raise', 'brake'):
+        if on_failure not in ("raise", "brake"):
             raise ValueError("on_failure must be 'raise' or 'brake'")
-        if bounds not in ('full', 'caps', 'boxes'):
+        if bounds not in ("full", "caps", "boxes"):
             raise ValueError("bounds must be 'full', 'caps' or 'boxes'")
         self.checker = checker
-        self.optimizer = optimizer or ConstraintOptimizer(
-            params=optimizer_params)
+        self.optimizer = optimizer or ConstraintOptimizer(params=optimizer_params)
         self.optimizer_params = optimizer_params or {}
         self.max_rounds = max(1, int(max_rounds))
         self.on_failure = on_failure
@@ -852,29 +1375,38 @@ class CorrectorQP:
         self.bounds = bounds
         self.revalidate = bool(revalidate)
         self.last_stats: Dict = {}
+        self.record_trace = bool(record_trace)
+        self.last_trace: List[Dict] = []
+        self.gate_params = {
+            "early_gate_enabled": bool(early_gate_enabled),
+            "off_road_ratio": float(off_road_ratio),
+            "boxed_in_tol_cm": float(boxed_in_tol_cm),
+        }
 
     @staticmethod
-    def _filter_bounds(constraints: Dict[str, list],
-                       bounds: str) -> Dict[str, list]:
+    def _filter_bounds(constraints: Dict[str, list], bounds: str) -> Dict[str, list]:
         """Keep one bound family for ablation (P6).
 
         'caps' (limit-type: v_max/v_min/a_max) vs 'boxes'
         (region-type: x_bounds/y_bounds/x_bounds_range/
         y_bounds_range/lane_center). 'full' returns the dict unchanged.
         """
-        if bounds == 'full':
+        if bounds == "full":
             return constraints
         keep = {
-            'caps': {'v_max', 'v_min', 'a_max'},
-            'boxes': {'x_bounds', 'y_bounds', 'x_bounds_range',
-                      'y_bounds_range', 'lane_center'},
+            "caps": {"v_max", "v_min", "a_max"},
+            "boxes": {
+                "x_bounds",
+                "y_bounds",
+                "x_bounds_range",
+                "y_bounds_range",
+                "lane_center",
+            },
         }[bounds]
         return {k: (v if k in keep else []) for k, v in constraints.items()}
 
     def correct(
-        self,
-        trajectory: np.ndarray,
-        **kwargs
+        self, trajectory: np.ndarray, **kwargs
     ) -> Tuple[np.ndarray, List[Dict]]:
         """Correct via constrained optimization with re-validation.
 
@@ -892,22 +1424,52 @@ class CorrectorQP:
         Raises:
             RuntimeError: If the solve fails and on_failure='raise'.
         """
-        kwargs.pop('include_constraints', None)
-        kwargs.pop('include_internal', None)
+        kwargs.pop("include_constraints", None)
+        kwargs.pop("include_internal", None)
         orig = np.asarray(trajectory, dtype=float)
+        # S32: identical quantized solves/inputs are re-checked from the
+        # per-call memo instead of re-grounding the whole catalog.
+        check_kwargs = dict(kwargs)
+        check_kwargs["include_constraints"] = True
+        memo: Dict[bytes, tuple] = {}
+        self._memo_hits = 0
+        if self.record_trace:
+            self.last_trace = []
 
         t_start = time.perf_counter()
-        is_safe, violations, constraints = self.checker.check(
-            orig, include_constraints=True, **kwargs)
+        is_safe, violations, constraints = _check_cached(
+            self, memo, orig, **check_kwargs
+        )
         if is_safe:
             self._qp_record(t_start, 0, None)
             return orig.copy(), []
         # Fail-safe timeout: skip solve rounds and apply on_failure
         # directly (never multiply the timeout by max_rounds).
-        if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in violations):
+        if any(v["rule"] == SOLVER_TIMEOUT_RULE for v in violations):
             self._qp_record(t_start, 0, None, SOLVER_TIMEOUT_RULE)
             return self._timeout_via_heuristic(orig, violations)
         constraints = self._filter_bounds(constraints, self.bounds)
+        # S34 Phase 1: skip solve rounds + fallback when the emitted
+        # bounds prove local infeasibility. The family filter is applied
+        # first so the caps/boxes ablations keep their behavior.
+        gate_info = early_gate_decision(
+            self.checker,
+            orig,
+            violations,
+            constraints,
+            self.gate_params,
+            map_data=kwargs.get("map_data"),
+        )
+        self._trace_gate(gate_info)
+        if gate_info.get("triggered"):
+            hard = [
+                v
+                for v in violations
+                if v.get("type", "violation") != "warning"
+                and v["rule"] != "late_signal"
+            ]
+            self._qp_record(t_start, 0, None, "early_gate")
+            return _gate_terminal(orig, hard, self.on_failure)
 
         current = orig.copy()
         rounds = 0
@@ -920,50 +1482,76 @@ class CorrectorQP:
         # box / minimum cap per timestep, so accumulation only tightens.
         accum = dict(constraints)
         for rounds in range(1, self.max_rounds + 1):
+            t_solve = time.perf_counter() if self.record_trace else 0.0
             solved, info = self.optimizer.solve(
-                current, accum, params=self.optimizer_params)
+                current, accum, params=self.optimizer_params
+            )
+            solve_ms = (
+                (time.perf_counter() - t_solve) * 1000.0
+                if self.record_trace
+                else 0.0
+            )
             last_info = info
             if not self.revalidate:
+                self._trace_qp_round(rounds, solve_ms, info, accum, 0.0, None)
                 self._qp_record(t_start, rounds, info)
-                return solved, self._qp_entries(orig, solved, violations,
-                                                rounds, info)
-            ok, v2, c2 = self.checker.check(
-                solved, include_constraints=True, **kwargs)
+                return solved, self._qp_entries(orig, solved, violations, rounds, info)
+            hits_before = self._memo_hits
+            t_rev = time.perf_counter() if self.record_trace else 0.0
+            ok, v2, c2 = _check_cached(self, memo, solved, **check_kwargs)
+            revalidate_ms = (
+                (time.perf_counter() - t_rev) * 1000.0
+                if self.record_trace
+                else 0.0
+            )
+            memo_hit = self._memo_hits > hits_before
+            self._trace_qp_round(
+                rounds, solve_ms, info, accum, revalidate_ms, v2, memo_hit
+            )
             if ok:
                 self._qp_record(t_start, rounds, info)
-                return solved, self._qp_entries(orig, solved, violations,
-                                                rounds, info)
-            if any(v['rule'] == SOLVER_TIMEOUT_RULE for v in v2):
+                return solved, self._qp_entries(orig, solved, violations, rounds, info)
+            if any(v["rule"] == SOLVER_TIMEOUT_RULE for v in v2):
                 self._qp_record(t_start, rounds, info, SOLVER_TIMEOUT_RULE)
                 return self._timeout_via_heuristic(orig, v2)
             current = solved
-            accum = self._merge_constraints(
-                accum, self._filter_bounds(c2, self.bounds))
+            accum = self._merge_constraints(accum, self._filter_bounds(c2, self.bounds))
 
         # Constrained solve could not clear the violations.
         if self.heuristic_fallback:
             heur = TrajectoryCorrector(
-                self.checker, on_failure=self.on_failure)
-            fixed, entries = heur.correct(orig, **kwargs)
+                self.checker,
+                on_failure=self.on_failure,
+                record_trace=self.record_trace,
+            )
+            try:
+                fixed, entries = heur.correct(orig, **kwargs)
+            finally:
+                self._merge_fallback_trace(heur)
             attempt = {
-                'rule': 'qp_optimization',
-                'timestep': int(min(v['time'] for v in violations)),
-                'correction_type': (
+                "rule": "qp_optimization",
+                "timestep": int(min(v["time"] for v in violations)),
+                "correction_type": (
                     f"qp_infeasible_{rounds}r_fallback_"
-                    f"{last_info.get('status', 'unknown')}"),
-                'original_value': orig[
-                    min(int(min(v['time'] for v in violations)),
-                        len(orig) - 1)].tolist(),
-                'corrected_value': fixed[
-                    min(int(min(v['time'] for v in violations)),
-                        len(fixed) - 1)].tolist(),
+                    f"{last_info.get('status', 'unknown')}"
+                ),
+                "original_value": orig[
+                    min(int(min(v["time"] for v in violations)), len(orig) - 1)
+                ].tolist(),
+                "corrected_value": fixed[
+                    min(int(min(v["time"] for v in violations)), len(fixed) - 1)
+                ].tolist(),
             }
             self._qp_record(t_start, rounds, last_info)
             return fixed, [attempt] + entries
-        if self.on_failure == 'brake':
+        if self.on_failure == "brake":
             heur = TrajectoryCorrector(
-                self.checker, on_failure='brake')
-            fixed, entries = heur.correct(orig, **kwargs)
+                self.checker, on_failure="brake", record_trace=self.record_trace
+            )
+            try:
+                fixed, entries = heur.correct(orig, **kwargs)
+            finally:
+                self._merge_fallback_trace(heur)
             self._qp_record(t_start, rounds, last_info)
             return fixed, entries
         self._qp_record(t_start, rounds, last_info)
@@ -972,26 +1560,90 @@ class CorrectorQP:
             f"({last_info.get('status', 'unknown')})"
         )
 
-    def _qp_record(self, t_start: float, rounds: int,
-                   info: Optional[Dict],
-                   status: Optional[str] = None) -> None:
+    def _trace_gate(self, gate_info: Dict) -> None:
+        """Append the early-gate decision to the trace (S34)."""
+        if self.record_trace:
+            self.last_trace.append(
+                {"phase": "early_gate", "gate": gate_info, "final": False}
+            )
+
+    def _trace_qp_round(
+        self,
+        rounds: int,
+        solve_ms: float,
+        info: Dict,
+        constraints: Dict[str, list],
+        revalidate_ms: float,
+        violations: Optional[List[Dict]],
+        memo_hit: bool = False,
+    ) -> None:
+        """Append one QP round entry when tracing is enabled (S34)."""
+        if not self.record_trace:
+            return
+        self.last_trace.append(
+            {
+                "phase": "qp_round",
+                "round": int(rounds),
+                "solve_ms": float(solve_ms),
+                "status": info.get("status"),
+                "constraint_counts": {
+                    key: len(value) for key, value in constraints.items()
+                },
+                "revalidate_ms": float(revalidate_ms),
+                "memo": bool(memo_hit),
+                "profile": (
+                    {}
+                    if memo_hit
+                    else copy.deepcopy(getattr(self.checker, "last_profile", {}))
+                ),
+                "residual_rules": (
+                    [] if violations is None
+                    else sorted(
+                        {
+                            v["rule"]
+                            for v in violations
+                            if v.get("type", "violation") != "warning"
+                        }
+                    )
+                ),
+                "final": False,
+            }
+        )
+
+    def _merge_fallback_trace(self, heur: "TrajectoryCorrector") -> None:
+        """Merge the heuristic fallback trace into one QP timeline (S34)."""
+        if not self.record_trace:
+            return
+        for entry in getattr(heur, "last_trace", []):
+            tagged = dict(entry)
+            tagged["original_phase"] = entry.get("phase")
+            tagged["phase"] = "fallback"
+            self.last_trace.append(tagged)
+
+    def _qp_record(
+        self,
+        t_start: float,
+        rounds: int,
+        info: Optional[Dict],
+        status: Optional[str] = None,
+    ) -> None:
         """Store additive per-call introspection (P-8/PR-3)."""
         self.last_stats = {
-            'rounds': int(rounds),
-            'status': status or (info or {}).get('status'),
-            'elapsed_ms': (time.perf_counter() - t_start) * 1000.0,
+            "rounds": int(rounds),
+            "status": status or (info or {}).get("status"),
+            "memo_hits": int(getattr(self, "_memo_hits", 0)),
+            "elapsed_ms": (time.perf_counter() - t_start) * 1000.0,
         }
 
-    def _timeout_via_heuristic(self, orig: np.ndarray,
-                               violations: List[Dict]):
+    def _timeout_via_heuristic(self, orig: np.ndarray, violations: List[Dict]):
         """Apply on_failure directly after a solver timeout."""
-        terminal = TrajectoryCorrector(
-            self.checker, on_failure=self.on_failure)
+        terminal = TrajectoryCorrector(self.checker, on_failure=self.on_failure)
         return terminal._timeout_terminal(orig, violations)
 
     @staticmethod
-    def _merge_constraints(old: Dict[str, list],
-                           new: Dict[str, list]) -> Dict[str, list]:
+    def _merge_constraints(
+        old: Dict[str, list], new: Dict[str, list]
+    ) -> Dict[str, list]:
         """Union two grouped constraint dicts (P-23 increment 2).
 
         Concatenates per-family entry lists; the optimizer's indexing
@@ -1005,24 +1657,34 @@ class CorrectorQP:
         return merged
 
     @staticmethod
-    def _qp_entries(orig: np.ndarray, solved: np.ndarray,
-                    violations: List[Dict], rounds: int,
-                    info: Dict) -> List[Dict]:
+    def _qp_entries(
+        orig: np.ndarray,
+        solved: np.ndarray,
+        violations: List[Dict],
+        rounds: int,
+        info: Dict,
+    ) -> List[Dict]:
         """One applied entry per moved timestep (1 cm threshold)."""
         entries = []
-        moved = [t for t in range(1, len(orig))
-                 if float(np.linalg.norm(solved[t] - orig[t])) > 0.01]
+        moved = [
+            t
+            for t in range(1, len(orig))
+            if float(np.linalg.norm(solved[t] - orig[t])) > 0.01
+        ]
         if not moved:
-            moved = [int(min(v['time'] for v in violations))]
+            moved = [int(min(v["time"] for v in violations))]
         for t in moved:
             t = max(1, min(int(t), len(orig) - 1))
-            entries.append({
-                'rule': 'qp_optimization',
-                'timestep': t,
-                'correction_type': (
-                    f"projected_gradient_{info.get('status', 'unknown')}"
-                    f"_{rounds}r_{info.get('iterations', 0)}it"),
-                'original_value': orig[t].tolist(),
-                'corrected_value': solved[t].tolist(),
-            })
+            entries.append(
+                {
+                    "rule": "qp_optimization",
+                    "timestep": t,
+                    "correction_type": (
+                        f"projected_gradient_{info.get('status', 'unknown')}"
+                        f"_{rounds}r_{info.get('iterations', 0)}it"
+                    ),
+                    "original_value": orig[t].tolist(),
+                    "corrected_value": solved[t].tolist(),
+                }
+            )
         return entries

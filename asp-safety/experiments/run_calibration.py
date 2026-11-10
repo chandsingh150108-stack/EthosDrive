@@ -30,16 +30,28 @@ import json
 import argparse
 import numpy as np
 from pathlib import Path
-from collections import Counter, defaultdict
+from collections import Counter
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from neural_planner import SparseDrivePlanner
-from checker import TrajectoryChecker, STEP_DT
-from corrector import TrajectoryCorrector, CorrectorQP
-from data_loader import NuScenesLoader
-from evaluation import MetricsCalculator
-from pipeline import SafetyLayerPipeline
+from neural_planner import SparseDrivePlanner  # noqa: E402
+from checker import TrajectoryChecker, STEP_DT  # noqa: E402
+from corrector import TrajectoryCorrector, CorrectorQP  # noqa: E402
+from data_loader import (  # noqa: E402
+    NuScenesLoader,
+    build_context_dump,
+    infer_controls_approach,
+    infer_traffic_lights,
+)
+from evaluation import MetricsCalculator, bootstrap_ci  # noqa: E402
+from pipeline import SafetyLayerPipeline  # noqa: E402
+from scaleout_utils import (  # noqa: E402
+    append_resume,
+    leave_one_out,
+    load_resume,
+    parse_shard,
+    select_scenes,
+)
 
 
 def interp_gt(gt: np.ndarray, times: np.ndarray) -> np.ndarray:
@@ -50,22 +62,54 @@ def interp_gt(gt: np.ndarray, times: np.ndarray) -> np.ndarray:
     return np.column_stack([x, y]).astype(np.float32)
 
 
-def run_calibration(data_root, device="cuda", scenes=None,
-                    rules_dir=None, model_path=None, extrapolate=False,
-                    dump_trajs=None, warm=True,
-                    corrector_mode="heuristic"):
+def _rule_dict(violations):
+    """Per-scene hard-rule counts for the resume checkpoint."""
+    counts = Counter()
+    for v in violations:
+        if v.get("type", "violation") != "warning":
+            counts[v["rule"]] += 1
+    return dict(counts)
+
+
+def _rate(count, total):
+    return float(count) / total if total else 0.0
+
+
+def run_calibration(
+    data_root,
+    device="cuda",
+    scenes=None,
+    rules_dir=None,
+    model_path=None,
+    extrapolate=False,
+    dump_trajs=None,
+    warm=True,
+    corrector_mode="heuristic",
+    infer_map=False,
+    infer_lights=False,
+    data_version="v1.0-mini",
+    start_scene=0,
+    max_scenes=None,
+    shard=None,
+    resume=None,
+    dump_contexts=None,
+):
     base_dir = Path(__file__).parent.parent
     if rules_dir is None:
         rules_dir = str(base_dir / "rules")
     if model_path is None:
-        model_path = str(
-            base_dir / "SparseDrive" / "ckpt" / "sparsedrive_stage2.pth")
+        model_path = str(base_dir / "SparseDrive" / "ckpt" / "sparsedrive_stage2.pth")
 
-    loader = NuScenesLoader(data_root, version="v1.0-mini")
+    loader = NuScenesLoader(data_root, version=data_version)
     if loader.use_placeholder:
         raise RuntimeError(f"no nuScenes data at {data_root}")
-    if scenes is None:
-        scenes = list(range(loader.num_scenes))
+    scenes = select_scenes(
+        loader.num_scenes,
+        scenes=scenes,
+        start_scene=start_scene,
+        max_scenes=max_scenes,
+        shard=shard,
+    )
 
     planner = SparseDrivePlanner(model_path, device=device)
     checker = TrajectoryChecker(rules_dir)
@@ -85,75 +129,142 @@ def run_calibration(data_root, device="cuda", scenes=None,
     l2_errors = []
     t_plan, t_check, t_correct = [], [], []
     n_gt_safe = n_pred_safe = n_pred_fixed = 0
+    gt_safe_values, pred_safe_values, pred_fixed_values = [], [], []
+    per_scene = []
+    contexts = {}
+    selected = set(scenes)
+    resumed = {
+        sid: row
+        for sid, row in load_resume(resume).items()
+        if sid in selected
+    }
+    for sid in sorted(resumed):
+        row = resumed[sid]
+        l2_errors.append(float(row["l2"]))
+        t_plan.append(float(row.get("ms_planner", 0.0)))
+        t_check.append(float(row.get("ms_checker", 0.0)))
+        t_correct.append(float(row.get("ms_corrector", 0.0)))
+        n_gt_safe += bool(row.get("gt_safe"))
+        n_pred_safe += bool(row.get("pred_safe"))
+        n_pred_fixed += bool(row.get("fixed"))
+        gt_rule_counts.update(row.get("gt_rules", {}))
+        pred_rule_counts.update(row.get("pred_rules_counts", {}))
+        pred_rule_counts_meas.update(
+            row.get("pred_rules_measured_counts", {})
+        )
+        pred_rule_counts_extrap.update(
+            row.get("pred_rules_extrapolated_counts", {})
+        )
+        gt_safe_values.append(bool(row.get("gt_safe")))
+        pred_safe_values.append(bool(row.get("pred_safe")))
+        pred_fixed_values.append(bool(row.get("fixed")))
+        per_scene.append(row)
 
-    print(f"Calibrating on {len(scenes)} scenes (device={device}, "
-          f"{'warm' if warm else 'cold'} predictions, "
-          f"corrector={corrector_mode})...")
+    print(
+        f"Calibrating on {len(scenes)} scenes (device={device}, "
+        f"{'warm' if warm else 'cold'} predictions, "
+        f"corrector={corrector_mode}, version={data_version}"
+        f"{f', resume={len(resumed)} done' if resumed else ''})..."
+    )
     for idx in scenes:
+        if idx in resumed:
+            print(f"  scene {idx}: resumed (skipped)")
+            continue
         planner.reset_temporal()  # scenes are independent; no carryover
         sample = loader.get_scene_sample(idx)
         gt = loader.get_trajectory(idx)
-        map_data = loader.get_map_data(idx)
+        map_data = loader.get_map_data(idx, infer_map_attributes=infer_map)
+        traffic_lights = None
+        if infer_lights:
+            tracked = loader.get_tracked_agents(idx)
+            traffic_lights = infer_traffic_lights(map_data, tracked, gt)
+            if traffic_lights:
+                controls = infer_controls_approach(
+                    map_data, gt, traffic_lights.keys()
+                )
+                if controls:
+                    map_data = dict(map_data)
+                    map_data["controls_approach"] = {
+                        **map_data.get("controls_approach", {}),
+                        **controls,
+                    }
 
         t0 = time.perf_counter()
         if warm:
             # N-2 warm path: walk 4 history frames + eval frame with
             # pose-derived ego status; evaluate the last output.
             from data_loader import estimate_ego_status
+
             frames = loader.get_scene_frames(idx, n_past=4)
             planner.begin_sequence()
             out = None
             prev_g, prev_t = None, None
             for fr in frames:
-                status = (np.zeros(18, dtype=np.float32)
-                          if prev_g is None else estimate_ego_status(
-                              prev_g, fr['ego2global'],
-                              fr['timestamp'] - prev_t))
+                status = (
+                    np.zeros(18, dtype=np.float32)
+                    if prev_g is None
+                    else estimate_ego_status(
+                        prev_g, fr["ego2global"], fr["timestamp"] - prev_t
+                    )
+                )
                 out = planner.predict_frame(
-                    fr['images'].astype(np.float32), fr['intrinsics'],
-                    fr['extrinsics'], fr['ego2global'], fr['timestamp'],
-                    ego_status=status)
-                prev_g, prev_t = fr['ego2global'], fr['timestamp']
+                    fr["images"].astype(np.float32),
+                    fr["intrinsics"],
+                    fr["extrinsics"],
+                    fr["ego2global"],
+                    fr["timestamp"],
+                    ego_status=status,
+                )
+                prev_g, prev_t = fr["ego2global"], fr["timestamp"]
             planner.end_sequence()
         else:
             out = planner.predict(
-                sample['images'].astype(np.float32),
-                sample['intrinsics'], sample['extrinsics'],
-                sample['ego2global'], sample['timestamp'])
-        t_plan.append((time.perf_counter() - t0) * 1000.0)
-        pred = out['trajectory']
+                sample["images"].astype(np.float32),
+                sample["intrinsics"],
+                sample["extrinsics"],
+                sample["ego2global"],
+                sample["timestamp"],
+            )
+        plan_ms = (time.perf_counter() - t0) * 1000.0
+        t_plan.append(plan_ms)
+        pred = out["trajectory"]
 
         # L2 on the model's native 0.5 s grid (GT interpolated).
         pred_times = (np.arange(len(pred)) + 1) * 0.5
-        l2_errors.append(MetricsCalculator.l2_error(
-            pred, interp_gt(gt, pred_times)))
+        l2_errors.append(MetricsCalculator.l2_error(pred, interp_gt(gt, pred_times)))
 
         # GT check at native 1 s steps. Agent context included: the log
         # ego should not collide with detected traffic either (R4 FP
         # check). Detections are single-frame; project them over the GT
         # horizon the same way.
         gt_agents = SafetyLayerPipeline._detections_to_trajectories(
-            out.get('boxes'), out.get('velocities'), out.get('scores'),
-            len(gt))
+            out.get("boxes"), out.get("velocities"), out.get("scores"), len(gt)
+        )
         t0 = time.perf_counter()
-        ok_gt, v_gt = checker.check(gt, map_data=map_data,
-                                    other_vehicles=gt_agents or None)
-        t_check.append((time.perf_counter() - t0) * 1000.0)
+        ok_gt, v_gt = checker.check(
+            gt,
+            map_data=map_data,
+            other_vehicles=gt_agents or None,
+            traffic_lights=traffic_lights,
+        )
+        check_ms_gt = (time.perf_counter() - t0) * 1000.0
         n_gt_safe += ok_gt
         for v in v_gt:
-            if v.get('type', 'violation') != 'warning':
-                gt_rule_counts[v['rule']] += 1
+            if v.get("type", "violation") != "warning":
+                gt_rule_counts[v["rule"]] += 1
 
         # Pred check resampled to the checker grid (N-3a): T=0 is the
         # current ego pose, then pred indices 1,3,5 (true +1/+2/+3 s)
         # as T=1,2,3. Native 6x0.5 s schema is asserted, not assumed.
-        assert len(pred) == 6 and pred.shape[1] == 2, \
-            f"native pred schema drifted: {pred.shape}"
-        pred_1s = np.vstack([
-            np.zeros((1, 2), dtype=np.float32),  # T=0: ego pose, now
-            pred[1::2][:3],                      # T=1,2,3: true +1/+2/+3 s
-        ])
-        horizon_s = 3
+        assert (
+            len(pred) == 6 and pred.shape[1] == 2
+        ), f"native pred schema drifted: {pred.shape}"
+        pred_1s = np.vstack(
+            [
+                np.zeros((1, 2), dtype=np.float32),  # T=0: ego pose, now
+                pred[1::2][:3],  # T=1,2,3: true +1/+2/+3 s
+            ]
+        )
         if extrapolate:
             # N-3(b) LABELED experiment: constant-velocity extension to
             # T=4,5 from the last two measured seconds. Invented physics
@@ -161,85 +272,155 @@ def run_calibration(data_root, device="cuda", scenes=None,
             # the report splits violations by measured (T<=3) vs
             # extrapolated (T>=4) timesteps. Keep only if signal > noise.
             vel = pred_1s[3] - pred_1s[2]
-            extra = np.array([pred_1s[3] + vel, pred_1s[3] + 2 * vel],
-                             dtype=np.float32)
+            extra = np.array([pred_1s[3] + vel, pred_1s[3] + 2 * vel], dtype=np.float32)
             pred_1s = np.vstack([pred_1s, extra])
-            horizon_s = 6
         t0 = time.perf_counter()
         # Tracked agents from planner detections (P-18): without these,
         # R3/R4/R13 never see real traffic. Same projection as
         # pipeline.run (score-filtered, capped, checker-culled).
         agent_trajs = SafetyLayerPipeline._detections_to_trajectories(
-            out.get('boxes'), out.get('velocities'), out.get('scores'),
-            len(pred_1s))
-        ok_p, v_p = checker.check(pred_1s, map_data=map_data,
-                                  other_vehicles=agent_trajs or None)
-        t_check.append((time.perf_counter() - t0) * 1000.0)
+            out.get("boxes"), out.get("velocities"), out.get("scores"), len(pred_1s)
+        )
+        ok_p, v_p = checker.check(
+            pred_1s,
+            map_data=map_data,
+            other_vehicles=agent_trajs or None,
+            traffic_lights=traffic_lights,
+        )
+        check_ms_pred = (time.perf_counter() - t0) * 1000.0
+        t_check.append((check_ms_gt + check_ms_pred) / 2.0)
         n_pred_safe += ok_p
+        meas_counts, extrap_counts = Counter(), Counter()
         for v in v_p:
-            if v.get('type', 'violation') != 'warning':
-                pred_rule_counts[v['rule']] += 1
-                if extrapolate and v.get('time', 0) >= 4:
-                    pred_rule_counts_extrap[v['rule']] += 1
+            if v.get("type", "violation") != "warning":
+                pred_rule_counts[v["rule"]] += 1
+                if extrapolate and v.get("time", 0) >= 4:
+                    pred_rule_counts_extrap[v["rule"]] += 1
+                    extrap_counts[v["rule"]] += 1
                 else:
-                    pred_rule_counts_meas[v['rule']] += 1
+                    pred_rule_counts_meas[v["rule"]] += 1
+                    meas_counts[v["rule"]] += 1
+
+        if dump_contexts:
+            contexts[str(idx)] = build_context_dump(
+                pred_1s,
+                gt,
+                agent_trajs,
+                map_data,
+                inferred_map_attributes=infer_map,
+                inferred_traffic_lights=infer_lights,
+            )
 
         t0 = time.perf_counter()
         try:
-            fixed, _ = corrector.correct(pred_1s, map_data=map_data,
-                                         other_vehicles=agent_trajs or None)
-            t_correct.append((time.perf_counter() - t0) * 1000.0)
-            ok_f, _ = checker.check(fixed, map_data=map_data,
-                                    other_vehicles=agent_trajs or None)
+            fixed, _ = corrector.correct(
+                pred_1s,
+                map_data=map_data,
+                other_vehicles=agent_trajs or None,
+                traffic_lights=traffic_lights,
+            )
+            correct_ms = (time.perf_counter() - t0) * 1000.0
+            ok_f, _ = checker.check(
+                fixed,
+                map_data=map_data,
+                other_vehicles=agent_trajs or None,
+                traffic_lights=traffic_lights,
+            )
         except RuntimeError as e:
             # Uncorrectable within budget (common on extrapolated
             # horizons): record the failure, don't crash the sweep.
-            t_correct.append((time.perf_counter() - t0) * 1000.0)
+            correct_ms = (time.perf_counter() - t0) * 1000.0
             ok_f = False
             print(f"    corrector gave up: {e}")
+        t_correct.append(correct_ms)
         n_pred_fixed += ok_f
+        gt_safe_values.append(bool(ok_gt))
+        pred_safe_values.append(bool(ok_p))
+        pred_fixed_values.append(bool(ok_f))
+        row = {
+            "scene": int(idx),
+            "l2": float(l2_errors[-1]),
+            "gt_safe": bool(ok_gt),
+            "pred_safe": bool(ok_p),
+            "fixed": bool(ok_f),
+            "gt_rules": _rule_dict(v_gt),
+            "pred_rules_counts": _rule_dict(v_p),
+            "pred_rules_measured_counts": dict(meas_counts),
+            "pred_rules_extrapolated_counts": dict(extrap_counts),
+            "ms_planner": float(plan_ms),
+            "ms_checker": float((check_ms_gt + check_ms_pred) / 2.0),
+            "ms_corrector": float(correct_ms),
+            "corrector_stats": getattr(corrector, "last_stats", {}),
+        }
+        append_resume(resume, row)
+        per_scene.append(row)
         if dump_trajs is not None:
             dump_trajs[str(idx)] = {
-                'gt': gt.tolist(),
-                'pred_1s': pred_1s.tolist(),
-                'map_data': map_data,
-                'boxes': np.asarray(
-                    out.get('boxes', np.zeros((0, 7)))).tolist(),
-                'velocities': np.asarray(
-                    out.get('velocities', np.zeros((0, 3)))).tolist(),
-                'scores': np.asarray(
-                    out.get('scores', np.zeros((0,)))).tolist(),
+                "gt": gt.tolist(),
+                "pred_1s": pred_1s.tolist(),
+                "map_data": map_data,
+                "boxes": np.asarray(out.get("boxes", np.zeros((0, 7)))).tolist(),
+                "velocities": np.asarray(
+                    out.get("velocities", np.zeros((0, 3)))
+                ).tolist(),
+                "scores": np.asarray(out.get("scores", np.zeros((0,)))).tolist(),
             }
-        print(f"  scene {idx}: L2={l2_errors[-1]:.2f}m "
-              f"gt_safe={ok_gt} pred_safe={ok_p} fixed={ok_f}")
+        print(
+            f"  scene {idx}: L2={l2_errors[-1]:.2f}m "
+            f"gt_safe={ok_gt} pred_safe={ok_p} fixed={ok_f}"
+        )
 
     summary = {
-        'scenes': len(scenes),
-        'extrapolated': bool(extrapolate),
-        'warm_predictions': bool(warm),
-        'corrector_mode': corrector_mode,
-        'horizon_s': 6 if extrapolate else 3,
-        'horizon_steps_pred': 6 if extrapolate else 4,
-        'l2_mean': float(np.mean(l2_errors)),
-        'l2_values': [float(x) for x in l2_errors],
-        'gt_safe_rate': n_gt_safe / len(scenes),
-        'pred_safe_rate': n_pred_safe / len(scenes),
-        'pred_fixed_rate': n_pred_fixed / len(scenes),
-        'gt_rule_counts': dict(gt_rule_counts),
-        'pred_rule_counts': dict(pred_rule_counts),
-        'pred_rule_counts_measured_Tle3': dict(pred_rule_counts_meas),
-        'pred_rule_counts_extrapolated_Tge4': dict(pred_rule_counts_extrap),
-        'ms_planner_mean': float(np.mean(t_plan)),
-        'ms_checker_mean': float(np.mean(t_check)),
-        'ms_corrector_mean': float(np.mean(t_correct)),
+        "scenes": len(scenes),
+        "scene_ids": [int(s) for s in scenes],
+        "data_version": data_version,
+        "shard": None if shard is None else f"{shard[0]}/{shard[1]}",
+        "start_scene": int(start_scene),
+        "max_scenes": max_scenes,
+        "resume_file": None if resume is None else str(resume),
+        "extrapolated": bool(extrapolate),
+        "warm_predictions": bool(warm),
+        "corrector_mode": corrector_mode,
+        "inferred_map_attributes": bool(infer_map),
+        "inferred_traffic_lights": bool(infer_lights),
+        "horizon_s": 6 if extrapolate else 3,
+        "horizon_steps_pred": 6 if extrapolate else 4,
+        "l2_mean": float(np.mean(l2_errors)) if l2_errors else 0.0,
+        "l2_values": [float(x) for x in l2_errors],
+        "l2_ci95": bootstrap_ci(l2_errors),
+        "l2_leave_one_out": leave_one_out(l2_errors),
+        "gt_safe_rate": _rate(n_gt_safe, len(scenes)),
+        "gt_safe_rate_ci95": bootstrap_ci(gt_safe_values),
+        "pred_safe_rate": _rate(n_pred_safe, len(scenes)),
+        "pred_safe_rate_ci95": bootstrap_ci(pred_safe_values),
+        "pred_fixed_rate": _rate(n_pred_fixed, len(scenes)),
+        "pred_fixed_rate_ci95": bootstrap_ci(pred_fixed_values),
+        "per_scene": per_scene,
+        "gt_rule_counts": dict(gt_rule_counts),
+        "pred_rule_counts": dict(pred_rule_counts),
+        "pred_rule_counts_measured_Tle3": dict(pred_rule_counts_meas),
+        "pred_rule_counts_extrapolated_Tge4": dict(pred_rule_counts_extrap),
+        "ms_planner_mean": float(np.mean(t_plan)) if t_plan else 0.0,
+        "ms_checker_mean": float(np.mean(t_check)) if t_check else 0.0,
+        "ms_corrector_mean": float(np.mean(t_correct)) if t_correct else 0.0,
     }
     print("\n=== Calibration baseline ===")
-    print(f"  horizon: {summary['horizon_s']} s pred "
-          f"({summary['horizon_steps_pred']} steps, T=0 anchored)")
-    print(f"  L2 mean: {summary['l2_mean']:.2f} m")
-    print(f"  GT safe rate (want ~1.0): {summary['gt_safe_rate']:.2f}")
-    print(f"  pred safe rate: {summary['pred_safe_rate']:.2f}")
-    print(f"  pred fixed rate: {summary['pred_fixed_rate']:.2f}")
+    print(
+        f"  horizon: {summary['horizon_s']} s pred "
+        f"({summary['horizon_steps_pred']} steps, T=0 anchored)"
+    )
+    print(f"  L2 mean: {summary['l2_mean']:.2f} m "
+          f"(95% CI {summary['l2_ci95']['lo']:.2f}-"
+          f"{summary['l2_ci95']['hi']:.2f})")
+    print(f"  GT safe rate (want ~1.0): {summary['gt_safe_rate']:.2f} "
+          f"(95% CI {summary['gt_safe_rate_ci95']['lo']:.2f}-"
+          f"{summary['gt_safe_rate_ci95']['hi']:.2f})")
+    print(f"  pred safe rate: {summary['pred_safe_rate']:.2f} "
+          f"(95% CI {summary['pred_safe_rate_ci95']['lo']:.2f}-"
+          f"{summary['pred_safe_rate_ci95']['hi']:.2f})")
+    print(f"  pred fixed rate: {summary['pred_fixed_rate']:.2f} "
+          f"(95% CI {summary['pred_fixed_rate_ci95']['lo']:.2f}-"
+          f"{summary['pred_fixed_rate_ci95']['hi']:.2f})")
     print("  GT rule hits (false-positive suspects):")
     for rule, cnt in gt_rule_counts.most_common():
         print(f"    {rule}: {cnt}")
@@ -253,10 +434,27 @@ def run_calibration(data_root, device="cuda", scenes=None,
         print("  pred hits at EXTRAPOLATED T>=4 (invented physics):")
         for rule, cnt in pred_rule_counts_extrap.most_common():
             print(f"    {rule}: {cnt}")
-    print(f"  timing ms planner/checker/corrector: "
-          f"{summary['ms_planner_mean']:.1f} / "
-          f"{summary['ms_checker_mean']:.1f} / "
-          f"{summary['ms_corrector_mean']:.1f}")
+    print(
+        f"  timing ms planner/checker/corrector: "
+        f"{summary['ms_planner_mean']:.1f} / "
+        f"{summary['ms_checker_mean']:.1f} / "
+        f"{summary['ms_corrector_mean']:.1f}"
+    )
+    if dump_contexts:
+        payload = {
+            "meta": {
+                "scenes": [int(i) for i in scenes],
+                "warm_predictions": bool(warm),
+                "corrector_mode": corrector_mode,
+                "inferred_map_attributes": bool(infer_map),
+                "inferred_traffic_lights": bool(infer_lights),
+                "data_version": data_version,
+            },
+            "scenes": contexts,
+        }
+        Path(dump_contexts).write_text(json.dumps(payload, indent=2))
+        summary["context_dump"] = str(dump_contexts)
+        print(f"  wrote calibration contexts: {dump_contexts}")
     return summary
 
 
@@ -264,35 +462,98 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Open-loop calibration baseline")
     ap.add_argument("--data-root", default="C:/data/sets/nuscenes")
     ap.add_argument("--device", default="cuda")
-    ap.add_argument("--scenes", default=None,
-                    help="comma-separated scene indices, default all")
+    ap.add_argument(
+        "--scenes", default=None, help="comma-separated scene indices, default all"
+    )
     ap.add_argument("--out", default=None, help="JSON summary path")
-    ap.add_argument("--extrapolate", action="store_true",
-                    help="N-3(b): extend pred to T=4,5 by constant velocity "
-                         "(labeled experiment; see summary 'extrapolated')")
-    ap.add_argument("--cold", action="store_true",
-                    help="single-frame cold predictions (default is the "
-                         "N-2 warm path)")
-    ap.add_argument("--corrector", default="heuristic",
-                    choices=["heuristic", "qp"],
-                    help="correction engine: heuristic fixpoint (default) "
-                         "or CorrectorQP constrained solve + re-validation")
-    ap.add_argument("--dump-trajs", default=None,
-                    help="P-5: save per-scene {gt, pred_1s, map_data} JSON "
-                         "for GPU-free threshold sweeps")
+    ap.add_argument(
+        "--extrapolate",
+        action="store_true",
+        help="N-3(b): extend pred to T=4,5 by constant velocity "
+        "(labeled experiment; see summary 'extrapolated')",
+    )
+    ap.add_argument(
+        "--cold",
+        action="store_true",
+        help="single-frame cold predictions (default is the " "N-2 warm path)",
+    )
+    ap.add_argument(
+        "--corrector",
+        default="heuristic",
+        choices=["heuristic", "qp"],
+        help="correction engine: heuristic fixpoint (default) "
+        "or CorrectorQP constrained solve + re-validation",
+    )
+    ap.add_argument(
+        "--dump-trajs",
+        default=None,
+        help="P-5: save per-scene {gt, pred_1s, map_data} JSON "
+        "for GPU-free threshold sweeps",
+    )
+    ap.add_argument(
+        "--infer-map",
+        action="store_true",
+        help="S32: opt-in heuristic road_type/speed_limit inference "
+        "(default off preserves the N-1 no-knowledge contract)",
+    )
+    ap.add_argument(
+        "--infer-lights",
+        action="store_true",
+        help="S32: opt-in stop-behavior red-light inference "
+        "(default off keeps nuScenes lights empty)",
+    )
+    ap.add_argument(
+        "--version",
+        default="v1.0-mini",
+        help="nuScenes version (default v1.0-mini; trainval is "
+        "data-blocked)",
+    )
+    ap.add_argument(
+        "--start-scene", type=int, default=0, help="first scene index"
+    )
+    ap.add_argument(
+        "--max-scenes", type=int, default=None, help="cap scene count"
+    )
+    ap.add_argument(
+        "--shard",
+        default=None,
+        help="i/n shard selector (scene index modulo n)",
+    )
+    ap.add_argument(
+        "--resume",
+        default=None,
+        help="per-scene JSONL checkpoint: skip completed scenes and "
+        "append new rows",
+    )
+    ap.add_argument(
+        "--dump-contexts",
+        default=None,
+        help="S34 Phase 2: write CPU-only replay contexts "
+        "(pred/gt/agents/map + inference flags)",
+    )
     args = ap.parse_args()
-    scenes = ([int(x) for x in args.scenes.split(",")]
-              if args.scenes else None)
+    scenes = [int(x) for x in args.scenes.split(",")] if args.scenes else None
     dump = {} if args.dump_trajs else None
-    summary = run_calibration(args.data_root, args.device, scenes,
-                               extrapolate=args.extrapolate,
-                               dump_trajs=dump,
-                               warm=not args.cold,
-                               corrector_mode=args.corrector)
+    summary = run_calibration(
+        args.data_root,
+        args.device,
+        scenes,
+        extrapolate=args.extrapolate,
+        dump_trajs=dump,
+        warm=not args.cold,
+        corrector_mode=args.corrector,
+        infer_map=args.infer_map,
+        infer_lights=args.infer_lights,
+        data_version=args.version,
+        start_scene=args.start_scene,
+        max_scenes=args.max_scenes,
+        shard=parse_shard(args.shard),
+        resume=args.resume,
+        dump_contexts=args.dump_contexts,
+    )
     if args.out:
         Path(args.out).write_text(json.dumps(summary, indent=2))
         print(f"wrote {args.out}")
     if args.dump_trajs and dump is not None:
         Path(args.dump_trajs).write_text(json.dumps(dump))
-        print(f"wrote {args.dump_trajs} "
-              f"({len(dump)} scenes for threshold sweeps)")
+        print(f"wrote {args.dump_trajs} " f"({len(dump)} scenes for threshold sweeps)")

@@ -1,0 +1,251 @@
+{
+  "data_scope": "nuScenes v1.0-mini (10 scenes); trainval data-blocked",
+  "mini_reproduction": {
+    "heuristic": {
+      "l2_mean": 10.18409786653791,
+      "l2_ci95": {
+        "point": 10.18409786653791,
+        "lo": 5.8719465041944865,
+        "hi": 15.0499629084899,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "gt_safe_rate": 0.3,
+      "gt_safe_rate_ci95": {
+        "point": 0.3,
+        "lo": 0.0,
+        "hi": 0.6,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "pred_safe_rate": 0.2,
+      "pred_safe_rate_ci95": {
+        "point": 0.2,
+        "lo": 0.0,
+        "hi": 0.5,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "pred_fixed_rate": 0.5,
+      "pred_fixed_rate_ci95": {
+        "point": 0.5,
+        "lo": 0.2,
+        "hi": 0.8,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "ms_corrector_mean": 485.12809001258574
+    },
+    "qp": {
+      "l2_mean": 10.18409786653791,
+      "l2_ci95": {
+        "point": 10.18409786653791,
+        "lo": 5.8719465041944865,
+        "hi": 15.0499629084899,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "gt_safe_rate": 0.3,
+      "gt_safe_rate_ci95": {
+        "point": 0.3,
+        "lo": 0.0,
+        "hi": 0.6,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "pred_safe_rate": 0.2,
+      "pred_safe_rate_ci95": {
+        "point": 0.2,
+        "lo": 0.0,
+        "hi": 0.5,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "pred_fixed_rate": 0.5,
+      "pred_fixed_rate_ci95": {
+        "point": 0.5,
+        "lo": 0.2,
+        "hi": 0.8,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "ms_corrector_mean": 600.9468999924138
+    },
+    "replay_heuristic": {
+      "l2_mean": 10.18409786653791,
+      "l2_ci95": {
+        "point": 10.18409786653791,
+        "lo": 5.8719465041944865,
+        "hi": 15.0499629084899,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "gt_safe_rate": 0.3,
+      "gt_safe_rate_ci95": {
+        "point": 0.3,
+        "lo": 0.0,
+        "hi": 0.6,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "pred_fixed_rate": 0.6,
+      "pred_fixed_rate_ci95": {
+        "point": 0.6,
+        "lo": 0.3,
+        "hi": 0.9,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "ms_corrector_mean": 2233.221479994245
+    }
+  },
+  "paired_heuristic_vs_qp": {
+    "l2": {
+      "point": 0.0,
+      "lo": 0.0,
+      "hi": 0.0,
+      "n": 10,
+      "n_boot": 10000,
+      "alpha": 0.05,
+      "mean_a": 10.18409786653791,
+      "mean_b": 10.18409786653791
+    },
+    "ms_checker": {
+      "point": -0.5527399975107983,
+      "lo": -10.888282491505379,
+      "hi": 8.687399121699855,
+      "n": 10,
+      "n_boot": 10000,
+      "alpha": 0.05,
+      "mean_a": 74.68564500450157,
+      "mean_b": 75.23838500201236
+    },
+    "ms_corrector": {
+      "point": -115.81880997982807,
+      "lo": -227.64609397985623,
+      "hi": 3.8974852568935456,
+      "n": 10,
+      "n_boot": 10000,
+      "alpha": 0.05,
+      "mean_a": 485.12809001258574,
+      "mean_b": 600.9468999924138
+    },
+    "fixed_mcnemar": {
+      "b01": 0,
+      "b10": 0,
+      "n_discordant": 0,
+      "p_value": 1.0
+    },
+    "pred_safe_mcnemar": {
+      "b01": 0,
+      "b10": 0,
+      "n_discordant": 0,
+      "p_value": 1.0
+    },
+    "scenes": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ]
+  },
+  "gate_heuristic_vs_qp": {
+    "n": 20,
+    "fixed_mcnemar": {
+      "b01": 0,
+      "b10": 0,
+      "n_discordant": 0,
+      "p_value": 1.0
+    }
+  },
+  "leave_one_out": {
+    "l2_heuristic": {
+      "n": 10,
+      "full_mean": 10.18409786653791,
+      "min_mean": 8.5762921838647,
+      "max_mean": 11.059097444184765,
+      "spread": 2.482805260320065,
+      "most_influential_scene": 7
+    },
+    "l2_qp": {
+      "n": 10,
+      "full_mean": 10.18409786653791,
+      "min_mean": 8.5762921838647,
+      "max_mean": 11.059097444184765,
+      "spread": 2.482805260320065,
+      "most_influential_scene": 7
+    },
+    "ms_corrector_heuristic": {
+      "n": 10,
+      "full_mean": 485.12809001258574,
+      "min_mean": 378.6527777879706,
+      "max_mean": 534.0468444563966,
+      "spread": 155.39406666842598,
+      "most_influential_scene": 0
+    },
+    "ms_corrector_qp": {
+      "n": 10,
+      "full_mean": 600.9468999924138,
+      "min_mean": 470.22954443754213,
+      "max_mean": 661.7524555509185,
+      "spread": 191.52291111337638,
+      "most_influential_scene": 0
+    }
+  },
+  "bootstrap": {
+    "l2_heuristic": {
+      "point": 10.18409786653791,
+      "lo": 5.8719465041944865,
+      "hi": 15.0499629084899,
+      "n": 10,
+      "n_boot": 10000,
+      "alpha": 0.05
+    },
+    "l2_qp": {
+      "point": 10.18409786653791,
+      "lo": 5.8719465041944865,
+      "hi": 15.0499629084899,
+      "n": 10,
+      "n_boot": 10000,
+      "alpha": 0.05
+    },
+    "ms_corrector_heuristic": {
+      "point": 485.12809001258574,
+      "lo": 213.03299902094295,
+      "hi": 799.59859001101,
+      "n": 10,
+      "n_boot": 10000,
+      "alpha": 0.05
+    },
+    "ms_corrector_qp": {
+      "point": 600.9468999924138,
+      "lo": 259.1588594968198,
+      "hi": 989.6766289747027,
+      "n": 10,
+      "n_boot": 10000,
+      "alpha": 0.05
+    }
+  },
+  "notes": [
+    "Mini only (10 scenes); v1.0-trainval is not on disk, so the 50-100 scene scale run is data-blocked.",
+    "Heuristic and QP calibration runs share the same scenes, warm predictions and tracked/context setup.",
+    "CIs are percentile bootstrap (10,000 resamples, seed 0); McNemar is the exact two-sided binomial form."
+  ]
+}

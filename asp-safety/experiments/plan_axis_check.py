@@ -9,6 +9,7 @@ printed next to the plan columns.
 
 Run: python experiments/plan_axis_check.py [scene_start scene_end]
 """
+
 import sys
 from pathlib import Path
 
@@ -33,16 +34,15 @@ def main():
     nusc = loader.nusc
 
     planner = SparseDrivePlanner(
-        str(ROOT / "SparseDrive/ckpt/sparsedrive_stage2.pth"),
-        device="cuda")
+        str(ROOT / "SparseDrive/ckpt/sparsedrive_stage2.pth"), device="cuda"
+    )
 
     for scene_idx in range(s0, min(s1, loader.num_scenes)):
         sample = loader.get_scene_sample(scene_idx)
         token = loader._sample_tokens[scene_idx]
         row = nusc.get("sample", token)
 
-        lidar_sd = nusc.get(
-            "sample_data", row["data"]["LIDAR_TOP"])
+        lidar_sd = nusc.get("sample_data", row["data"]["LIDAR_TOP"])
         ego_now = nusc.get("ego_pose", lidar_sd["ego_pose_token"])
         p_now = np.array(ego_now["translation"], dtype=np.float64)
 
@@ -59,14 +59,16 @@ def main():
 
         out = planner.predict(
             sample["images"].astype(np.float32),
-            sample["intrinsics"], sample["extrinsics"],
-            sample["ego2global"], sample["timestamp"])
+            sample["intrinsics"],
+            sample["extrinsics"],
+            sample["ego2global"],
+            sample["timestamp"],
+        )
         plan = out["trajectory"]
         nb = out["boxes"].shape[0]
 
         print(f"\nscene {scene_idx} (token {token[:8]}) nbox={nb}")
-        print("  t     plan[c0]  plan[c1]   gt_fwd   gt_lat"
-              "     err_std  err_swap")
+        print("  t     plan[c0]  plan[c1]   gt_fwd   gt_lat" "     err_std  err_swap")
         for i in range(1, 4):
             t_s = i * 1.0  # row mapping: row k = (k+1)*0.5 s
             idx = 2 * i - 1  # rows 1,3,5 = 1/2/3 s (replay convention)
@@ -81,13 +83,17 @@ def main():
             else:
                 fwd = lat = np.nan
             c0, c1 = float(plan[idx][0]), float(plan[idx][1])
-            err_std = (abs(c0 - fwd) + abs(c1 - lat)
-                       if not np.isnan(fwd) else float("nan"))
-            err_swap = (abs(c0 - lat) + abs(c1 - fwd)
-                        if not np.isnan(fwd) else float("nan"))
-            print(f"  {t_s:.1f}s  {c0:8.2f}  {c1:8.2f}"
-                  f"  {fwd:8.2f}  {lat:8.2f}"
-                  f"  {err_std:8.2f}  {err_swap:8.2f}")
+            err_std = (
+                abs(c0 - fwd) + abs(c1 - lat) if not np.isnan(fwd) else float("nan")
+            )
+            err_swap = (
+                abs(c0 - lat) + abs(c1 - fwd) if not np.isnan(fwd) else float("nan")
+            )
+            print(
+                f"  {t_s:.1f}s  {c0:8.2f}  {c1:8.2f}"
+                f"  {fwd:8.2f}  {lat:8.2f}"
+                f"  {err_std:8.2f}  {err_swap:8.2f}"
+            )
 
 
 if __name__ == "__main__":

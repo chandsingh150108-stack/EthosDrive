@@ -42,9 +42,10 @@ imagery) -> ASP checker -> corrector (engine `off`/`heuristic`/`qp`)
   "Traffic-light facts" below.
 - **Ego plan**: columns are (forward, lateral) for checker facts;
   SparseDrive's native (lateral, forward) is swapped in `_replan`.
-- Images flipped vertically (CARLA BGRA top-down vs planner BGR
-  bottom-up); intrinsics K from per-camera FOV, extrinsics composed
-  `C_i = S @ T_v_c @ F` (verified by projection sanity, P25-A).
+- Images BGRA -> BGR channel-reordered only (no row flip; S34 tested
+  and rejected one); intrinsics K from per-camera FOV, extrinsics
+  composed `C_i = S @ T_v_c @ F` (verified by projection sanity,
+  P25-A).
 
 ## Frozen metric definitions (P25-C, `experiments/carla_metrics.py`)
 
@@ -111,8 +112,12 @@ replan wall mean 1395 ms, frame drops 0, give-up 0 on every arm.
   (`plan_native[1::2][:3, ::-1]`): SparseDrive returns (lateral, forward);
   the bridge reorders to (forward, lateral) for the lane plan path but
   keeps checker plan facts in (forward, lateral).
-- **Camera images flipped vertically** (`arr[:, :, 2::-1]`): CARLA BGRA
-  buffer rows come top-to-bottom; the planner expects BGR bottom-up.
+- **Camera images are channel-reordered only** (`arr[:, :, 2::-1]`,
+  BGRA -> BGR); there is **no row flip**. `FLIP = diag(1,-1,1,1)` is
+  the ego-frame handedness transform, not an image operation. The S34
+  OOD diagnostic tested an explicit row flip: it worsened lateral
+  drift (6.6 vs 5.1 m with the default heading; 1.5 vs 0.25 m with
+  straight), so the current path stays.
 - **CAM_CONFIGS are 6-tuples** (name, yaw, fov, dx, dy, dz) — the plan
   showed 5-tuples.
 - **Steer sign calibrated**: `steer_sign = -1.0` (verified in
@@ -135,6 +140,28 @@ v_target_cap 13.9 m/s.
   scenarios; neural plans remain logged when requested. Documented as a
   deliberate deviation from the plan-level assumption that the neural
   plan is the default planner upstream of the shield.
+
+### S34 Phase 4 OOD diagnostic (2026-11-10)
+
+- `experiments/carla_ood_s34.py` ablates the same captured frame:
+  row flip, RGB vs BGR, and the nav-command head. Results:
+  - the current path (BGR, no row flip) + default `[1,0,0]` (Right)
+    drifts 4.3--5.1 m laterally over 3 s;
+  - `[0,0,1]` (Straight) reduces that to 0.13--0.25 m;
+  - row flip **worsens** drift (6.6 m default; 1.5 m straight); RGB
+    order is neutral.
+  The converter layout is `[1,0,0]=Right`, `[0,1,0]=Left`,
+  `[0,0,1]=Straight`.
+- Plumbing: `BridgeConfig.nav_cmd` / `--nav-cmd right|left|straight`
+  (default `right` preserves the frozen behavior), stamped in the run
+  JSON `config`.
+- Closed-loop pilot: S1 seed 1, engine off, neural + straight
+  (`experiments/runs_s34/S1_1_off_neural_straight_20261110_185042.json`)
+  still collided with `static.pole` at sim 19.0 s and stalled at
+  0.084 km after 12 replans. The straight head fixes open-loop drift,
+  not the closed-loop domain gap. The 15-run neural matrix is not run;
+  the frozen matrix keeps the lane engine, and no neural-arm
+  collision-rate claim is made. Ledger: `experiments/carla_ood_s34.md`.
 
 ## Junction overrun (P25-B root cause)
 

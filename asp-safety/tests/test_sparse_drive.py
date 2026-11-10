@@ -2,20 +2,23 @@
 
 import sys
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from neural_planner import SparseDrivePlanner
-import numpy as np
+from neural_planner import SparseDrivePlanner  # noqa: E402
+import numpy as np  # noqa: E402
 
-_MODEL_PATH = str(Path(__file__).parent.parent / "SparseDrive/ckpt/sparsedrive_stage2.pth")
+_MODEL_PATH = str(
+    Path(__file__).parent.parent / "SparseDrive/ckpt/sparsedrive_stage2.pth"
+)
+
 
 def test_sparse_drive_planner():
     """Test SparseDrivePlanner initialization and prediction."""
     print("Testing SparseDrivePlanner...")
 
     planner = SparseDrivePlanner(
-        model_path=_MODEL_PATH,
-        device="cpu"  # Use CPU for testing
+        model_path=_MODEL_PATH, device="cpu"  # Use CPU for testing
     )
     print("  [PASS] Initialization successful")
 
@@ -27,13 +30,13 @@ def test_sparse_drive_planner():
 
     result = planner.predict(images, intrinsics, extrinsics, ego2global, timestamp)
 
-    assert 'trajectory' in result
-    assert 'boxes' in result
-    assert 'scores' in result
+    assert "trajectory" in result
+    assert "boxes" in result
+    assert "scores" in result
 
-    assert result['trajectory'].shape == (6, 2)
-    assert result['boxes'].shape[1] == 7
-    assert result['scores'].ndim == 1
+    assert result["trajectory"].shape == (6, 2)
+    assert result["boxes"].shape[1] == 7
+    assert result["scores"].ndim == 1
 
     print("  [PASS] Prediction successful")
     print(f"    Trajectory shape: {result['trajectory'].shape}")
@@ -87,8 +90,7 @@ def test_postprocess_golden():
     planner = SparseDrivePlanner(model_path=_MODEL_PATH, device="cpu")
 
     golden_traj = np.array(
-        [[2.5, 0.0], [5.0, 0.1], [7.5, 0.15],
-         [10.0, 0.1], [12.5, 0.1], [15.0, 0.15]],
+        [[2.5, 0.0], [5.0, 0.1], [7.5, 0.15], [10.0, 0.1], [12.5, 0.1], [15.0, 0.15]],
         dtype=np.float64,
     )
     golden_boxes = np.array(
@@ -96,23 +98,27 @@ def test_postprocess_golden():
         dtype=np.float64,
     )
     golden_scores = np.array([0.95], dtype=np.float64)
-    raw = [{'img_bbox': {
-        'final_planning': golden_traj,
-        'boxes_3d': golden_boxes,
-        'scores_3d': golden_scores,
-    }}]
+    raw = [
+        {
+            "img_bbox": {
+                "final_planning": golden_traj,
+                "boxes_3d": golden_boxes,
+                "scores_3d": golden_scores,
+            }
+        }
+    ]
 
     out = planner._postprocess(raw)
-    np.testing.assert_allclose(out['trajectory'], golden_traj.astype(np.float32))
+    np.testing.assert_allclose(out["trajectory"], golden_traj.astype(np.float32))
     # Decoded 10-dim boxes are sliced to the 7-dim pipeline contract.
-    np.testing.assert_allclose(
-        out['boxes'], golden_boxes[:, :7].astype(np.float32))
-    np.testing.assert_allclose(out['scores'], golden_scores.astype(np.float32))
+    np.testing.assert_allclose(out["boxes"], golden_boxes[:, :7].astype(np.float32))
+    np.testing.assert_allclose(out["scores"], golden_scores.astype(np.float32))
     # Planar velocities ride along separately (P-18 agent trajectories).
     np.testing.assert_allclose(
-        out['velocities'], golden_boxes[:, 7:10].astype(np.float32))
-    assert out['trajectory'].dtype == np.float32
-    assert out['boxes'].shape == (1, 7)
+        out["velocities"], golden_boxes[:, 7:10].astype(np.float32)
+    )
+    assert out["trajectory"].dtype == np.float32
+    assert out["boxes"].shape == (1, 7)
     print("  [PASS] Postprocess golden values (T-5)")
 
 
@@ -121,15 +127,25 @@ def test_postprocess_fail_loud():
     planner = SparseDrivePlanner(model_path=_MODEL_PATH, device="cpu")
 
     for bad_raw, exc in [
-        ([], KeyError),                                   # empty output
-        ([{}], KeyError),                                 # no img_bbox
-        ([{'img_bbox': {}}], KeyError),                   # no planning
-        ([{'img_bbox': {'final_planning': np.zeros((5, 2))}}],
-         ValueError),                                     # wrong traj shape
-        ([{'img_bbox': {
-            'final_planning': np.zeros((6, 2)),
-            'boxes_3d': np.zeros((2, 7)),
-            'scores_3d': np.zeros((3,))}}], ValueError),  # score mismatch
+        ([], KeyError),  # empty output
+        ([{}], KeyError),  # no img_bbox
+        ([{"img_bbox": {}}], KeyError),  # no planning
+        (
+            [{"img_bbox": {"final_planning": np.zeros((5, 2))}}],
+            ValueError,
+        ),  # wrong traj shape
+        (
+            [
+                {
+                    "img_bbox": {
+                        "final_planning": np.zeros((6, 2)),
+                        "boxes_3d": np.zeros((2, 7)),
+                        "scores_3d": np.zeros((3,)),
+                    }
+                }
+            ],
+            ValueError,
+        ),  # score mismatch
     ]:
         try:
             planner._postprocess(bad_raw)
@@ -138,9 +154,8 @@ def test_postprocess_fail_loud():
         raise AssertionError(f"expected {exc} for {bad_raw}")
 
     # Empty detections stay legal.
-    out = planner._postprocess([{'img_bbox': {
-        'final_planning': np.zeros((6, 2))}}])
-    assert out['boxes'].shape == (0, 7) and out['scores'].shape == (0,)
+    out = planner._postprocess([{"img_bbox": {"final_planning": np.zeros((6, 2))}}])
+    assert out["boxes"].shape == (0, 7) and out["scores"].shape == (0,)
     print("  [PASS] Postprocess fail-loud (P-13)")
 
 
@@ -154,6 +169,7 @@ def test_step_dt_contract():
     instead of silently doubling every limit.
     """
     from checker import STEP_DT, SCALE_FACTOR
+
     assert STEP_DT == 1.0, f"STEP_DT changed to {STEP_DT}: re-derive thresholds"
 
     cap_ms = 50.0 / 3.6
@@ -167,10 +183,10 @@ def test_step_dt_contract():
     # 2.5 m/s cruise, comfortably under the 12.5 m/s corrector target.
     planner = SparseDrivePlanner(model_path=_MODEL_PATH, device="cpu")
     out = planner._generate_placeholder()
-    steps = np.linalg.norm(np.diff(out['trajectory'], axis=0), axis=1)
-    assert np.all(steps < 12.5 * STEP_DT), (
-        f"placeholder implies >12.5 m/s at STEP_DT: {steps}"
-    )
+    steps = np.linalg.norm(np.diff(out["trajectory"], axis=0), axis=1)
+    assert np.all(
+        steps < 12.5 * STEP_DT
+    ), f"placeholder implies >12.5 m/s at STEP_DT: {steps}"
     print("  [PASS] STEP_DT contract pinned (P-1)")
 
 
@@ -190,9 +206,9 @@ def test_placeholder_determinism():
 
     out1 = planner.predict(*_inputs())
     out2 = planner.predict(*_inputs())
-    np.testing.assert_array_equal(out1['trajectory'], out2['trajectory'])
-    np.testing.assert_array_equal(out1['boxes'], out2['boxes'])
-    np.testing.assert_array_equal(out1['scores'], out2['scores'])
+    np.testing.assert_array_equal(out1["trajectory"], out2["trajectory"])
+    np.testing.assert_array_equal(out1["boxes"], out2["boxes"])
+    np.testing.assert_array_equal(out1["scores"], out2["scores"])
     print("  [PASS] Placeholder determinism (T-12)")
 
 
@@ -205,9 +221,10 @@ def test_temporal_api_placeholder():
     extrinsics = np.eye(4, dtype=np.float32)[np.newaxis].repeat(6, axis=0)
     ego2global = np.eye(4, dtype=np.float32)
     for _ in range(3):
-        out = planner.predict_frame(images, intrinsics, extrinsics,
-                                     ego2global, 1234567890.0)
-        assert out['trajectory'].shape == (6, 2)
+        out = planner.predict_frame(
+            images, intrinsics, extrinsics, ego2global, 1234567890.0
+        )
+        assert out["trajectory"].shape == (6, 2)
     planner.end_sequence()
     print("  [PASS] Temporal sequence API (N-2)")
 
@@ -215,6 +232,7 @@ def test_temporal_api_placeholder():
 def test_estimate_ego_status():
     """N-2: pose-derived status puts planar velocity at indices 6,7."""
     from data_loader import estimate_ego_status
+
     prev = np.eye(4, dtype=np.float32)
     cur = np.eye(4, dtype=np.float32)
     cur[0, 3] = 5.0  # 5 m forward

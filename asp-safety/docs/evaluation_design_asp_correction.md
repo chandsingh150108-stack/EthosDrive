@@ -46,7 +46,7 @@
 | **B0: SparseDrive only (no correction)** | Planner raw 6×0.5 s output resampled to 4×1.0 s checker grid | Lower bound — planner raw safety/quality |
 | **B1: Heuristic corrector (current)** | `TrajectoryCorrector` with `correction_strategies.py` dispatch table (7 params, 6 strategy groups) | **Primary comparator** — what we aim to beat |
 | **B2: ASP-constrained corrector (proposed)** | `TrajectoryChecker.check(include_constraints=True)` → QP optimizer → re-validate | **Experimental treatment** |
-| **B3: Oracle constrained corrector (upper bound)** | Hand-crafted optimal constraints from GT trajectory (same optimizer) | Ceiling — shows max potential of constraint-based approach |
+| **B3: Oracle constrained corrector (upper bound)** | Hand-crafted optimal constraints from GT trajectory (same optimizer) | **DECLINED** — D1 tracked replay is the GT benchmark; an oracle bound would not test the deployed shield |
 
 All baselines share:
 - Same `TrajectoryChecker` (63 rules)
@@ -67,8 +67,8 @@ All baselines share:
 | **A3: Collision + following only** | Only R3.x, R4.x emit constraints | Are agent-interaction constraints the differentiator? |
 | **A4: No re-validation** | Skip final `checker.check()` after QP step | Is symbolic re-validation necessary for safety? |
 | **A5: QP vs projected gradient** | Swap `cvxopt` QP for 10-step projected gradient (no external dep) | Is exact QP needed or is PGD sufficient? |
-| **A6: Slack variables** | Add soft slacks on all constraints with penalty weight sweep | Does softening avoid infeasibility without sacrificing safety? |
-| **A7: Stale constraint cache** | Reuse constraints from previous iteration when violation set unchanged | Does caching close the latency gap? |
+| **A6: Slack variables** | Add soft slacks on all constraints with penalty weight sweep | Does softening avoid infeasibility without sacrificing safety? — **DECLINED**, superseded by D2/D3 (no soft constraints needed) |
+| **A7: Stale constraint cache** | Reuse constraints from previous iteration when violation set unchanged | Does caching close the latency gap? — **CLOSED by D7** (content-keyed invariant-fact caches) |
 
 ---
 
@@ -148,14 +148,20 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 
 ## 8. Statistical Reporting
 
+> **S34 Phase 2 status (2026-11-09):** the bootstrap CI, paired
+> bootstrap, and exact McNemar cells are implemented in
+> `src/evaluation.py` and reported in the harness summaries
+> (`stats_s34.json/md`). Trainval scale remains data-blocked, so all
+> intervals are 10-scene mini estimates.
+
 | Aspect | Method |
 |--------|--------|
-| **Per-scene paired comparison** | B1 vs B2 on same 10 scenes (paired t-test / Wilcoxon on binary fix/no-fix) |
-| **Confidence intervals** | Bootstrap 10,000 resamples for collision rate, L2, latency |
+| **Per-scene paired comparison** | B1 vs B2 on same 10 scenes: exact McNemar on binary fix/no-fix (implemented S34), paired bootstrap on L2/corrector ms |
+| **Confidence intervals** | Bootstrap 10,000 resamples for collision rate, L2, latency (implemented S34; percentile, seed 0) |
 | **Effect size** | Cohen's d for L2; risk difference for binary safety outcomes |
 | **Multiple comparison correction** | Bonferroni across 6 ablation variants (A1–A6) |
 | **Visualization** | Per-scene waterfall: GT violations → pred violations → B1 residual → B2 residual; latency scatter (checker vs corrector) |
-| **Reproducibility** | Seed=42 for planner; frozen `trajs.json` for GPU-free ablations; `requirements.txt` + `pip freeze` snapshot |
+| **Reproducibility** | Seed=42 for planner; frozen `trajs.json` for GPU-free ablations; JSONL resume checkpoints; `requirements.txt` + `pip freeze` snapshot |
 
 ---
 
@@ -177,8 +183,21 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 - ✅ A1 full constraint set + bound-family analog A2/A3 — shipped S14-S17 (`qp_ablation.json`)
 - ✅ Constraint emission coverage — all rule families emit ≥1 constraint atom or carry a documented exemption (`test_constraint_emission.py`)
 - ✅ QP feasibility rate across scenes — measured; P-23 frozen as a geometric impossibility boundary, not an emission gap (`p23_conjunctive_diagnostic.json`; proof in `implementation_plan_p23.md`)
-- ✅ **A4 no re-validation** — done S30: `qp_ablation_a4.json`, 8/8 unsafe raw solves returned, 0/8 actually safe, false-fix 1.00. Re-validation is load-bearing.
-- ⬜ A6 slack weights, A7 stale-constraint cache, B3 oracle
+- ✅ **A4 no re-validation** — done S30: `qp_ablation_a4.json`, 8/8 unsafe raw solves returned, 0/8 actually safe, false-fix 1.00. Re-validation is load-bearing. S34 Phase 1 keeps the early gate **disabled** on this arm (`qp_ablation_s34.json`) so the ablation continues to isolate re-validation rather than the gate.
+- ❌ **A6 soft slacks — DECLINED (superseded)**: the one-sided
+  half-space bounds (D2) and midpoint collapse for disjoint
+  intersections (D3) resolved hard-polytope infeasibility without slack
+  variables (`docs/rule_divergences.md` items 42-43, `corrector.md`
+  D2/D3).
+- ✅ **A7 stale-constraint caching — CLOSED by D7**: `TrajectoryChecker`
+  uses content-keyed SHA-1 caches for loop-invariant map facts and
+  background-agent lane membership; bounds are re-derived per round and
+  P-23 froze the rate ceiling, so a stale-bound cache is not a fix or
+  latency lever (`docs/rule_divergences.md` item 46).
+- ❌ **B3 oracle constraints — DECLINED**: D1 tracked-annotation replay
+  already supplies the ground-truth trajectory benchmark; oracle
+  constraints would bound the optimizer, not the deployed shield, and
+  add no evidence the paper needs.
 - ✅ CARLA closed-loop safety-case metrics (D3) — 15-run S24 pilot frozen (`experiments/carla_metrics.json`); S30 seed-1/2/3 matrix in `experiments/carla_metrics_multiseed.json` (see `docs/carla_harness.md`)
 
 ### Unsupported Claims (would require new evidence)

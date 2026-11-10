@@ -41,7 +41,8 @@ def kill_stale_servers() -> bool:
     for image in ("CarlaUE4.exe", "CarlaUE4-Win64-Shipping.exe"):
         r = subprocess.run(
             ["taskkill", "/F", "/IM", image],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
         if r.returncode == 0:
             killed = True
@@ -56,10 +57,14 @@ def kill_stale_servers() -> bool:
     return killed
 
 
-def launch_server(map_name: str | None = None,
-                  poll_s: int = 10, max_polls: int = 60,
-                  quality: str = "Low", windowed: bool = False,
-                  stream_pool: int | None = None) -> bool:
+def launch_server(
+    map_name: str | None = None,
+    poll_s: int = 10,
+    max_polls: int = 60,
+    quality: str = "Low",
+    windowed: bool = False,
+    stream_pool: int | None = None,
+) -> bool:
     """Start the server unless one already answers on :2000.
 
     map_name: bare asset name (Town10HD_Opt) or full /Game/... path.
@@ -98,19 +103,34 @@ def launch_server(map_name: str | None = None,
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--map", default=None,
-                   help="map to start the server with")
-    p.add_argument("--kill", action="store_true",
-                   help="kill stale CarlaUE4.exe processes and exit")
-    p.add_argument("--quality", default="Low", choices=["Low", "Epic"],
-                   help="render tier; 0.9.15 offers Low and Epic only")
-    p.add_argument("--windowed", action="store_true",
-                   help="render to a visible window instead of off-screen")
-    p.add_argument("--stream-pool", type=int, default=None,
-                   help="UE4 r.Streaming.PoolSize in MB (VRAM trim knob)")
+    p.add_argument("--map", default=None, help="map to start the server with")
+    p.add_argument(
+        "--kill", action="store_true", help="kill stale CarlaUE4.exe processes and exit"
+    )
+    p.add_argument(
+        "--quality",
+        default="Low",
+        choices=["Low", "Epic"],
+        help="render tier; 0.9.15 offers Low and Epic only",
+    )
+    p.add_argument(
+        "--windowed",
+        action="store_true",
+        help="render to a visible window instead of off-screen",
+    )
+    p.add_argument(
+        "--stream-pool",
+        type=int,
+        default=None,
+        help="UE4 r.Streaming.PoolSize in MB (VRAM trim knob)",
+    )
     a = p.parse_args()
     if a.kill:
         sys.exit(0 if kill_stale_servers() else 1)
-    sys.exit(0 if launch_server(a.map, quality=a.quality,
-                                windowed=a.windowed,
-                                stream_pool=a.stream_pool) else 1)
+    sys.exit(
+        0
+        if launch_server(
+            a.map, quality=a.quality, windowed=a.windowed, stream_pool=a.stream_pool
+        )
+        else 1
+    )

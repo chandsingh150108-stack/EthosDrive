@@ -35,7 +35,7 @@ EDI/
     │   └── fast-tests.yml                      # CI workflow for Clingo-only test suites
     │
     ├── configs/
-    │   ├── default.yaml                        # Documentation-only mirror (no loader reads it)
+    │   ├── default.yaml                        # Reference schema only (no loader reads it)
     │   └── correction_strategies.yaml          # Trajectory correction tuning knobs & caps
     │
     ├── docs/                                   # Architectural Contracts & Technical References
@@ -83,12 +83,12 @@ EDI/
     │   ├── correction_strategies.py            # Heuristic strategy dispatch table and parameter registry
     │   ├── corrector.py                        # TrajectoryCorrector (fixpoint) & CorrectorQP (QP solver)
     │   ├── data_loader.py                      # NuScenesLoader: Sensor data, HD map extraction, tracked agents
+    │   ├── lane_index.py                       # Vectorized lane-membership index (S34)
     │   ├── neural_planner.py                   # SparseDrivePlanner: Model wrapper with warm temporal sequence API
     │   ├── pipeline.py                         # SafetyLayerPipeline: End-to-end integration orchestrator
-    │   ├── evaluation.py                       # MetricsCalculator: L2 error, yaw-aware collisions, detection rates
-    │   └── utils.py                            # Legacy helpers (no importers)
+    │   └── evaluation.py                       # MetricsCalculator: L2 error, yaw-aware collisions, detection rates
     │
-    ├── tests/                                  # Comprehensive Test Suite (138 Green Tests)
+    ├── tests/                                  # Comprehensive Test Suite (162 Green Tests)
     │   ├── test_all.py                         # Fast 7-component system smoke test
     │   ├── test_checker.py                     # Safety discrimination & non-vacuity assertions
     │   ├── test_checker_edges.py               # Cull radius, temporal guards, warning isolation
@@ -96,10 +96,12 @@ EDI/
     │   ├── test_corrector.py                   # Heuristic fixpoint convergence & edge assertions
     │   ├── test_data_loader.py                 # NuScenes placeholder & real loader contracts
     │   ├── test_evaluation.py                  # Evaluation metric correctness
+    │   ├── test_lane_index.py                  # LaneIndex parity/nearest-distance/cache (S34)
     │   ├── test_performance.py                 # Latency budgets (bare <50ms, 20-agent <100ms)
     │   ├── test_pipeline.py                    # Proposal -> Veto -> Repair -> Verification loop
     │   ├── test_qp_feasibility.py              # Projected gradient & CorrectorQP feasibility
     │   ├── test_rules.py                       # Per-family safe/unsafe pair tests
+    │   ├── test_scaleout.py                    # Scene selection/resume/LOO helpers (S34)
     │   ├── test_sparse_drive.py                # SparseDrive shapes, projections, temporal state
     │   ├── test_t2_coverage.py                 # Complete 73/73 catalog rule registry verification
     │   └── __init__.py
@@ -206,7 +208,7 @@ EDI/
 
 ## 4. Current System State & Recommended Next Actions
 
-1. **Test Suite Status**: **138 passing unit & integration tests** covering Clingo ASP reasoning, spatial math, QP optimization, pipeline data contracts, and the fail-safe solve-timeout contract.
+1. **Test Suite Status**: **144 passing unit & integration tests** covering Clingo ASP reasoning, spatial math, QP optimization, pipeline data contracts, the fail-safe solve-timeout contract, corrector memoization, context-gated catalog parity, and opt-in map/signal inference.
 2. **Simulation Status**: CARLA 0.9.15 closed-loop harness shipped (P-25, 2026-10-22): 6-camera bridge, S1-S5 scenarios, and a frozen 15-run pilot matrix (`experiments/carla_metrics.json`; caveats in `docs/carla_harness.md`). Multi-seed runs remain.
 3. **Paper Manuscript**: `paper/report.tex` has been rewritten with the 63-rule catalog, warm temporal inference, and QP constraint results; it is no longer a 5-rule skeleton.
 

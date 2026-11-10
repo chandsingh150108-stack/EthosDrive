@@ -28,8 +28,9 @@ def main() -> int:
     world.apply_settings(s)
 
     bp_lib = world.get_blueprint_library()
-    spawn = sorted(world.get_map().get_spawn_points(),
-                   key=lambda t: (t.location.x, t.location.y))[0]
+    spawn = sorted(
+        world.get_map().get_spawn_points(), key=lambda t: (t.location.x, t.location.y)
+    )[0]
     veh = world.try_spawn_actor(bp_lib.find("vehicle.tesla.model3"), spawn)
     try:
         for _ in range(10):
@@ -48,11 +49,14 @@ def main() -> int:
         w1 = np.array([h1.x, h1.y])
         wcross = w0[0] * w1[1] - w0[1] * w1[0]
         wangle = np.degrees(np.arctan2(wcross, float(np.dot(w0, w1))))
-        print(f"steer=+0.8 -> planner-ego heading change: {angle:+.2f} deg "
-              f"(CARLA world: {wangle:+.2f} deg)")
+        print(
+            f"steer=+0.8 -> planner-ego heading change: {angle:+.2f} deg "
+            f"(CARLA world: {wangle:+.2f} deg)"
+        )
         if angle > 5:
-            print("SIGN OK: +steer turns planner-LEFT; bridge steer_sign="
-                  "+1 is correct")
+            print(
+                "SIGN OK: +steer turns planner-LEFT; bridge steer_sign=" "+1 is correct"
+            )
             return 0
         if angle < -5:
             print("SIGN FLIP NEEDED: set bridge cfg steer_sign=-1")

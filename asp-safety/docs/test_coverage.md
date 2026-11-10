@@ -1,24 +1,44 @@
 # Test Coverage — ASP Safety Layer
 
 Generated 2026-09-26 from `experiments/coverage_probe.py` (73/73),
-refreshed 2026-10-21 (S13-S17 suites) and 2026-10-28 (P-23
-regression tests).
+refreshed 2026-10-21 (S13-S17 suites), 2026-10-28 (P-23
+regression tests), 2026-11-02 (S33 memo/subsetting/inference), and
+2026-11-09 (S34 Phase 0 profiling/trace + Phase 1 LaneIndex/gate).
 The P-9 registry test (`test_rule_registry`) fails the suite if any
 catalog `violation/`/`hazard`/`warning` head lacks a quoted firing
 assertion under `tests/`.
 
 ## Headline
 
-- 138 tests green (collected 2026-11-01): 120 fast (Clingo, no GPU;
-  104 baseline + 10 S28 + 2 S29 + 1 A4 + 3 S31 timeout/stats) + 8
-  sparse_drive + 7 pipeline + 1 `test_all_components()` (RQ-6 pytest
-  entry) + 2 P-23 regression tests in `test_qp_feasibility.py`.
+- 162 tests green (collected 2026-11-09): 144 fast (Clingo, no GPU;
+  104 baseline + 10 S28 + 2 S29 + 1 A4 + 3 S31 timeout/stats + 2 S33
+  memo + 1 S33 subsetting parity + 3 S33 loader inference + 1 S34
+  checker profile + 3 S34 corrector/QP trace + 1 S34 context-dump
+  round-trip + 3 S34 LaneIndex + 3 S34 early gate + 4 S34 statistics
+  + 3 S34 scale-out helpers) + 8 sparse_drive + 7 pipeline +
+  1 `test_all_components()` (RQ-6 pytest entry) + 2 P-23 regression
+  tests in `test_qp_feasibility.py`.
   S31 added the fail-safe timeout contract, terminal-contract and
   `last_stats` tests. S13-S17 contributed 26:
   `test_constraint_emission.py` (12), `test_qp_feasibility.py`
   (13, incl. bound-family + one-sided pins),
   `test_pipeline_corrector_modes` (1, in pipeline file). S30 added the
   `revalidate=False` A4 pin (`test_qp_revalidate_flag_skips_check`).
+  S33 added `test_corrector_memoizes_repeated_states`,
+  `test_qp_memoizes_repeated_states`,
+  `test_context_subsetting_parity`, and the three
+  `test_data_loader.py` inference tests. S34 added
+  `test_checker_profile_records_breakdown`,
+  `test_corrector_trace_records_iterations`,
+  `test_corrector_trace_off_by_default`,
+  `test_qp_trace_records_rounds_and_fallback`, and
+  `test_context_dump_round_trip`. S34 Phase 1 added the LaneIndex
+  parity/distance/cache tests (`tests/test_lane_index.py`) and the
+  early-gate decision/heuristic-terminal/QP-round-skip tests
+  (`tests/test_corrector.py`). S34 Phase 2 added bootstrap/McNemar
+  tests (`tests/test_evaluation.py`) and scene-selection/resume/LOO
+  helper tests (`tests/test_scaleout.py`); the S31 timeout tests are
+  now deterministic via a never-finishing async solve handle.
 - 73/73 catalog findings fire on demand; every family has firing +
   quiet pairs except where noted.
 - Solver-internal atoms (`ttc_band`, `threat_level`,
@@ -66,6 +86,29 @@ assertion under `tests/`.
 - P-8/PR-3: fail-safe `solver_timeout` + `SolverTimeoutError`; no
   robust lower `group_cap` (`experiments/corrector_headroom_verdict.md`).
 - RQ-5: `check()`/`correct()` decomposed into annotated private helpers.
+
+## N-1 rule-silence coverage (real nuScenes-mini)
+
+Source: `NuScenesLoader._load_nuscenes_map_data` deliberately emits only
+`lanes`, `lane_width`, `lane_direction`, `intersections`, `lane_type`
+(bicycle), `crosswalks` and `sidewalks`; it omits `road_type`,
+`speed_limit`, `min_speed_limit`, lane boundaries, lane restrictions,
+signal phases, stop-line roles, merge/conflict/oncoming-lane keys and
+fixed obstacles. `get_traffic_lights` returns `{}` on real data.
+Calibration/replay also pass no zones, pedestrians, weather,
+`ego_intent` or `extras`.
+
+| Status | Rules | Reason |
+|---|---|---|
+| Active on N-1 | R2.1, R2.3, R2.5, R3.1-R3.4, R4.1-R4.5, R9.3*, R9.5, R12.1-R12.4, R13.1-R13.4 | lanes/widths/directions, tracked agents, mapped intersections/crossings/sidewalks |
+| Permanently silent | R1.1-R1.5, R2.2, R2.4, R5.1-R5.5, R6.1-R6.5, R7.1-R7.5, R8.1-R8.4, R9.1, R9.2, R9.4, R10.1-R10.4, R11.1-R11.4, R14.1-R14.4, R15.1-R15.3 | no posted limits/`road_type`, lights `{}`, no lane boundary/restriction, no intent/maneuver facts, no pedestrians/zones/workers, no weather, no sightline/no-passing/merge/conflict/platoon/fixed-obstacle inputs |
+| Context-gated | R6.4, R8.4, R9.4, R10.2, R11.1-R11.2, R15.1, R15.3, R15.4 | only fire when the caller supplies `extras`/`ego_intent` (CAL/CARLA do not) |
+
+\*R9.3 only where the map expansion marks a `BIKE` lane. Synthetic
+placeholder scenes supply urban/13.4 limits, a red light and an
+obstacle, so speed/signal rules fire there; CARLA supplies lights,
+lanes and an urban route, so R5.x is active while posted-limit rules
+remain silent (no `speed_limit`/`road_type` facts unless supplied).
 
 ## Known gaps (not coverage debt)
 

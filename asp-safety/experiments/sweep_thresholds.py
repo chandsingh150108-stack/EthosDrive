@@ -13,17 +13,15 @@ Usage:
 import sys
 import re
 import json
-import shutil
 import argparse
-import itertools
 import numpy as np
 from pathlib import Path
 from collections import Counter
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from checker import TrajectoryChecker
-from pipeline import SafetyLayerPipeline
+from checker import TrajectoryChecker  # noqa: E402
+from pipeline import SafetyLayerPipeline  # noqa: E402
 
 BASE = Path(__file__).parent.parent
 RULES = BASE / "rules"
@@ -36,24 +34,48 @@ AGENT_SWEEP = [
 
 # (label, file, pattern-with-one-group, formatter, [values])
 SWEEP = [
-    ("bubble_5m", "collision_avoidance.lp",
-     r"default_collision_dist2\((\d+)\)\.", "default_collision_dist2({}).",
-     [90000, 160000, 250000, 360000]),
-    ("long_gap", "collision_avoidance.lp",
-     r"min_longitudinal_gap\((\d+)\)\.", "min_longitudinal_gap({}).",
-     [200, 300, 400]),
-    ("lat_clear", "collision_avoidance.lp",
-     r"min_lateral_clearance\((\d+)\)\.", "min_lateral_clearance({}).",
-     [75, 100, 150]),
-    ("default_cap", "speed_regulation.lp",
-     r"S2 > (\d+)", "S2 > {}",
-     [1562500, 1929321, 2500000]),
-    ("wrong_way_min", "lane_discipline.lp",
-     r"min_wrong_way_speed2\((\d+)\)\.", "min_wrong_way_speed2({}).",
-     [625, 2500, 10000]),
-    ("worker_clear2", "emergency.lp",
-     r"worker_clearance2\((\d+)\)\.", "worker_clearance2({}).",
-     [22500, 90000, 360000]),
+    (
+        "bubble_5m",
+        "collision_avoidance.lp",
+        r"default_collision_dist2\((\d+)\)\.",
+        "default_collision_dist2({}).",
+        [90000, 160000, 250000, 360000],
+    ),
+    (
+        "long_gap",
+        "collision_avoidance.lp",
+        r"min_longitudinal_gap\((\d+)\)\.",
+        "min_longitudinal_gap({}).",
+        [200, 300, 400],
+    ),
+    (
+        "lat_clear",
+        "collision_avoidance.lp",
+        r"min_lateral_clearance\((\d+)\)\.",
+        "min_lateral_clearance({}).",
+        [75, 100, 150],
+    ),
+    (
+        "default_cap",
+        "speed_regulation.lp",
+        r"S2 > (\d+)",
+        "S2 > {}",
+        [1562500, 1929321, 2500000],
+    ),
+    (
+        "wrong_way_min",
+        "lane_discipline.lp",
+        r"min_wrong_way_speed2\((\d+)\)\.",
+        "min_wrong_way_speed2({}).",
+        [625, 2500, 10000],
+    ),
+    (
+        "worker_clear2",
+        "emergency.lp",
+        r"worker_clearance2\((\d+)\)\.",
+        "worker_clearance2({}).",
+        [22500, 90000, 360000],
+    ),
 ]
 
 
@@ -87,27 +109,22 @@ def run_all(checker, scenes, min_score=0.3, max_agents=20):
         gt = np.array(entry["gt"], dtype=np.float32)
         pred = np.array(entry["pred_1s"], dtype=np.float32)
         m = entry["map_data"]
-        boxes = np.array(entry.get("boxes", np.zeros((0, 7))),
-                         dtype=np.float32)
-        vels = np.array(entry.get("velocities", np.zeros((0, 3))),
-                        dtype=np.float32)
-        scores = np.array(entry.get("scores", np.zeros((0,))),
-                          dtype=np.float32)
+        boxes = np.array(entry.get("boxes", np.zeros((0, 7))), dtype=np.float32)
+        vels = np.array(entry.get("velocities", np.zeros((0, 3))), dtype=np.float32)
+        scores = np.array(entry.get("scores", np.zeros((0,))), dtype=np.float32)
         gt_agents = SafetyLayerPipeline._detections_to_trajectories(
-            boxes, vels, scores, len(gt), max_agents=max_agents,
-            min_score=min_score)
+            boxes, vels, scores, len(gt), max_agents=max_agents, min_score=min_score
+        )
         pred_agents = SafetyLayerPipeline._detections_to_trajectories(
-            boxes, vels, scores, len(pred), max_agents=max_agents,
-            min_score=min_score)
-        ok, v = checker.check(gt, map_data=m,
-                              other_vehicles=gt_agents or None)
+            boxes, vels, scores, len(pred), max_agents=max_agents, min_score=min_score
+        )
+        ok, v = checker.check(gt, map_data=m, other_vehicles=gt_agents or None)
         if not ok:
             gt_fp += 1
             for d in v:
                 if d.get("type", "violation") != "warning":
                     gt_counts[d["rule"]] += 1
-        ok, v = checker.check(pred, map_data=m,
-                              other_vehicles=pred_agents or None)
+        ok, v = checker.check(pred, map_data=m, other_vehicles=pred_agents or None)
         if not ok:
             pred_hit += 1
             for d in v:
@@ -123,48 +140,60 @@ def main():
     args = ap.parse_args()
 
     scenes = json.loads(Path(args.dump).read_text())
-    print(f"sweeping {len(scenes)} dumped scenes "
-          f"({', '.join(sorted(scenes))})")
+    print(f"sweeping {len(scenes)} dumped scenes " f"({', '.join(sorted(scenes))})")
     bak = backup()
     rows = []
     try:
         checker = TrajectoryChecker(str(RULES))
         # Baseline (current defaults) first.
         gt_fp, pred_hit, gc, pc = run_all(checker, scenes)
-        rows.append(("baseline", "-", gt_fp, pred_hit, dict(gc),
-                     dict(pc)))
+        rows.append(("baseline", "-", gt_fp, pred_hit, dict(gc), dict(pc)))
         print(f"baseline: GT-FP scenes={gt_fp} pred-hit scenes={pred_hit}")
         for label, fname, pattern, fmt, values in SWEEP:
             for val in values:
                 set_param(fname, pattern, fmt, val)
                 c = TrajectoryChecker(str(RULES))
                 gt_fp, pred_hit, gc, pc = run_all(c, scenes)
-                rows.append((label, val, gt_fp, pred_hit, dict(gc),
-                             dict(pc)))
-                print(f"{label}={val}: GT-FP={gt_fp} pred-hit={pred_hit} "
-                      f"GT={dict(gc)} pred={dict(pc)}")
+                rows.append((label, val, gt_fp, pred_hit, dict(gc), dict(pc)))
+                print(
+                    f"{label}={val}: GT-FP={gt_fp} pred-hit={pred_hit} "
+                    f"GT={dict(gc)} pred={dict(pc)}"
+                )
         for label, values in AGENT_SWEEP:
             for val in values:
-                kw = {"min_score": val} if label == "min_score" \
-                    else {"max_agents": val}
+                kw = {"min_score": val} if label == "min_score" else {"max_agents": val}
                 gt_fp, pred_hit, gc, pc = run_all(checker, scenes, **kw)
-                rows.append((label, val, gt_fp, pred_hit, dict(gc),
-                             dict(pc)))
-                print(f"{label}={val}: GT-FP={gt_fp} pred-hit={pred_hit} "
-                      f"GT={dict(gc)} pred={dict(pc)}")
+                rows.append((label, val, gt_fp, pred_hit, dict(gc), dict(pc)))
+                print(
+                    f"{label}={val}: GT-FP={gt_fp} pred-hit={pred_hit} "
+                    f"GT={dict(gc)} pred={dict(pc)}"
+                )
     finally:
         restore(bak)
 
-    print("\n=== Sweep knees (pick values where GT-FP drops without "
-          "losing pred hits) ===")
+    print(
+        "\n=== Sweep knees (pick values where GT-FP drops without "
+        "losing pred hits) ==="
+    )
     for label, val, gt_fp, pred_hit, gc, pc in rows:
-        print(f"  {label}={val}: GT-FP scenes {gt_fp}, "
-              f"pred-hit scenes {pred_hit}")
+        print(f"  {label}={val}: GT-FP scenes {gt_fp}, " f"pred-hit scenes {pred_hit}")
     if args.out:
-        Path(args.out).write_text(json.dumps(
-            [{"param": l, "value": v, "gt_fp": g, "pred_hit": p,
-              "gt_counts": gc, "pred_counts": pc}
-             for l, v, g, p, gc, pc in rows], indent=2))
+        Path(args.out).write_text(
+            json.dumps(
+                [
+                    {
+                        "param": label,
+                        "value": v,
+                        "gt_fp": g,
+                        "pred_hit": p,
+                        "gt_counts": gc,
+                        "pred_counts": pc,
+                    }
+                    for label, v, g, p, gc, pc in rows
+                ],
+                indent=2,
+            )
+        )
         print(f"wrote {args.out}")
 
 

@@ -1,3 +1,11 @@
+# REFERENCE SCHEMA ONLY (S34 housekeeping, 2026-11-10).
+# No code loads this file. Runtime defaults live on the constructors:
+# TrajectoryChecker, TrajectoryCorrector, CorrectorQP, and
+# SafetyLayerPipeline. The only loaded YAML is
+# configs/correction_strategies.yaml (filtered to DEFAULT_PARAMS).
+# The values below mirror the code for humans; they are not a live
+# configuration contract.
+
 # ASP Safety Layer - Default Configuration
 
 # Project settings
@@ -34,6 +42,10 @@ sparse_drive:
   model_path: "./SparseDrive/ckpt/sparsedrive_stage2.pth"
   device: "cuda"
   input_resolution: [256, 704]
+  # Planner nav-command head (upstream converter layout):
+  # [1,0,0]=Right, [0,1,0]=Left, [0,0,1]=Straight. Default preserves
+  # the frozen baseline; see docs/sparsedrive_integration.md.
+  nav_cmd: [1, 0, 0]
 
 # ASP settings
 # NOTE (P-20): timeout_ms/max_violations are aspirational (the checker
@@ -74,13 +86,32 @@ rules:
     speed_limit: 50.0   # km/h
     following_distance: 3.0  # seconds
 
+# Correction settings (mirror of src/correction_strategies.py
+# DEFAULT_PARAMS + the loaded configs/correction_strategies.yaml).
+# S34 values: group_cap 40, early gate on, off-road ratio 1.0.
+corrector:
+  default_speed_target_ms: 12.5
+  follow_scale: 0.7
+  min_speed_boost: 1.1
+  lateral_shift_m: 2.0
+  smooth_blend: 0.25
+  smooth_edge_dampen: 0.9
+  fallback_lane_center_y: 0.0
+  group_cap: 40
+  stagnation_cycles: 3
+  max_stagnation_drift_m: 10.0
+  early_gate_enabled: true
+  off_road_ratio: 1.0
+  boxed_in_tol_cm: 1.0
+
 # Evaluation settings
-# NOTE (P-20): mini has 10 scenes, not 100; run_calibration.py takes
-# scenes/flags explicitly instead of reading this file.
+# NOTE (P-20): mini has 10 scenes; a larger/trainval run is
+# data-blocked. run_calibration.py takes scenes/flags explicitly
+# instead of reading this file.
 evaluation:
   dataset: "nuscenes"
   split: "mini"  # mini or full
-  num_scenes: 100
+  num_scenes: 10
   metrics:
     - collision_rate
     - l2_error

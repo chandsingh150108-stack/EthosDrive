@@ -119,3 +119,17 @@ Source of truth: `experiments/calibration_baseline.json` (warm,
 
 `paper/report.tex` now reflects the 63-rule catalog and these measured
 numbers; the numbers are mini-split evidence, not a safety claim.
+
+## D. Scale-out and resume (S34 Phase 2)
+
+`replay_eval.py` and `run_calibration.py` accept
+`--version/--start-scene/--max-scenes/--shard i/n/--resume FILE/
+--dump-contexts`; summaries stamp the scene ids, data version, shard,
+resume file, bootstrap CI and leave-one-scene-out blocks. The resume
+file is a per-scene JSONL checkpoint: completed scene ids are skipped
+and each finished scene appends one row that reconstructs the
+aggregates. Verified on scenes 0,1: the second invocation skipped both
+and reproduced the first run's L2/rates exactly. `stats_s34.json/md`
+adds paired heuristic-vs-QP bootstrap deltas and exact McNemar tests.
+Only v1.0-mini is on disk; the 50--100 scene / trainval scale run is
+data-blocked and is not claimed.

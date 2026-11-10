@@ -10,9 +10,15 @@ Clingo only supports integer arithmetic; no floats or sqrt.
 
 import clingo
 import hashlib
+import time
 import numpy as np
 from typing import List, Dict, Optional, Any, Tuple
 from pathlib import Path
+
+try:
+    from lane_index import LaneIndex
+except ImportError:
+    from src.lane_index import LaneIndex
 
 # Scale factor for converting meters to integers for Clingo
 # 100 means centimeter precision
@@ -34,12 +40,17 @@ class _FactBatcher:
     Fact-level semantics are unchanged (independent ground facts).
     """
 
-    def __init__(self, ctrl) -> None:
+    def __init__(self, ctrl, count_facts: bool = False) -> None:
         self._ctrl = ctrl
         self._buf = []
+        # S34 profiling: count non-empty fact lines (diagnostic only).
+        self._count_facts = bool(count_facts)
+        self.count = 0
 
     def add(self, part, params, program: str) -> None:
         self._buf.append(program)
+        if self._count_facts:
+            self.count += sum(1 for line in program.splitlines() if line.strip())
 
     def flush(self) -> None:
         if self._buf:
@@ -60,11 +71,9 @@ class _FactCollector:
 def _stable_value(value: Any):
     """Recursively normalize cache inputs to a hashable value."""
     if isinstance(value, np.ndarray):
-        return ("nd", value.shape,
-                hashlib.sha1(value.tobytes()).hexdigest())
+        return ("nd", value.shape, hashlib.sha1(value.tobytes()).hexdigest())
     if isinstance(value, dict):
-        return tuple(sorted((str(k), _stable_value(v))
-                            for k, v in value.items()))
+        return tuple(sorted((str(k), _stable_value(v)) for k, v in value.items()))
     if isinstance(value, (list, tuple)):
         return tuple(_stable_value(v) for v in value)
     return repr(value)
@@ -89,18 +98,22 @@ STEP_DT = 1.0
 
 class TrajectoryChecker:
     """ASP-based trajectory safety checker.
-    
+
     Loads the 63-rule ASP traffic rule catalog and checks vehicle
     trajectories for violations across 15 rule categories.
-    
+
     Attributes:
         rules_dir: Path to directory containing .lp rule files
         max_agent_range_m: Cull radius for tracked agents
     """
-    
-    def __init__(self, rules_dir: str = "rules",
-                 max_agent_range_m: float = 150.0,
-                 timeout_s: Optional[float] = None):
+
+    def __init__(
+        self,
+        rules_dir: str = "rules",
+        max_agent_range_m: float = 150.0,
+        timeout_s: Optional[float] = None,
+        profile: bool = False,
+    ):
         """Initialize the checker.
 
         Args:
@@ -113,6 +126,11 @@ class TrajectoryChecker:
                 SOLVER_TIMEOUT_RULE sentinel so callers never treat a
                 timed-out solve as safe. None (default) preserves the
                 unbounded behavior and frozen artifacts.
+            profile: S34 Phase 0: record per-check timing spans in
+                `last_profile` (parse_load/build_facts/ground/solve/
+                shown_scan, n_facts, n_shown). Off by default; all
+                timing calls are guarded so the default path is
+                unchanged.
 
         Raises:
             FileNotFoundError: If rules_dir doesn't exist
@@ -121,6 +139,8 @@ class TrajectoryChecker:
         self.rules_dir = Path(rules_dir)
         self.max_agent_range_m = max_agent_range_m
         self.timeout_s = timeout_s
+        self.profile = bool(profile)
+        self.last_profile: Dict = {}
 
         if not self.rules_dir.exists():
             raise FileNotFoundError(f"Rules directory not found: {rules_dir}")
@@ -129,6 +149,12 @@ class TrajectoryChecker:
         # per check costs ~70ms of parsing; a single cached blob parses
         # in ~5ms.
         self._program_blob = self._build_blob()
+        # S32: context-gated catalog variants. Families whose every
+        # body depends on context facts that are absent from the call
+        # are provably vacuous; omitting them saves grounding time.
+        # The full blob remains the fallback (and is used whenever
+        # `extras` injects raw ASP, since that can define any fact).
+        self._blob_cache = {}
 
         # D7: one-entry content-keyed caches for loop-invariant facts.
         # The corrector re-checks with the same map and background
@@ -137,16 +163,22 @@ class TrajectoryChecker:
         self._map_facts_cache_text = ""
         self._agent_lane_key: Optional[str] = None
         self._agent_lane_cache_text = ""
-    
-    def _build_blob(self) -> Optional[str]:
+
+        # S34 Phase 1: one content-keyed LaneIndex per map content.
+        self._lane_index_key: Optional[str] = None
+        self._lane_index: Optional[LaneIndex] = None
+
+    def _build_blob(self, exclude=frozenset()) -> Optional[str]:
         """Concatenate the catalog into one program string.
 
         Include order follows basic.lp's #include directives, then
         basic.lp's own trailing body (total_violations/safe) is
         appended so the blob matches full basic.lp grounding exactly.
+        `exclude` drops named rule files for context-gated variants.
         Returns None when basic.lp is absent (per-file fallback used).
         """
         import re
+
         basic_file = self.rules_dir / "basic.lp"
         if not basic_file.exists():
             return None
@@ -155,6 +187,8 @@ class TrajectoryChecker:
         for line in basic_file.read_text().splitlines():
             m = re.match(r'\s*#include\s+"([^"]+)"', line)
             if m:
+                if m.group(1) in exclude:
+                    continue
                 inc = self.rules_dir / m.group(1)
                 if inc.exists():
                     parts.append(inc.read_text())
@@ -164,14 +198,72 @@ class TrajectoryChecker:
         blob = "\n".join(parts)
         return blob if blob.strip() else None
 
-    def _load_rules_to(self, ctrl):
-        """Load all ASP rules into a given Control instance.
+    @staticmethod
+    def _context_exclusions(
+        map_data: Optional[Dict],
+        traffic_lights: Optional[Dict],
+        zones: Optional[List[Dict]],
+        pedestrians: Optional[List[Dict]],
+        weather: Optional[Dict],
+        ego_intent: Optional[Dict],
+        extras: Optional[Dict],
+    ) -> frozenset:
+        """Rule files that are provably vacuous for this context (S32).
+
+        Only families whose *every* violation/constraint body requires
+        one of the absent context fact groups are dropped. Anything
+        that can be named by `extras` disables subsetting entirely
+        (raw ASP may define any predicate), and emergency/
+        intersection_behavior keep their map/light/intent gates.
+        """
+        if extras:
+            return frozenset()
+        drop = set()
+        if not weather:
+            drop.add("environmental.lp")
+        if not traffic_lights:
+            drop.add("traffic_control.lp")
+        if not ego_intent:
+            drop.add("turning_rules.lp")
+            drop.add("overtaking.lp")
+        has_fixed_obstacles = bool(map_data and map_data.get("fixed_obstacles"))
+        if not zones and not has_fixed_obstacles:
+            drop.add("emergency.lp")
+        if not (traffic_lights or ego_intent or pedestrians):
+            drop.add("intersection_behavior.lp")
+        return frozenset(drop)
+
+    def _blob_for(self, exclusions: frozenset) -> Optional[str]:
+        """Return the cached catalog blob for this context (S32)."""
+        if not exclusions:
+            return self._program_blob
+        if exclusions not in self._blob_cache:
+            self._blob_cache[exclusions] = self._build_blob(exclude=exclusions)
+        return self._blob_cache[exclusions]
+
+    def lane_index_for(self, map_data: Optional[Dict]) -> Optional[LaneIndex]:
+        """Return the content-keyed LaneIndex for this map (S34)."""
+        if not map_data:
+            return None
+        key = LaneIndex.content_key(map_data)
+        if key != self._lane_index_key:
+            self._lane_index = LaneIndex(map_data)
+            self._lane_index_key = key
+        return self._lane_index
+
+    def _load_rules_to(self, ctrl, blob: Optional[str] = None):
+        """Load ASP rules into a given Control instance.
+
+        `blob` is the context-selected catalog (S32); None falls back
+        to the full pre-concatenated blob or per-file loading.
 
         Raises:
             RuntimeError: If no .lp files found
         """
-        if self._program_blob is not None:
-            ctrl.add("base", [], self._program_blob)
+        if blob is None:
+            blob = self._program_blob
+        if blob is not None:
+            ctrl.add("base", [], blob)
             return
 
         lp_files = list(self.rules_dir.glob("*.lp"))
@@ -180,9 +272,9 @@ class TrajectoryChecker:
             raise RuntimeError(f"No .lp files found in {self.rules_dir}")
 
         for rule_file in lp_files:
-            with open(rule_file, 'r') as f:
+            with open(rule_file, "r") as f:
                 ctrl.add("base", [], f.read())
-    
+
     def check(
         self,
         trajectory: np.ndarray,
@@ -198,7 +290,7 @@ class TrajectoryChecker:
         include_constraints: bool = False,
     ) -> tuple:
         """Check trajectory against all 63 traffic rules.
-        
+
         Args:
             trajectory: Vehicle trajectory, shape (T, 2), T <= 6, meters
             other_vehicles: List of other vehicle trajectories, each (T, 2)
@@ -209,7 +301,7 @@ class TrajectoryChecker:
             weather: Weather/environmental context dict
             ego_intent: Ego vehicle intent (turns, maneuvers, lane changes)
             extras: Additional ASP facts (custom per-scenario data)
-                
+
         Returns:
             Tuple of (is_safe, violations) where violations is a list of dicts:
                 {'rule': str, 'vehicle': str, 'time': int}
@@ -258,26 +350,75 @@ class TrajectoryChecker:
 
         # Create a fresh Control instance for each check; fact builders
         # write into a batcher flushed once before grounding (P-8).
+        # S32: drop provably-vacuous rule families for this context and
+        # load the matching cached catalog blob (full blob when extras
+        # is present or a family has any context that can make it fire).
+        exclusions = self._context_exclusions(
+            map_data,
+            traffic_lights,
+            zones,
+            pedestrians,
+            weather,
+            ego_intent,
+            extras,
+        )
+        profile: Dict[str, float] = {}
+        t_mark = time.perf_counter() if self.profile else 0.0
         ctrl = clingo.Control(["--warn=none"])
-        self._load_rules_to(ctrl)
-        facts = _FactBatcher(ctrl)
+        self._load_rules_to(ctrl, self._blob_for(exclusions))
+        if self.profile:
+            profile["parse_load"] = (time.perf_counter() - t_mark) * 1000.0
+            t_mark = time.perf_counter()
+        facts = _FactBatcher(ctrl, count_facts=self.profile)
         self._build_context_facts(
-            facts, trajectory, other_vehicles, map_data, traffic_lights,
-            zones, pedestrians, weather, ego_intent, extras)
+            facts,
+            trajectory,
+            other_vehicles,
+            map_data,
+            traffic_lights,
+            zones,
+            pedestrians,
+            weather,
+            ego_intent,
+            extras,
+        )
         facts.flush()
+        if self.profile:
+            profile["build_facts"] = (time.perf_counter() - t_mark) * 1000.0
+            profile["n_facts"] = int(facts.count)
+            t_mark = time.perf_counter()
         ctrl.ground([("base", [])])
+        if self.profile:
+            profile["ground"] = (time.perf_counter() - t_mark) * 1000.0
+            t_mark = time.perf_counter()
 
-        violations, constraints = self._solve(
-            ctrl, include_internal, include_constraints)
+        violations, constraints, solve_stats = self._solve(
+            ctrl, include_internal, include_constraints, profile=bool(profile)
+        )
+        if self.profile:
+            shown_ms = float(solve_stats.get("shown_scan", 0.0))
+            # `solve` excludes the shown-atom scan so the spans are
+            # additive (solve + shown_scan = total solve wall time).
+            profile["solve"] = max(
+                0.0, (time.perf_counter() - t_mark) * 1000.0 - shown_ms
+            )
+            profile["shown_scan"] = shown_ms
+            profile["n_shown"] = int(solve_stats.get("n_shown", 0))
+            self.last_profile = profile
         # Warnings (R2.5 advisory) and internal arbitration atoms are
         # reported but never count toward unsafe; only
         # violation/hazard/insufficient atoms do.
-        hard = [v for v in violations
-                if v.get("type", "violation") in
-                ("violation", "hazard", "insufficient")]
+        hard = [
+            v
+            for v in violations
+            if v.get("type", "violation") in ("violation", "hazard", "insufficient")
+        ]
         if include_constraints:
-            return (len(hard) == 0, violations,
-                    TrajectoryChecker._group_constraints(constraints))
+            return (
+                len(hard) == 0,
+                violations,
+                TrajectoryChecker._group_constraints(constraints),
+            )
         return len(hard) == 0, violations
 
     def _validate_trajectory(self, trajectory: np.ndarray) -> None:
@@ -287,9 +428,7 @@ class TrajectoryChecker:
                 f"Expected trajectory shape (T, 2), got {trajectory.shape}"
             )
         if trajectory.shape[0] > 6:
-            raise ValueError(
-                f"Maximum 6 timesteps allowed, got {trajectory.shape[0]}"
-            )
+            raise ValueError(f"Maximum 6 timesteps allowed, got {trajectory.shape[0]}")
 
     def _build_context_facts(
         self,
@@ -318,32 +457,34 @@ class TrajectoryChecker:
         _extra_text = ""
         if extras:
             try:
-                _extra_text = " ".join(extras.get('facts', []))
+                _extra_text = " ".join(extras.get("facts", []))
             except (AttributeError, TypeError):
                 pass
         self._add_proximity_to(
-            facts, trajectory, other_vehicles,
-            want_longitudinal=bool(map_data and map_data.get('lanes')),
-            want_approaching='emergency_vehicle' in _extra_text,
-            want_rolling=bool((ego_intent or {}).get('lead_vehicle')))
+            facts,
+            trajectory,
+            other_vehicles,
+            want_longitudinal=bool(map_data and map_data.get("lanes")),
+            want_approaching="emergency_vehicle" in _extra_text,
+            want_rolling=bool((ego_intent or {}).get("lead_vehicle")),
+        )
 
         # Derived conflict facts for R6.3/R7.2/R8.1/R8.2/R10.3 (IF-2).
         self._add_derived_facts_to(
-            facts, trajectory, other_vehicles, map_data, ego_intent, extras)
+            facts, trajectory, other_vehicles, map_data, ego_intent, extras
+        )
 
         # Map facts (D7 content-keyed cache) and lane membership.
         if map_data:
             map_text = self._map_facts_text(map_data)
             if map_text:
                 facts.add("base", [], map_text)
-        if map_data and map_data.get('lanes'):
+        if map_data and map_data.get("lanes"):
             if other_vehicles:
-                agent_text = self._agent_lane_facts_text(
-                    other_vehicles, map_data)
+                agent_text = self._agent_lane_facts_text(other_vehicles, map_data)
                 if agent_text:
                     facts.add("base", [], agent_text)
-            self._add_lane_membership_to(
-                facts, {'ego': trajectory}, map_data)
+            self._add_lane_membership_to(facts, {"ego": trajectory}, map_data)
 
         # Context inputs, in the historical order.
         if traffic_lights:
@@ -360,24 +501,42 @@ class TrajectoryChecker:
             self._add_extras_to(facts, extras)
             # Only hand-written pos/4 facts need the axis-aligned
             # in_lane/3 fallback; array trajectories use in_lane_fact/3.
-            if 'pos(' in _extra_text:
+            if "pos(" in _extra_text:
                 facts.add("base", [], "use_asp_in_lane.")
 
-    def _solve(self, ctrl, include_internal: bool,
-               include_constraints: bool) -> Tuple[List[Dict], List[Dict]]:
+    def _solve(
+        self,
+        ctrl,
+        include_internal: bool,
+        include_constraints: bool,
+        profile: bool = False,
+    ) -> Tuple[List[Dict], List[Dict], Dict]:
         """Ground-complete solve; collect shown findings and constraints.
 
         A timeout appends the SOLVER_TIMEOUT_RULE sentinel so the caller
         can never treat a timed-out solve as safe. Only solve() is
         bounded; ground() is not.
+
+        With `profile=True`, returns a third element holding the shown-
+        atom scan time (`shown_scan`, ms) and `n_shown`; the default
+        path returns an empty dict.
         """
         violations: List[Dict] = []
         constraints: List[Dict] = []
+        stats: Dict = {}
+        shown_seconds = 0.0
+        n_shown = 0
 
         def on_model(model) -> None:
+            nonlocal shown_seconds, n_shown
             for atom in model.symbols(shown=True):
+                n_shown += 1
+                t_atom = time.perf_counter() if profile else 0.0
                 entry = TrajectoryChecker._shown_atom_to_dict(
-                    atom, include_internal, include_constraints)
+                    atom, include_internal, include_constraints
+                )
+                if profile:
+                    shown_seconds += time.perf_counter() - t_atom
                 if entry is not None:
                     if entry.get("type") == "constraint":
                         constraints.append(entry)
@@ -389,21 +548,27 @@ class TrajectoryChecker:
                 finished = handle.wait(float(self.timeout_s))
                 if not finished:
                     handle.cancel()
-                    violations.append({
-                        "rule": SOLVER_TIMEOUT_RULE,
-                        "vehicle": "ego",
-                        "time": 1,
-                        "type": "violation",
-                    })
+                    violations.append(
+                        {
+                            "rule": SOLVER_TIMEOUT_RULE,
+                            "vehicle": "ego",
+                            "time": 1,
+                            "type": "violation",
+                        }
+                    )
         else:
             ctrl.solve(on_model=on_model)
-        return violations, constraints
+        if profile:
+            stats["shown_scan"] = shown_seconds * 1000.0
+            stats["n_shown"] = n_shown
+        return violations, constraints, stats
 
     # === Fact addition methods ===
 
     @staticmethod
-    def _shown_atom_to_dict(atom, include_internal: bool,
-                            include_constraints: bool = False) -> Optional[Dict]:
+    def _shown_atom_to_dict(
+        atom, include_internal: bool, include_constraints: bool = False
+    ) -> Optional[Dict]:
         """Convert one shown answer-set atom to a finding dict (RQ-4).
 
         Returns None for atoms check() does not collect (internal
@@ -418,102 +583,169 @@ class TrajectoryChecker:
         def _num(arg, default=-1):
             return arg.number if hasattr(arg, "number") else default
 
-        if name in ("constraint_v_max", "constraint_v_min",
-                    "constraint_a_max"):
+        if name in ("constraint_v_max", "constraint_v_min", "constraint_a_max"):
             if not include_constraints:
                 return None
             if len(args) == 3:
-                return {"rule": name, "vehicle": str(args[0]),
-                        "time": args[1].number, "limit": args[2].number,
-                        "type": "constraint"}
+                return {
+                    "rule": name,
+                    "vehicle": str(args[0]),
+                    "time": args[1].number,
+                    "limit": args[2].number,
+                    "type": "constraint",
+                }
             return None
         if name in ("constraint_x_bounds", "constraint_y_bounds"):
             if not include_constraints:
                 return None
             if len(args) == 4:
-                return {"rule": name, "vehicle": str(args[0]),
-                        "time": args[1].number, "min": args[2].number,
-                        "max": args[3].number, "type": "constraint"}
+                return {
+                    "rule": name,
+                    "vehicle": str(args[0]),
+                    "time": args[1].number,
+                    "min": args[2].number,
+                    "max": args[3].number,
+                    "type": "constraint",
+                }
             return None
-        if name in ("constraint_x_bounds_range",
-                    "constraint_y_bounds_range"):
+        if name in ("constraint_x_bounds_range", "constraint_y_bounds_range"):
             if not include_constraints:
                 return None
             if len(args) == 5:
-                return {"rule": name, "vehicle": str(args[0]),
-                        "t0": args[1].number, "t1": args[2].number,
-                        "min": args[3].number, "max": args[4].number,
-                        "type": "constraint"}
+                return {
+                    "rule": name,
+                    "vehicle": str(args[0]),
+                    "t0": args[1].number,
+                    "t1": args[2].number,
+                    "min": args[3].number,
+                    "max": args[4].number,
+                    "type": "constraint",
+                }
             return None
         if name == "constraint_lane_center":
             if not include_constraints:
                 return None
             if len(args) == 3:
-                return {"rule": name, "vehicle": str(args[0]),
-                        "time": args[1].number, "y": args[2].number,
-                        "type": "constraint"}
+                return {
+                    "rule": name,
+                    "vehicle": str(args[0]),
+                    "time": args[1].number,
+                    "y": args[2].number,
+                    "type": "constraint",
+                }
             return None
 
         if name == "violation":
             if len(args) == 3:
-                return {"rule": str(args[0]), "vehicle": str(args[1]),
-                        "time": args[2].number}
+                return {
+                    "rule": str(args[0]),
+                    "vehicle": str(args[1]),
+                    "time": args[2].number,
+                }
             if len(args) == 4:
-                return {"rule": str(args[0]), "vehicle": str(args[1]),
-                        "vehicle2": str(args[2]), "time": args[3].number}
-            return {"rule": str(args[0]) if args else "violation",
-                    "vehicle": str(args[1]) if len(args) > 1 else "ego",
-                    "time": _num(args[-1]) if args else -1,
-                    "type": "violation", "arity": len(args)}
+                return {
+                    "rule": str(args[0]),
+                    "vehicle": str(args[1]),
+                    "vehicle2": str(args[2]),
+                    "time": args[3].number,
+                }
+            return {
+                "rule": str(args[0]) if args else "violation",
+                "vehicle": str(args[1]) if len(args) > 1 else "ego",
+                "time": _num(args[-1]) if args else -1,
+                "type": "violation",
+                "arity": len(args),
+            }
         if name == "hazard":
             if len(args) == 3:
-                return {"rule": str(args[0]), "vehicle": str(args[1]),
-                        "time": args[2].number, "type": "hazard"}
+                return {
+                    "rule": str(args[0]),
+                    "vehicle": str(args[1]),
+                    "time": args[2].number,
+                    "type": "hazard",
+                }
             if len(args) == 4:
-                return {"rule": str(args[0]), "vehicle": str(args[1]),
-                        "vehicle2": str(args[2]), "time": args[3].number,
-                        "type": "hazard"}
-            return {"rule": str(args[0]) if args else "hazard",
-                    "vehicle": str(args[1]) if len(args) > 1 else "ego",
-                    "time": _num(args[-1]) if args else -1,
-                    "type": "hazard", "arity": len(args)}
+                return {
+                    "rule": str(args[0]),
+                    "vehicle": str(args[1]),
+                    "vehicle2": str(args[2]),
+                    "time": args[3].number,
+                    "type": "hazard",
+                }
+            return {
+                "rule": str(args[0]) if args else "hazard",
+                "vehicle": str(args[1]) if len(args) > 1 else "ego",
+                "time": _num(args[-1]) if args else -1,
+                "type": "hazard",
+                "arity": len(args),
+            }
         if name == "warning":
             if len(args) == 3:
-                return {"rule": str(args[0]), "vehicle": str(args[1]),
-                        "time": args[2].number, "type": "warning"}
-            return {"rule": str(args[0]) if args else "warning",
-                    "vehicle": str(args[1]) if len(args) > 1 else "ego",
-                    "time": _num(args[-1]) if args else -1,
-                    "type": "warning", "arity": len(args)}
+                return {
+                    "rule": str(args[0]),
+                    "vehicle": str(args[1]),
+                    "time": args[2].number,
+                    "type": "warning",
+                }
+            return {
+                "rule": str(args[0]) if args else "warning",
+                "vehicle": str(args[1]) if len(args) > 1 else "ego",
+                "time": _num(args[-1]) if args else -1,
+                "type": "warning",
+                "arity": len(args),
+            }
         if name == "insufficient":
             if len(args) == 4:
-                return {"rule": str(args[0]), "vehicle": str(args[1]),
-                        "hazard": str(args[2]), "time": args[3].number,
-                        "type": "insufficient"}
-            return {"rule": str(args[0]) if args else "insufficient",
-                    "vehicle": str(args[1]) if len(args) > 1 else "ego",
-                    "hazard": str(args[2]) if len(args) > 2 else "",
-                    "time": _num(args[-1]) if args else -1,
-                    "type": "insufficient", "arity": len(args)}
+                return {
+                    "rule": str(args[0]),
+                    "vehicle": str(args[1]),
+                    "hazard": str(args[2]),
+                    "time": args[3].number,
+                    "type": "insufficient",
+                }
+            return {
+                "rule": str(args[0]) if args else "insufficient",
+                "vehicle": str(args[1]) if len(args) > 1 else "ego",
+                "hazard": str(args[2]) if len(args) > 2 else "",
+                "time": _num(args[-1]) if args else -1,
+                "type": "insufficient",
+                "arity": len(args),
+            }
         if not include_internal:
             return None
         if name == "ttc_band" and len(args) == 4:
-            return {"rule": "ttc_band", "vehicle": str(args[0]),
-                    "vehicle2": str(args[1]), "time": args[2].number,
-                    "band": str(args[3]), "type": "ttc"}
+            return {
+                "rule": "ttc_band",
+                "vehicle": str(args[0]),
+                "vehicle2": str(args[1]),
+                "time": args[2].number,
+                "band": str(args[3]),
+                "type": "ttc",
+            }
         if name == "threat_level" and len(args) == 3:
-            return {"rule": "threat_level", "vehicle": str(args[0]),
-                    "time": args[1].number, "level": str(args[2]),
-                    "type": "threat"}
+            return {
+                "rule": "threat_level",
+                "vehicle": str(args[0]),
+                "time": args[1].number,
+                "level": str(args[2]),
+                "type": "threat",
+            }
         if name == "comfort_score" and len(args) == 2:
-            return {"rule": "comfort_score", "vehicle": str(args[0]),
-                    "score": args[1].number, "type": "comfort"}
+            return {
+                "rule": "comfort_score",
+                "vehicle": str(args[0]),
+                "score": args[1].number,
+                "type": "comfort",
+            }
         if name == "future_violation" and len(args) == 2:
-            return {"rule": "future_violation", "vehicle": str(args[0]),
-                    "time": args[1].number, "type": "future"}
+            return {
+                "rule": "future_violation",
+                "vehicle": str(args[0]),
+                "time": args[1].number,
+                "type": "future",
+            }
         if name == "any_violation":
-            return {"rule": "any_violation", "vehicle": "ego",
-                    "type": "any"}
+            return {"rule": "any_violation", "vehicle": "ego", "type": "any"}
         return None
 
     @staticmethod
@@ -529,29 +761,33 @@ class TrajectoryChecker:
         entries are dropped (no rule emits them today).
         """
         grouped: Dict[str, list] = {
-            'v_max': [], 'v_min': [], 'x_bounds': [], 'y_bounds': [],
-            'x_bounds_range': [], 'y_bounds_range': [],
-            'a_max': [], 'lane_center': [],
+            "v_max": [],
+            "v_min": [],
+            "x_bounds": [],
+            "y_bounds": [],
+            "x_bounds_range": [],
+            "y_bounds_range": [],
+            "a_max": [],
+            "lane_center": [],
         }
         for e in entries:
             if e.get("vehicle") != "ego":
                 continue
             rule = e.get("rule", "")
             t = e.get("time", -1)
-            if rule in ("constraint_v_max", "constraint_v_min",
-                        "constraint_a_max"):
+            if rule in ("constraint_v_max", "constraint_v_min", "constraint_a_max"):
                 key = rule[len("constraint_"):]
                 grouped[key].append((t, e.get("limit", 0)))
             elif rule in ("constraint_x_bounds", "constraint_y_bounds"):
                 key = rule[len("constraint_"):]
                 grouped[key].append((t, e.get("min", 0), e.get("max", 0)))
-            elif rule in ("constraint_x_bounds_range",
-                          "constraint_y_bounds_range"):
+            elif rule in ("constraint_x_bounds_range", "constraint_y_bounds_range"):
                 key = rule[len("constraint_"):]
-                grouped[key].append((e.get("t0", 0), e.get("t1", 0),
-                                    e.get("min", 0), e.get("max", 0)))
+                grouped[key].append(
+                    (e.get("t0", 0), e.get("t1", 0), e.get("min", 0), e.get("max", 0))
+                )
             elif rule == "constraint_lane_center":
-                grouped['lane_center'].append((t, e.get("y", 0)))
+                grouped["lane_center"].append((t, e.get("y", 0)))
         return grouped
 
     def _cull_agents(
@@ -561,12 +797,12 @@ class TrajectoryChecker:
     ) -> List[np.ndarray]:
         """Keep agents within range or closing into range (RQ-4 split)."""
         import math
+
         kept = []
         for veh in other_vehicles:
             try:
                 veh_arr = np.asarray(veh, dtype=float)
-                if veh_arr.ndim != 2 or veh_arr.shape[1] != 2 \
-                        or veh_arr.shape[0] == 0:
+                if veh_arr.ndim != 2 or veh_arr.shape[1] != 2 or veh_arr.shape[0] == 0:
                     continue
                 n = min(len(trajectory), len(veh_arr))
                 dx = float(trajectory[0, 0] - veh_arr[0, 0])
@@ -579,8 +815,7 @@ class TrajectoryChecker:
                 ey = float(trajectory[n - 1, 1] - veh_arr[n - 1, 1])
                 d_end = math.hypot(ex, ey)
                 closing = max(0.0, (d0 - d_end) / max(1, n - 1))
-                if closing > 0 and d0 - closing * 6.0 \
-                        <= self.max_agent_range_m:
+                if closing > 0 and d0 - closing * 6.0 <= self.max_agent_range_m:
                     kept.append(veh)
             except (IndexError, ValueError, TypeError):
                 continue
@@ -591,10 +826,9 @@ class TrajectoryChecker:
         for t, (x, y) in enumerate(trajectory):
             x_scaled = int(round(x * SCALE_FACTOR))
             y_scaled = int(round(y * SCALE_FACTOR))
-            ctrl.add("base", [],
-                f"pos({vehicle_id}, {t}, {x_scaled}, {y_scaled}).")
+            ctrl.add("base", [], f"pos({vehicle_id}, {t}, {x_scaled}, {y_scaled}).")
         ctrl.add("base", [], f"vehicle({vehicle_id}).")
-    
+
     def _map_facts_text(self, map_data: Dict) -> str:
         """Return cached map fact strings (D7; content-keyed)."""
         key = _stable_hash(map_data)
@@ -605,8 +839,9 @@ class TrajectoryChecker:
             self._map_facts_cache_text = "\n".join(collector.lines)
         return self._map_facts_cache_text
 
-    def _agent_lane_facts_text(self, other_vehicles: List[np.ndarray],
-                               map_data: Dict) -> str:
+    def _agent_lane_facts_text(
+        self, other_vehicles: List[np.ndarray], map_data: Dict
+    ) -> str:
         """Return cached background-agent lane facts (D7).
 
         Ego membership stays variant and is computed separately. The
@@ -616,8 +851,7 @@ class TrajectoryChecker:
         key = _stable_hash((map_data, other_vehicles))
         if key != self._agent_lane_key:
             collector = _FactCollector()
-            vehtraj = {f"vehicle_{i}": veh
-                       for i, veh in enumerate(other_vehicles)}
+            vehtraj = {f"vehicle_{i}": veh for i, veh in enumerate(other_vehicles)}
             self._add_lane_membership_to(collector, vehtraj, map_data)
             self._agent_lane_key = key
             self._agent_lane_cache_text = "\n".join(collector.lines)
@@ -625,7 +859,7 @@ class TrajectoryChecker:
 
     def _add_map_data_to(self, ctrl, map_data: Dict):
         """Add lane geometry and metadata as ASP facts.
-        
+
         Expected map_data structure:
         {
             'lanes': {
@@ -657,128 +891,128 @@ class TrajectoryChecker:
         }
         """
         # Lane geometry
-        for lane_id, segments in map_data.get('lanes', {}).items():
+        for lane_id, segments in map_data.get("lanes", {}).items():
             for seg in segments:
-                x1 = int(round(seg['x1'] * SCALE_FACTOR))
-                y1 = int(round(seg['y1'] * SCALE_FACTOR))
-                x2 = int(round(seg['x2'] * SCALE_FACTOR))
-                y2 = int(round(seg['y2'] * SCALE_FACTOR))
-                ctrl.add("base", [],
-                    f"lane({lane_id}, {x1}, {y1}, {x2}, {y2}).")
-        
+                x1 = int(round(seg["x1"] * SCALE_FACTOR))
+                y1 = int(round(seg["y1"] * SCALE_FACTOR))
+                x2 = int(round(seg["x2"] * SCALE_FACTOR))
+                y2 = int(round(seg["y2"] * SCALE_FACTOR))
+                ctrl.add("base", [], f"lane({lane_id}, {x1}, {y1}, {x2}, {y2}).")
+
         # Intersections
-        for iid, state in map_data.get('intersections', {}).items():
-            x = int(round(state['x'] * SCALE_FACTOR))
-            y = int(round(state['y'] * SCALE_FACTOR))
-            r = int(round(state['radius'] * SCALE_FACTOR))
+        for iid, state in map_data.get("intersections", {}).items():
+            x = int(round(state["x"] * SCALE_FACTOR))
+            y = int(round(state["y"] * SCALE_FACTOR))
+            r = int(round(state["radius"] * SCALE_FACTOR))
             ctrl.add("base", [], f"intersection({iid}, {x}, {y}, {r}).")
-        
+
         # Lane widths
-        for lid, w in map_data.get('lane_width', {}).items():
+        for lid, w in map_data.get("lane_width", {}).items():
             w_scaled = int(round(w * SCALE_FACTOR))
             ctrl.add("base", [], f"lane_width({lid}, {w_scaled}).")
-        
+
         # Lane directions
-        for lid, d in map_data.get('lane_direction', {}).items():
+        for lid, d in map_data.get("lane_direction", {}).items():
             dx = int(round(d[0] * SCALE_FACTOR))
             dy = int(round(d[1] * SCALE_FACTOR))
             ctrl.add("base", [], f"lane_direction({lid}, {dx}, {dy}).")
-        
+
         # Road types
-        for lid, rt in map_data.get('road_type', {}).items():
+        for lid, rt in map_data.get("road_type", {}).items():
             ctrl.add("base", [], f"road_type({lid}, {rt}).")
-        
+
         # Speed limits: m/s -> cm/timestep (linear; rules square at
         # comparison time since speed/3 is squared speed).
-        for lid, lim in map_data.get('speed_limit', {}).items():
+        for lid, lim in map_data.get("speed_limit", {}).items():
             lim_scaled = int(round(lim * SCALE_FACTOR))
             ctrl.add("base", [], f"speed_limit({lid}, {lim_scaled}).")
-        
+
         # Minimum speed limits (m/s -> cm/timestep, linear)
-        for lid, lim in map_data.get('min_speed_limit', {}).items():
+        for lid, lim in map_data.get("min_speed_limit", {}).items():
             lim_scaled = int(round(lim * SCALE_FACTOR))
             ctrl.add("base", [], f"min_speed_limit({lid}, {lim_scaled}).")
-        
+
         # Lane boundaries (solid/dashed)
-        for boundary in map_data.get('lane_boundary', []):
-            ctrl.add("base", [],
-                f"lane_boundary({boundary[0]}, {boundary[1]}, {boundary[2]}).")
-        
+        for boundary in map_data.get("lane_boundary", []):
+            ctrl.add(
+                "base",
+                [],
+                f"lane_boundary({boundary[0]}, {boundary[1]}, {boundary[2]}).",
+            )
+
         # Lane restrictions (HOV, bus-only)
-        for lid, info in map_data.get('lane_restriction', {}).items():
-            ctrl.add("base", [],
-                f"lane_restriction({lid}, {info[0]}, {info[1]}, {info[2]}).")
-        
+        for lid, info in map_data.get("lane_restriction", {}).items():
+            ctrl.add(
+                "base", [], f"lane_restriction({lid}, {info[0]}, {info[1]}, {info[2]})."
+            )
+
         # Lane types
-        for lid, lt in map_data.get('lane_type', {}).items():
+        for lid, lt in map_data.get("lane_type", {}).items():
             ctrl.add("base", [], f"lane_type({lid}, {lt}).")
-        
+
         # No U-turn lanes
-        for lid in map_data.get('no_u_turn', []):
+        for lid in map_data.get("no_u_turn", []):
             ctrl.add("base", [], f"no_u_turn({lid}).")
-        
+
         # No turn on red
-        for iid, dirs in map_data.get('no_turn_on_red', {}).items():
+        for iid, dirs in map_data.get("no_turn_on_red", {}).items():
             for d in dirs:
                 ctrl.add("base", [], f"no_turn_on_red({iid}, {d}).")
-        
+
         # Controls approach
-        for iid, lid in map_data.get('controls_approach', {}).items():
+        for iid, lid in map_data.get("controls_approach", {}).items():
             ctrl.add("base", [], f"controls_approach({iid}, {lid}).")
-        
+
         # Crosswalks
-        for cw in map_data.get('crosswalks', []):
-            x1 = int(round(cw['x1'] * SCALE_FACTOR))
-            y1 = int(round(cw['y1'] * SCALE_FACTOR))
-            x2 = int(round(cw['x2'] * SCALE_FACTOR))
-            y2 = int(round(cw['y2'] * SCALE_FACTOR))
-            ctrl.add("base", [],
-                f"crosswalk({cw['id']}, {x1}, {y1}, {x2}, {y2}).")
-        
+        for cw in map_data.get("crosswalks", []):
+            x1 = int(round(cw["x1"] * SCALE_FACTOR))
+            y1 = int(round(cw["y1"] * SCALE_FACTOR))
+            x2 = int(round(cw["x2"] * SCALE_FACTOR))
+            y2 = int(round(cw["y2"] * SCALE_FACTOR))
+            ctrl.add("base", [], f"crosswalk({cw['id']}, {x1}, {y1}, {x2}, {y2}).")
+
         # Sidewalks
-        for sw in map_data.get('sidewalks', []):
-            x1 = int(round(sw['x1'] * SCALE_FACTOR))
-            y1 = int(round(sw['y1'] * SCALE_FACTOR))
-            x2 = int(round(sw['x2'] * SCALE_FACTOR))
-            y2 = int(round(sw['y2'] * SCALE_FACTOR))
-            ctrl.add("base", [],
-                f"sidewalk({sw['id']}, {x1}, {y1}, {x2}, {y2}).")
-        
+        for sw in map_data.get("sidewalks", []):
+            x1 = int(round(sw["x1"] * SCALE_FACTOR))
+            y1 = int(round(sw["y1"] * SCALE_FACTOR))
+            x2 = int(round(sw["x2"] * SCALE_FACTOR))
+            y2 = int(round(sw["y2"] * SCALE_FACTOR))
+            ctrl.add("base", [], f"sidewalk({sw['id']}, {x1}, {y1}, {x2}, {y2}).")
+
         # Fixed obstacles
-        for obs in map_data.get('fixed_obstacles', []):
-            x1 = int(round(obs['x1'] * SCALE_FACTOR))
-            y1 = int(round(obs['y1'] * SCALE_FACTOR))
-            x2 = int(round(obs['x2'] * SCALE_FACTOR))
-            y2 = int(round(obs['y2'] * SCALE_FACTOR))
-            ctrl.add("base", [],
-                f"fixed_obstacle({obs['id']}, {x1}, {y1}, {x2}, {y2}).")
-        
+        for obs in map_data.get("fixed_obstacles", []):
+            x1 = int(round(obs["x1"] * SCALE_FACTOR))
+            y1 = int(round(obs["y1"] * SCALE_FACTOR))
+            x2 = int(round(obs["x2"] * SCALE_FACTOR))
+            y2 = int(round(obs["y2"] * SCALE_FACTOR))
+            ctrl.add(
+                "base", [], f"fixed_obstacle({obs['id']}, {x1}, {y1}, {x2}, {y2})."
+            )
+
         # No-passing zones
-        for z in map_data.get('no_passing_zones', []):
-            x1 = int(round(z['x1'] * SCALE_FACTOR))
-            y1 = int(round(z['y1'] * SCALE_FACTOR))
-            x2 = int(round(z['x2'] * SCALE_FACTOR))
-            y2 = int(round(z['y2'] * SCALE_FACTOR))
-            ctrl.add("base", [],
-                f"no_passing_zone({z['id']}, {x1}, {y1}, {x2}, {y2}).")
-        
+        for z in map_data.get("no_passing_zones", []):
+            x1 = int(round(z["x1"] * SCALE_FACTOR))
+            y1 = int(round(z["y1"] * SCALE_FACTOR))
+            x2 = int(round(z["x2"] * SCALE_FACTOR))
+            y2 = int(round(z["y2"] * SCALE_FACTOR))
+            ctrl.add("base", [], f"no_passing_zone({z['id']}, {x1}, {y1}, {x2}, {y2}).")
+
         # Merge lanes
-        for lid, info in map_data.get('merge_lanes', {}).items():
-            ep = int(round(info['end_point'] * SCALE_FACTOR))
+        for lid, info in map_data.get("merge_lanes", {}).items():
+            ep = int(round(info["end_point"] * SCALE_FACTOR))
             ctrl.add("base", [], f"merge_lane({lid}, {ep}).")
 
         # Conflict points for multi-way priority (R15.1). Radius comes
         # from helpers (conflict_zone/4 defaults to 1000 cm).
-        for cp in map_data.get('conflict_points', []):
-            x = int(round(cp['x'] * SCALE_FACTOR))
-            y = int(round(cp['y'] * SCALE_FACTOR))
-            ctrl.add("base", [],
-                f"conflict_point({cp['id']}, {x}, {y}).")
+        for cp in map_data.get("conflict_points", []):
+            x = int(round(cp["x"] * SCALE_FACTOR))
+            y = int(round(cp["y"] * SCALE_FACTOR))
+            ctrl.add("base", [], f"conflict_point({cp['id']}, {x}, {y}).")
 
         # Oncoming lanes per intersection for left-turn checks (R7.2).
-        for lid, iid in map_data.get('oncoming_lanes', {}).items():
+        for lid, iid in map_data.get("oncoming_lanes", {}).items():
             ctrl.add("base", [], f"oncoming_lane({lid}, {iid}).")
-    
+
     def _add_traffic_lights_to(self, ctrl, lights: Dict):
         """Add traffic light states as ASP facts.
 
@@ -790,29 +1024,34 @@ class TrajectoryChecker:
         causes both false positives and false negatives.
         """
         for intersection_id, state in lights.items():
-            times = list(state.get('times', []))
-            if 'time' in state:
-                times.append(state['time'])
+            times = list(state.get("times", []))
+            if "time" in state:
+                times.append(state["time"])
             for t in times:
-                ctrl.add("base", [],
-                    f"light_state({intersection_id}, {state['color']}, {t}).")
-            if 'x' in state and 'y' in state and 'radius' in state:
-                x = int(round(state['x'] * SCALE_FACTOR))
-                y = int(round(state['y'] * SCALE_FACTOR))
-                r = int(round(state['radius'] * SCALE_FACTOR))
-                ctrl.add("base", [],
-                    f"intersection({intersection_id}, {x}, {y}, {r}).")
+                ctrl.add(
+                    "base",
+                    [],
+                    f"light_state({intersection_id}, {state['color']}, {t}).",
+                )
+            if "x" in state and "y" in state and "radius" in state:
+                x = int(round(state["x"] * SCALE_FACTOR))
+                y = int(round(state["y"] * SCALE_FACTOR))
+                r = int(round(state["radius"] * SCALE_FACTOR))
+                ctrl.add("base", [], f"intersection({intersection_id}, {x}, {y}, {r}).")
             # Directional arrow states (one per listed timestep)
-            if 'arrows' in state:
-                for direction, arrow_color in state['arrows'].items():
+            if "arrows" in state:
+                for direction, arrow_color in state["arrows"].items():
                     for t in times:
-                        ctrl.add("base", [],
+                        ctrl.add(
+                            "base",
+                            [],
                             f"light_state({intersection_id}, arrow_{arrow_color}, "
-                            f"{direction}, {t}).")
-    
+                            f"{direction}, {t}).",
+                        )
+
     def _add_zones_to(self, ctrl, zones: List[Dict]):
         """Add zone facts for school/construction/variable speed zones.
-        
+
         Each zone dict:
         {
             'id': str,
@@ -832,48 +1071,50 @@ class TrajectoryChecker:
         than T=0 only.
         """
         for zone in zones:
-            zid = zone['id']
-            x1 = int(round(zone['x1'] * SCALE_FACTOR))
-            y1 = int(round(zone['y1'] * SCALE_FACTOR))
-            x2 = int(round(zone['x2'] * SCALE_FACTOR))
-            y2 = int(round(zone['y2'] * SCALE_FACTOR))
-            ztype = zone['type']
-            ctrl.add("base", [],
-                f"zone({zid}, {x1}, {y1}, {x2}, {y2}, {ztype}).")
-            if zone.get('active', False):
-                active_times = zone.get('active_times', list(range(6)))
+            zid = zone["id"]
+            x1 = int(round(zone["x1"] * SCALE_FACTOR))
+            y1 = int(round(zone["y1"] * SCALE_FACTOR))
+            x2 = int(round(zone["x2"] * SCALE_FACTOR))
+            y2 = int(round(zone["y2"] * SCALE_FACTOR))
+            ztype = zone["type"]
+            ctrl.add("base", [], f"zone({zid}, {x1}, {y1}, {x2}, {y2}, {ztype}).")
+            if zone.get("active", False):
+                active_times = zone.get("active_times", list(range(6)))
                 for t in active_times:
                     ctrl.add("base", [], f"zone_active({zid}, {t}).")
-            if 'speed_limit' in zone:
-                sl = int(round(zone['speed_limit'] * SCALE_FACTOR))
+            if "speed_limit" in zone:
+                sl = int(round(zone["speed_limit"] * SCALE_FACTOR))
                 ctrl.add("base", [], f"zone_speed_limit({zid}, {sl}).")
             # Crossing guard signal
-            if 'crossing_guard' in zone:
-                guard_times = zone.get('crossing_guard_times', list(range(6)))
+            if "crossing_guard" in zone:
+                guard_times = zone.get("crossing_guard_times", list(range(6)))
                 for gt in guard_times:
-                    ctrl.add("base", [],
-                        f"crossing_guard_signal({zid}, {gt}, {zone['crossing_guard']}).")
+                    ctrl.add(
+                        "base",
+                        [],
+                        f"crossing_guard_signal({zid}, {gt}, {zone['crossing_guard']}).",
+                    )
             # Construction workers
-            for worker in zone.get('workers', []):
-                wx = int(round(worker['x'] * SCALE_FACTOR))
-                wy = int(round(worker['y'] * SCALE_FACTOR))
-                if 'times' in worker:
-                    wtimes = list(worker['times'])
-                elif 't' in worker:
-                    wtimes = [worker['t']]
+            for worker in zone.get("workers", []):
+                wx = int(round(worker["x"] * SCALE_FACTOR))
+                wy = int(round(worker["y"] * SCALE_FACTOR))
+                if "times" in worker:
+                    wtimes = list(worker["times"])
+                elif "t" in worker:
+                    wtimes = [worker["t"]]
                 else:
                     wtimes = list(range(6))
                 for wt in wtimes:
-                    ctrl.add("base", [],
-                        f"worker({worker['id']}, {wt}, {wx}, {wy}).")
+                    ctrl.add("base", [], f"worker({worker['id']}, {wt}, {wx}, {wy}).")
             # Lane shifts for construction
-            for shift in zone.get('lane_shifts', []):
-                ctrl.add("base", [],
-                    f"lane_shift({zid}, {shift['lane']}, {shift['path']}).")
-    
+            for shift in zone.get("lane_shifts", []):
+                ctrl.add(
+                    "base", [], f"lane_shift({zid}, {shift['lane']}, {shift['path']})."
+                )
+
     def _add_pedestrians_to(self, ctrl, pedestrians: List[Dict]):
         """Add pedestrian/VRU facts.
-        
+
         Each pedestrian dict:
         {
             'id': str,
@@ -882,19 +1123,19 @@ class TrajectoryChecker:
         }
         """
         for ped in pedestrians:
-            pid = ped['id']
-            ptype = ped.get('type', 'pedestrian')
-            for t, (x, y) in ped.get('positions', {}).items():
+            pid = ped["id"]
+            ptype = ped.get("type", "pedestrian")
+            for t, (x, y) in ped.get("positions", {}).items():
                 x_scaled = int(round(x * SCALE_FACTOR))
                 y_scaled = int(round(y * SCALE_FACTOR))
-                ctrl.add("base", [],
-                    f"pedestrian({pid}, {t}, {x_scaled}, {y_scaled}).")
-                ctrl.add("base", [],
-                    f"vru({pid}, {t}, {x_scaled}, {y_scaled}, {ptype}).")
-    
+                ctrl.add("base", [], f"pedestrian({pid}, {t}, {x_scaled}, {y_scaled}).")
+                ctrl.add(
+                    "base", [], f"vru({pid}, {t}, {x_scaled}, {y_scaled}, {ptype})."
+                )
+
     def _add_weather_to(self, ctrl, weather: Dict):
         """Add weather/environmental context facts.
-        
+
         Weather dict:
         {
             'road_condition': {'timestep': 'wet'|'dry'},
@@ -905,41 +1146,43 @@ class TrajectoryChecker:
             'headlight_range': float (meters),
         }
         """
-        for t, cond in weather.get('road_condition', {}).items():
+        for t, cond in weather.get("road_condition", {}).items():
             ctrl.add("base", [], f"road_condition({t}, {cond}).")
-        
-        for t, tod in weather.get('time_of_day', {}).items():
+
+        for t, tod in weather.get("time_of_day", {}).items():
             ctrl.add("base", [], f"time_of_day({t}, {tod}).")
-        
-        for t, level in weather.get('perception_confidence', {}).items():
+
+        for t, level in weather.get("perception_confidence", {}).items():
             ctrl.add("base", [], f"perception_confidence({t}, {level}).")
-        
-        for t, severity in weather.get('weather_severity', {}).items():
+
+        for t, severity in weather.get("weather_severity", {}).items():
             ctrl.add("base", [], f"weather_severity({t}, {severity}).")
-        
-        if 'wet_speed_factor' in weather:
-            ctrl.add("base", [],
-                f"wet_speed_factor({weather['wet_speed_factor']}).")
-        
-        if 'headlight_range' in weather:
-            hr = int(round(weather['headlight_range'] * SCALE_FACTOR))
+
+        if "wet_speed_factor" in weather:
+            ctrl.add("base", [], f"wet_speed_factor({weather['wet_speed_factor']}).")
+
+        if "headlight_range" in weather:
+            hr = int(round(weather["headlight_range"] * SCALE_FACTOR))
             ctrl.add("base", [], f"headlight_range(ego, {hr}).")
-        
+
         # Confidence-to-speed-cap lookup (m/s -> cm/timestep, linear)
-        caps = weather.get('confidence_speed_caps', {})
+        caps = weather.get("confidence_speed_caps", {})
         for level, cap in caps.items():
             cap_scaled = int(round(cap * SCALE_FACTOR))
             ctrl.add("base", [], f"confidence_speed_cap({level}, {cap_scaled}).")
-        
+
         # Threshold adjustments
-        for level, rules in weather.get('threshold_adjustments', {}).items():
+        for level, rules in weather.get("threshold_adjustments", {}).items():
             for rule_family, factor in rules.items():
-                ctrl.add("base", [],
-                    f"threshold_adjustment({level}, {rule_family}, {factor}).")
-    
+                ctrl.add(
+                    "base",
+                    [],
+                    f"threshold_adjustment({level}, {rule_family}, {factor}).",
+                )
+
     def _add_ego_intent_to(self, ctrl, intent: Dict):
         """Add ego vehicle intent facts (turns, maneuvers).
-        
+
         Intent dict:
         {
             'turn': 'left'|'right'|None,
@@ -956,80 +1199,85 @@ class TrajectoryChecker:
             'current_time': str,         # time-of-day label (R2.4 hours)
         }
         """
-        if intent.get('turn'):
-            ctrl.add("base", [],
-                f"planned_turn(ego, {intent['turn']}).")
-        
-        if intent.get('maneuver'):
-            mt = intent.get('maneuver_time', 0)
-            ctrl.add("base", [],
-                f"planned_maneuver(ego, {intent['maneuver']}, {mt}).")
-        
-        if intent.get('maneuver_direction'):
-            mt = intent.get('maneuver_time', 0)
-            ctrl.add("base", [],
-                f"maneuver_direction(ego, {mt}, {intent['maneuver_direction']}).")
-        
-        for t, vid in intent.get('lead_vehicle', {}).items():
+        if intent.get("turn"):
+            ctrl.add("base", [], f"planned_turn(ego, {intent['turn']}).")
+
+        if intent.get("maneuver"):
+            mt = intent.get("maneuver_time", 0)
+            ctrl.add("base", [], f"planned_maneuver(ego, {intent['maneuver']}, {mt}).")
+
+        if intent.get("maneuver_direction"):
+            mt = intent.get("maneuver_time", 0)
+            ctrl.add(
+                "base",
+                [],
+                f"maneuver_direction(ego, {mt}, {intent['maneuver_direction']}).",
+            )
+
+        for t, vid in intent.get("lead_vehicle", {}).items():
             ctrl.add("base", [], f"lead_vehicle(ego, {vid}, {t}).")
-        
-        for vid in intent.get('queue_members', []):
+
+        for vid in intent.get("queue_members", []):
             ctrl.add("base", [], f"queue_member({vid}).")
-        
-        for vid, positions in intent.get('predicted_positions', {}).items():
+
+        for vid, positions in intent.get("predicted_positions", {}).items():
             for t, (x, y) in positions.items():
                 x_scaled = int(round(x * SCALE_FACTOR))
                 y_scaled = int(round(y * SCALE_FACTOR))
-                ctrl.add("base", [],
-                    f"predicted_pos({vid}, {t}, {x_scaled}, {y_scaled}).")
-        
-        for direction, active in intent.get('signal_active', {}).items():
+                ctrl.add(
+                    "base", [], f"predicted_pos({vid}, {t}, {x_scaled}, {y_scaled})."
+                )
+
+        for direction, active in intent.get("signal_active", {}).items():
             if active:
                 for t in range(6):
-                    ctrl.add("base", [],
-                        f"signal_active(ego, {direction}, {t}).")
+                    ctrl.add("base", [], f"signal_active(ego, {direction}, {t}).")
 
         # Overtake side per timestep: {'timestep': 'left'|'right'}
-        for t, side in intent.get('overtake_side', {}).items():
+        for t, side in intent.get("overtake_side", {}).items():
             ctrl.add("base", [], f"overtake_side(ego, {t}, {side}).")
 
         # Lead-vehicle turn exception for R8.3: [vehicle_id, ...] turning left
-        for vid in intent.get('lead_turning_left', []):
+        for vid in intent.get("lead_turning_left", []):
             ctrl.add("base", [], f"lead_vehicle_turning({vid}, left).")
-        
+
         # Platoon
-        platoon = intent.get('platoon', {})
+        platoon = intent.get("platoon", {})
         if platoon:
-            pid = platoon['id']
+            pid = platoon["id"]
             ctrl.add("base", [], f"platoon_member(ego, {pid}).")
-            for member in platoon.get('members', []):
+            for member in platoon.get("members", []):
                 ctrl.add("base", [], f"platoon_member({member}, {pid}).")
-            if platoon.get('comm_active', False):
-                lead = platoon.get('lead_vehicle')
+            if platoon.get("comm_active", False):
+                lead = platoon.get("lead_vehicle")
                 if lead:
-                    ctrl.add("base", [],
-                        f"comm_link_active(ego, {lead}, 0).")
-        
+                    ctrl.add("base", [], f"comm_link_active(ego, {lead}, 0).")
+
         # Blind spot zones
-        for side, zone in intent.get('blind_spots', {}).items():
-            x1 = int(round(zone['x1'] * SCALE_FACTOR))
-            y1 = int(round(zone['y1'] * SCALE_FACTOR))
-            x2 = int(round(zone['x2'] * SCALE_FACTOR))
-            y2 = int(round(zone['y2'] * SCALE_FACTOR))
-            ctrl.add("base", [],
-                f"blind_spot_zone(ego, {side}, {x1}, {y1}, {x2}, {y2}).")
+        for side, zone in intent.get("blind_spots", {}).items():
+            x1 = int(round(zone["x1"] * SCALE_FACTOR))
+            y1 = int(round(zone["y1"] * SCALE_FACTOR))
+            x2 = int(round(zone["x2"] * SCALE_FACTOR))
+            y2 = int(round(zone["y2"] * SCALE_FACTOR))
+            ctrl.add(
+                "base", [], f"blind_spot_zone(ego, {side}, {x1}, {y1}, {x2}, {y2})."
+            )
 
         # HOV occupancy + time-of-day for restricted lanes (R2.4).
-        if 'occupancy' in intent:
+        if "occupancy" in intent:
             ctrl.add("base", [], f"occupancy(ego, {int(intent['occupancy'])}).")
-        if intent.get('current_time') is not None:
+        if intent.get("current_time") is not None:
             ctrl.add("base", [], f"current_time({intent['current_time']}).")
 
-    def _add_proximity_to(self, ctrl, ego_traj: np.ndarray,
-                          other_vehicles: Optional[List[np.ndarray]],
-                          want_longitudinal: bool = True,
-                          want_approaching: bool = True,
-                          want_rolling: bool = True):
+    def _add_proximity_to(
+        self,
+        ctrl,
+        ego_traj: np.ndarray,
+        other_vehicles: Optional[List[np.ndarray]],
+        want_longitudinal: bool = True,
+        want_approaching: bool = True,
+        want_rolling: bool = True,
+    ):
         """Derive gap/closing-rate facts for R3/R4/R13/R15 rules (P-4).
 
         Emits per other vehicle V and timestep T (integer cm):
@@ -1049,6 +1297,7 @@ class TrajectoryChecker:
         (same convention as _add_derived_facts_to).
         """
         import math
+
         if not other_vehicles:
             return
 
@@ -1070,8 +1319,10 @@ class TrajectoryChecker:
             dt = t2 - t0
             if dt == 0:
                 return 0.0, 0.0
-            return (float(traj[t2, 0] - traj[t0, 0]) / dt,
-                    float(traj[t2, 1] - traj[t0, 1]) / dt)
+            return (
+                float(traj[t2, 0] - traj[t0, 0]) / dt,
+                float(traj[t2, 1] - traj[t0, 1]) / dt,
+            )
 
         for i, veh in enumerate(other_vehicles):
             vid = f"vehicle_{i}"
@@ -1092,10 +1343,8 @@ class TrajectoryChecker:
                 else:
                     lon = int(round((dx * uh[0] + dy * uh[1]) * SCALE_FACTOR))
                 if want_longitudinal:
-                    ctrl.add("base", [],
-                             f"longitudinal_gap(ego, {vid}, {t}, {lon}).")
-                    ctrl.add("base", [],
-                             f"has_longitudinal_gap(ego, {vid}, {t}).")
+                    ctrl.add("base", [], f"longitudinal_gap(ego, {vid}, {t}, {lon}).")
+                    ctrl.add("base", [], f"has_longitudinal_gap(ego, {vid}, {t}).")
 
                 # Instantaneous closing speed via velocity projection.
                 if dist < 1e-9:
@@ -1104,9 +1353,12 @@ class TrajectoryChecker:
                     evx, evy = _velocity(ego_traj, t)
                     vvx, vvy = _velocity(veh, t)
                     ux, uy = dx / dist, dy / dist
-                    cr = int(round(max(
-                        0.0, -((vvx - evx) * ux + (vvy - evy) * uy)
-                    ) * SCALE_FACTOR))
+                    cr = int(
+                        round(
+                            max(0.0, -((vvx - evx) * ux + (vvy - evy) * uy))
+                            * SCALE_FACTOR
+                        )
+                    )
                 ctrl.add("base", [], f"closing_rate(ego, {vid}, {t}, {cr}).")
 
                 # Converging agent within 50 m (R6.4 emergency yield).
@@ -1124,8 +1376,8 @@ class TrajectoryChecker:
         if not want_rolling:
             return
         for vid, traj in [("ego", ego_traj)] + [
-                (f"vehicle_{i}", veh)
-                for i, veh in enumerate(other_vehicles)]:
+            (f"vehicle_{i}", veh) for i, veh in enumerate(other_vehicles)
+        ]:
             n = len(traj)
             if n < 2:
                 continue
@@ -1135,19 +1387,21 @@ class TrajectoryChecker:
                 dy = float(traj[t, 1] - traj[t - 1, 1]) * SCALE_FACTOR
                 s2[t] = int(round(dx * dx + dy * dy))
             for t in range(n):
-                window = [s2[tt] for tt in (t - 1, t, t + 1)
-                          if tt in s2]
+                window = [s2[tt] for tt in (t - 1, t, t + 1) if tt in s2]
                 if not window:
                     continue
                 avg = int(round(sum(window) / len(window)))
-                ctrl.add("base", [],
-                         f"rolling_avg_speed({vid}, {t}, {avg}).")
-    
-    def _add_derived_facts_to(self, ctrl, ego_traj: np.ndarray,
-                                other_vehicles: Optional[List[np.ndarray]],
-                                map_data: Optional[Dict],
-                                ego_intent: Optional[Dict],
-                                extras: Optional[Dict] = None):
+                ctrl.add("base", [], f"rolling_avg_speed({vid}, {t}, {avg}).")
+
+    def _add_derived_facts_to(
+        self,
+        ctrl,
+        ego_traj: np.ndarray,
+        other_vehicles: Optional[List[np.ndarray]],
+        map_data: Optional[Dict],
+        ego_intent: Optional[Dict],
+        extras: Optional[Dict] = None,
+    ):
         """Derive conflict facts for R6.3/R7.2/R8.1/R8.2/R10.3 (IF-2).
 
         Units: TTC in deciseconds (10 = 1.0s, matching ttc_*_units);
@@ -1166,36 +1420,35 @@ class TrajectoryChecker:
           merge_gap_sequence(ego, V, Order) geometric slot (R15.3)
         """
         import math
+
         ego_intent = ego_intent or {}
         map_data = map_data or {}
 
         # Maneuver durations (deciseconds), intent-overridable.
-        turn_dur = int(ego_intent.get('turn_duration', 30))
-        overtake_dur = int(ego_intent.get('overtake_duration', 40))
+        turn_dur = int(ego_intent.get("turn_duration", 30))
+        overtake_dur = int(ego_intent.get("overtake_duration", 40))
         ctrl.add("base", [], f"turn_duration(ego, {turn_dur}).")
         ctrl.add("base", [], f"overtake_duration(ego, {overtake_dur}).")
 
         # Sightlines: map-provided per lane, else wide open (1000m).
         seen_lanes = set()
-        for lid, sds in (map_data.get('sightline') or {}).items():
+        for lid, sds in (map_data.get("sightline") or {}).items():
             try:
                 sd = int(round(float(sds) * SCALE_FACTOR))
             except (TypeError, ValueError):
                 continue
             ctrl.add("base", [], f"sightline_distance({lid}, {sd}).")
             seen_lanes.add(lid)
-        for segments in (map_data.get('lanes') or {}).keys():
+        for segments in (map_data.get("lanes") or {}).keys():
             if segments not in seen_lanes:
-                ctrl.add("base", [],
-                         f"sightline_distance({segments}, 100000).")
+                ctrl.add("base", [], f"sightline_distance({segments}, 100000).")
         # Required sightline scales with posted limit (3s travel).
-        for lim in (map_data.get('speed_limit') or {}).values():
+        for lim in (map_data.get("speed_limit") or {}).values():
             try:
                 lim_i = int(round(float(lim) * SCALE_FACTOR))
             except (TypeError, ValueError):
                 continue
-            ctrl.add("base", [],
-                     f"required_sightline({lim_i}, {lim_i * 3}).")
+            ctrl.add("base", [], f"required_sightline({lim_i}, {lim_i * 3}).")
 
         if not other_vehicles:
             return
@@ -1213,15 +1466,22 @@ class TrajectoryChecker:
         extra_text = ""
         if extras:
             try:
-                extra_text = " ".join(extras.get('facts', []))
+                extra_text = " ".join(extras.get("facts", []))
             except (AttributeError, TypeError):
                 pass
         want_conflict = (
-            any(k in ego_intent for k in (
-                'turn', 'maneuver', 'maneuver_direction',
-                'turn_duration', 'overtake_duration'))
-            or 'planned_turn' in extra_text
-            or 'planned_maneuver' in extra_text
+            any(
+                k in ego_intent
+                for k in (
+                    "turn",
+                    "maneuver",
+                    "maneuver_direction",
+                    "turn_duration",
+                    "overtake_duration",
+                )
+            )
+            or "planned_turn" in extra_text
+            or "planned_maneuver" in extra_text
         )
         if not want_conflict:
             return
@@ -1268,17 +1528,21 @@ class TrajectoryChecker:
                     ttc = int(min(10000, gap * 10.0 / cr_m))
                 else:
                     ttc = 10000
-                ctrl.add("base", [],
-                         f"time_to_conflict_point({vid}, {t}, {ttc}).")
+                ctrl.add("base", [], f"time_to_conflict_point({vid}, {t}, {ttc}).")
 
-    def _add_merge_facts_to(self, ctrl, ego_traj: np.ndarray,
-                              other_vehicles: List[np.ndarray],
-                              map_data: Dict):
+    def _add_merge_facts_to(
+        self,
+        ctrl,
+        ego_traj: np.ndarray,
+        other_vehicles: List[np.ndarray],
+        map_data: Dict,
+    ):
         """Derive merge-slot facts for R15.3 (IF-2). See call-site note."""
         import math
-        merge_lanes = map_data.get('merge_lanes', {})
-        lanes = map_data.get('lanes', {})
-        widths = map_data.get('lane_width', {})
+
+        merge_lanes = map_data.get("merge_lanes", {})
+        lanes = map_data.get("lanes", {})
+        widths = map_data.get("lane_width", {})
         if not merge_lanes:
             return
 
@@ -1291,8 +1555,8 @@ class TrajectoryChecker:
                 return False
             for seg in lanes.get(lid, []):
                 try:
-                    x1, y1 = float(seg['x1']), float(seg['y1'])
-                    x2, y2 = float(seg['x2']), float(seg['y2'])
+                    x1, y1 = float(seg["x1"]), float(seg["y1"])
+                    x2, y2 = float(seg["x2"]), float(seg["y2"])
                 except (KeyError, TypeError, ValueError):
                     continue
                 dx, dy = x2 - x1, y2 - y1
@@ -1303,9 +1567,9 @@ class TrajectoryChecker:
                     except (TypeError, ValueError, IndexError):
                         continue
                     if denom > 1e-12:
-                        s = max(0.0, min(1.0,
-                                         ((px - x1) * dx + (py - y1) * dy)
-                                         / denom))
+                        s = max(
+                            0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / denom)
+                        )
                         cx, cy = x1 + s * dx, y1 + s * dy
                     else:
                         cx, cy = x1, y1
@@ -1314,8 +1578,8 @@ class TrajectoryChecker:
             return False
 
         ego_merge = next(
-            (lid for lid in merge_lanes if _in_lane_at_any(ego_traj, lid)),
-            None)
+            (lid for lid in merge_lanes if _in_lane_at_any(ego_traj, lid)), None
+        )
         if ego_merge is None:
             return
 
@@ -1335,19 +1599,40 @@ class TrajectoryChecker:
                 elen = math.hypot(hx, hy)
                 if elen < 1e-9:
                     continue
-                offs.append(((float(veh[t, 0]) - float(ego_traj[t, 0]))
-                             * hx / elen
-                             + (float(veh[t, 1]) - float(ego_traj[t, 1]))
-                             * hy / elen))
+                offs.append(
+                    (
+                        (float(veh[t, 0]) - float(ego_traj[t, 0])) * hx / elen
+                        + (float(veh[t, 1]) - float(ego_traj[t, 1])) * hy / elen
+                    )
+                )
             if not offs:
                 continue
             order = "after" if sum(offs) / len(offs) > 0 else "before"
-            ctrl.add("base", [],
-                     f"merge_gap_sequence(ego, {vid}, {order}).")
+            ctrl.add("base", [], f"merge_gap_sequence(ego, {vid}, {order}).")
 
-    def _add_lane_membership_to(self, ctrl, trajectories: Dict[str, np.ndarray],
-                                map_data: Dict):
-        """Emit in_lane_fact/3 for exact point-segment membership (MC-1).
+    def _add_lane_membership_to(
+        self, ctrl, trajectories: Dict[str, np.ndarray], map_data: Dict
+    ):
+        """Emit in_lane_fact/3 via the vectorized LaneIndex (S34).
+
+        The historical per-point loop is retained as
+        `_add_lane_membership_loop` (the parity oracle); this path has
+        identical membership semantics.
+        """
+        index = self.lane_index_for(map_data)
+        if index is None or index.n_segments == 0:
+            return
+        for vid, traj in trajectories.items():
+            facts = index.in_lane_facts(vid, traj)
+            if facts:
+                ctrl.add("base", [], "\n".join(facts))
+
+    def _add_lane_membership_loop(
+        self, ctrl, trajectories: Dict[str, np.ndarray], map_data: Dict
+    ):
+        """Loop-based membership oracle retained for parity tests (S34).
+
+        Emit in_lane_fact/3 for exact point-segment membership (MC-1).
 
         The ASP in_lane/3 derivation only handles axis-aligned segments
         (32-bit integer limits); this covers arbitrary orientations with
@@ -1359,8 +1644,9 @@ class TrajectoryChecker:
         produce no facts (mirrors the ASP rule's requirement).
         """
         import math
-        widths = map_data.get('lane_width', {})
-        lanes = map_data.get('lanes', {})
+
+        widths = map_data.get("lane_width", {})
+        lanes = map_data.get("lanes", {})
         for vid, traj in trajectories.items():
             try:
                 pts = [(float(p[0]), float(p[1])) for p in traj]
@@ -1376,8 +1662,8 @@ class TrajectoryChecker:
                 lane_w = half * 2.0
                 for seg in segments:
                     try:
-                        x1, y1 = float(seg['x1']), float(seg['y1'])
-                        x2, y2 = float(seg['x2']), float(seg['y2'])
+                        x1, y1 = float(seg["x1"]), float(seg["y1"])
+                        x2, y2 = float(seg["x2"]), float(seg["y2"])
                     except (KeyError, TypeError, ValueError):
                         continue
                     dx, dy = x2 - x1, y2 - y1
@@ -1385,8 +1671,7 @@ class TrajectoryChecker:
                     seg_len = math.sqrt(seg_len2) if seg_len2 > 0 else 0.0
                     for t, (px, py) in enumerate(pts):
                         if seg_len2 > 1e-12:
-                            s_raw = ((px - x1) * dx + (py - y1) * dy) \
-                                / seg_len2
+                            s_raw = ((px - x1) * dx + (py - y1) * dy) / seg_len2
                             fx, fy = x1 + s_raw * dx, y1 + s_raw * dy
                         else:
                             s_raw, fx, fy = 0.0, x1, y1
@@ -1402,35 +1687,29 @@ class TrajectoryChecker:
                             # clause ((X-X1)*(X-X2) <= W*W): a point up
                             # to e meters beyond the end counts when
                             # e*(e+seg_len) <= W*W. Orientation-general.
-                            e = (abs(s_raw - 1.0) if s_raw > 1.0
-                                 else abs(s_raw)) * seg_len
-                            emit = (e * (e + seg_len)
-                                    <= lane_w * lane_w)
+                            e = (
+                                abs(s_raw - 1.0) if s_raw > 1.0 else abs(s_raw)
+                            ) * seg_len
+                            emit = e * (e + seg_len) <= lane_w * lane_w
                         if emit:
-                            ctrl.add(
-                                "base", [],
-                                f"in_lane_fact({vid}, {t}, {lid}).")
+                            ctrl.add("base", [], f"in_lane_fact({vid}, {t}, {lid}).")
 
     def _add_extras_to(self, ctrl, extras: Dict):
         """Add arbitrary extra ASP facts.
-        
+
         extras structure: {'facts': [str, ...]} where each string is a
         complete ASP fact (e.g. 'speed(ego, 2, 1560).').
         """
-        for fact in extras.get('facts', []):
+        for fact in extras.get("facts", []):
             ctrl.add("base", [], fact)
-    
-    def get_safe_trajectory(
-        self,
-        trajectory: np.ndarray,
-        **kwargs
-    ) -> np.ndarray:
+
+    def get_safe_trajectory(self, trajectory: np.ndarray, **kwargs) -> np.ndarray:
         """Return corrected trajectory that satisfies all rules.
-        
+
         Args:
             trajectory: Original trajectory, shape (T, 2)
             **kwargs: Arguments for check() method
-            
+
         Returns:
             Corrected trajectory, shape (T, 2)
             If already safe, returns original trajectory (no copy)

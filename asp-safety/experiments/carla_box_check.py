@@ -15,7 +15,7 @@ Verdict rules (lat column after our (lat,fwd) emission convention):
 
 Run: python experiments/carla_box_check.py
 """
-import math
+
 import sys
 import time
 from pathlib import Path
@@ -28,10 +28,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import carla  # noqa: E402
 import carla_launch  # noqa: E402
 from carla_probe import (  # noqa: E402
-    CAM_CONFIGS, IMG_H, IMG_W, build_extrinsic, transform_to_mat,
+    CAM_CONFIGS,
+    IMG_H,
+    IMG_W,
+    build_extrinsic,
+    transform_to_mat,
 )
 from carla_context import (  # noqa: E402
-    to_planner_ego_matrix, transform_matrix,
+    to_planner_ego_matrix,
+    transform_matrix,
 )
 from neural_planner import SparseDrivePlanner  # noqa: E402
 
@@ -47,8 +52,8 @@ def build_rig(world, bp_lib, ego):
         bp.set_attribute("fov", str(fov))
         tf = carla.Transform(
             carla.Location(x=dx, y=dy, z=dz),
-            carla.Rotation(pitch=-8.0 if yaw == 0.0 else 0.0,
-                           yaw=yaw))
+            carla.Rotation(pitch=-8.0 if yaw == 0.0 else 0.0, yaw=yaw),
+        )
         cam = world.spawn_actor(bp, tf, attach_to=ego)
         cams.append((name, cam))
     return cams
@@ -61,10 +66,10 @@ def grab_stack(world, queues):
         ims = [im for im in queues[name] if im.frame == df]
         if not ims:
             return None
-        a = (np.frombuffer(ims[-1].raw_data, np.uint8)
-             .reshape(IMG_H, IMG_W, 4)[:, :, 2::-1])
-        stack[idx] = np.ascontiguousarray(
-            a.transpose(2, 0, 1)).astype(np.float32)
+        a = np.frombuffer(ims[-1].raw_data, np.uint8).reshape(IMG_H, IMG_W, 4)[
+            :, :, 2::-1
+        ]
+        stack[idx] = np.ascontiguousarray(a.transpose(2, 0, 1)).astype(np.float32)
     return stack
 
 
@@ -97,20 +102,23 @@ def run_case(world, planner, K, C, ego, queues, dv, dy_left):
         proxy.destroy()
         print("[boxcheck] stack miss")
         return None
-    ego_g = to_planner_ego_matrix(
-        transform_matrix(ego.get_transform())).astype(np.float32)
+    ego_g = to_planner_ego_matrix(transform_matrix(ego.get_transform())).astype(
+        np.float32
+    )
     out = planner.predict_frame(
-        stack, K.astype(np.float32), C.astype(np.float32), ego_g,
-        time.time())
+        stack, K.astype(np.float32), C.astype(np.float32), ego_g, time.time()
+    )
     boxes = out["boxes"]
     scores = out["scores"]
     order = np.argsort(scores)[::-1]
     print(f"[boxcheck] proxy at fwd=10 left={dy_left:+.0f}", flush=True)
     for k in order[:5]:
         b = boxes[k]
-        print(f"    box{int(k)} score={scores[k]:.2f} "
-              f"lat={b[0]:+.2f} fwd={b[1]:+.2f} z={b[2]:+.2f}",
-              flush=True)
+        print(
+            f"    box{int(k)} score={scores[k]:.2f} "
+            f"lat={b[0]:+.2f} fwd={b[1]:+.2f} z={b[2]:+.2f}",
+            flush=True,
+        )
     proxy.destroy()
     for _ in range(3):
         world.tick()
@@ -128,13 +136,13 @@ def main():
     world.apply_settings(settings)
 
     bp_lib = world.get_blueprint_library()
-    spawn = sorted(world.get_map().get_spawn_points(),
-                   key=lambda t: (t.location.x, t.location.y))[0]
+    spawn = sorted(
+        world.get_map().get_spawn_points(), key=lambda t: (t.location.x, t.location.y)
+    )[0]
 
     actors, queues = [], {}
     try:
-        ego = world.spawn_actor(
-            bp_lib.find("vehicle.tesla.model3"), spawn)
+        ego = world.spawn_actor(bp_lib.find("vehicle.tesla.model3"), spawn)
         actors.append(ego)
         rigs = build_rig(world, bp_lib, ego)
         cams = []
@@ -146,8 +154,7 @@ def main():
             cam.listen(queues[name].append)
 
         deadline = time.time() + 30.0
-        while time.time() < deadline and any(
-                len(q) == 0 for q in queues.values()):
+        while time.time() < deadline and any(len(q) == 0 for q in queues.values()):
             world.tick()
             time.sleep(0.02)
         for q in queues.values():
@@ -155,6 +162,7 @@ def main():
         world.tick()
 
         import math as _m
+
         K = np.zeros((6, 3, 3), dtype=np.float64)
         for idx, (name, yaw, fov, *_r) in enumerate(CAM_CONFIGS):
             fx = (IMG_W / 2) / _m.tan(_m.radians(fov) / 2)
@@ -162,11 +170,12 @@ def main():
         t_world_veh = transform_to_mat(ego.get_transform())
         C = np.zeros((6, 4, 4), dtype=np.float64)
         for idx, (name, cam) in enumerate(cams):
-            C[idx] = build_extrinsic(
-                t_world_veh, transform_to_mat(cam.get_transform()))
+            C[idx] = build_extrinsic(t_world_veh, transform_to_mat(cam.get_transform()))
 
-        model_path = (Path(__file__).resolve().parents[1]
-                      / "SparseDrive/ckpt/sparsedrive_stage2.pth")
+        model_path = (
+            Path(__file__).resolve().parents[1]
+            / "SparseDrive/ckpt/sparsedrive_stage2.pth"
+        )
         planner = SparseDrivePlanner(str(model_path), device="cuda")
         planner.begin_sequence()
 
