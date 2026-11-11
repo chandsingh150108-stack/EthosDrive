@@ -43,7 +43,12 @@ the heuristic fix rate on every protocol we ran (frozen dump
 0.125) sufficient alone --- joint solving is required. The 0.375
 frozen-dump ceiling is frozen as a geometric maneuver boundary, not an
 emission bug: a no-revalidation ablation returned a candidate on 8/8
-unsafe scenes and 0/8 were safe. In a 45-run multi-seed CARLA matrix
+unsafe scenes and 0/8 were safe. S35 trace-driven convergence damping
+cuts warm replay real checks from 257 to 172 and mean corrector latency
+by 24\% at fixed-rate parity (frozen 0.375, warm 0.600, A4 false-fix
+1.00); multimodal K=6 and K=18 shielding are measured nulls (0.600
+both, no mode hop), so the single-mode path remains the default. In a
+45-run multi-seed CARLA matrix
 (seeds 1--3, 5 scenarios $\times$ 3 engines) the QP shield had zero
 collisions (0/15) while the unshielded arms collided in 6/15 and the
 heuristic in 2/15; route completion was 37.8\% and safe hazard holds
@@ -520,6 +525,29 @@ early-gate knee gates frozen scene 1, frozen scene 6 and warm scene 1
 after one heuristic check or zero QP rounds; fixed rates are unchanged
 and the A4 no-revalidation arm is kept gate-disabled (8/8 returned,
 false-fix 1.00).
+
+\textbf{S35 convergence damping.} The trace-observed failure is a
+cross-group oscillation: collision/lane corrections at the same
+timestep undo each other while plan drift grows. S35 detects the
+triangle on its second growing occurrence and replaces the next
+separate step with one tail-rigid joint projection toward the lane
+center plus a bounded escape offset; a lane-only step cap, a no-op
+guard, and a closed-lane exemption for the bounded period-3 scene-8
+class complete the guard set. On the CPU-only dumps, fixed rates are
+unchanged (frozen 0.375; warm 0.600; warm scenes 6/7 fixed) while warm
+real checks fall 257 $\to$ 172 and mean corrector latency 3249 $\to$
+2216\,ms; QP fallback checks fall 167 $\to$ 82. A4 stays at false-fix
+1.00, and disabling the feature reproduces S34 exactly.
+
+\textbf{Multimodal K-best is a null.} The planner exposes six modes per
+navigation command. Screening all six with the checker and early gate,
+then repairing the best gate-feasible candidates, leaves the warm
+fixed rate at 0.600 (identical to K=1) and selects mode 0 in every
+scene; the modes are diverse (1.44\,m mean pairwise displacement) but
+the four warm give-up scenes remain a maneuver-boundary class. A
+K=18 cross-command diagnostic also stays at 0.600 (L2 9.95\,m). K=1
+therefore remains the default; the selector is retained for future
+domain retraining.
 
 \textbf{Opt-in rule activation.} A geometry-proxy road-type/speed-limit
 inference and a stop-behavior red-light inference are available but

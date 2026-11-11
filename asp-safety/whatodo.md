@@ -42,6 +42,9 @@
 > right 4.3-5.1 m over 3 s), but a neural+straight S1 pilot still hit
 > a static pole and stalled. Frozen matrix keeps the lane engine; no
 > neural-arm claim.
+> S35 (2026-11-11): convergence damping default-on (warm checks
+> 257 -> 172, fixed parity, A4 1.00) + multimodal K=6/K=18 closed as a
+> measured null (0.600 both; default K=1). 175 tests green.
 > Remaining open: P-26 (Epic window, backlogged). S34 is complete;
 > housekeeping Item #10 resolved (consolidated table 10/10).
 > Official baseline: GT 0.3 / pred 0.2 / fixed 0.5 / L2 10.18 (warm;
@@ -52,7 +55,7 @@
 > Canonical env: conda `asp-safety` (py3.10, torch 2.1.0+cu118, clingo 5.7.1). Data: `C:/data/sets/nuscenes`.
 > Sources of truth: `session.md` (what's done), `futuretodoist.md` (backlog IDs),
 > `experiments/*.json` + verdict `.md` files (measured numbers).
-> Verify everything with: `pytest` (149), `python tests/test_all.py` (7/7),
+> Verify everything with: `pytest` (175), `python tests/test_all.py` (7/7),
 > `python tests/test_rules.py` (14), perf budgets (bare <50 ms, 20-agent <100 ms).
 
 ## Operating rules for agents
@@ -603,3 +606,30 @@ session.md S26.
 - Verification: pytest 162, CI fast 146, test_all 7/7, perf 2/2,
   flake8 clean on touched files; no frozen artifact touched.
 - Consolidated S34 table: **10/10 resolved**. Remaining: P-26 only.
+
+## Day log 2026-11-11 (S35 — convergence damping + multimodal shielding)
+
+- Phase 2 damping: `last_stats` real_checks/no-op/progress counters,
+  trace group axis/sign, triangle joint projection, monotone step
+  acceleration, lane-only `max_step_m`, closed-lane exemption for the
+  frozen scene-8 class. Default `convergence_damping_enabled=True`
+  after the parity gate.
+- Measured (`experiments/convergence_damping_s35.json`, CPU-only):
+  frozen fix 0.375 -> 0.375 (checks 66 -> 69); warm 0.600 -> 0.600
+  (checks 257 -> 172, mean ms 3249 -> 2216); QP warm checks 167 -> 82;
+  fixed sets identical; A4 false-fix 1.00. Scene 8 stays fixed.
+- Phase 3 multimodal: planner `predict_multimodal` /
+  `predict_frame_multimodal` (K=6 sorted by score, mode 0 =
+  `final_planning`), `src/mode_selector.py`, pipeline
+  `multimodal/top_k`, harness flags, extraction/eval scripts.
+- Measured (`experiments/multimodal_shielding_s35.json`): K=1 and K=6
+  both 0.600 fixed, L2 10.184 both, every scene selects mode 0 after
+  screening all 6; K=18 also 0.600 (L2 9.952, scene 1 mode 13 but not
+  fixed). Honest null; default K=1.
+- Tests: 175 green (162 + 4 damping + 3 planner + 5 selector + 1
+  pipeline); CI fast 155; test_all 7/7; perf 2/2; repo-wide flake8
+  clean at 90 cols on `src tests experiments`.
+- Artifacts: `convergence_damping_s35.md/.json`,
+  `warm_multimodal_s35.json`, `multimodal_shielding_s35.json`,
+  `multimodal_shielding_s35_k18.json`,
+  `multimodal_shielding_s35.md`. Remaining: P-26 only.

@@ -940,3 +940,175 @@ if __name__ == "__main__":
     test_early_gate_decision_conditions()
     test_early_gate_heuristic_terminal()
     test_early_gate_qp_skips_rounds()
+
+
+class _DampingChecker:
+    """Fake checker whose y=0 verdict alternates long -> lane (S35)."""
+
+    def __init__(self, safe_lo=0.85, safe_hi=0.95, width=2.0):
+        self.safe_lo = safe_lo
+        self.safe_hi = safe_hi
+        self.width = width
+        self._index = _FakeGateIndex(width=width)
+
+    def _empty_constraints(self):
+        return {
+            "v_max": [],
+            "v_min": [],
+            "x_bounds": [],
+            "y_bounds": [],
+            "x_bounds_range": [],
+            "y_bounds_range": [],
+            "a_max": [],
+            "lane_center": [],
+        }
+
+    def check(self, trajectory, **kwargs):
+        y = float(trajectory[0, 1])
+        if self.safe_lo <= y <= self.safe_hi:
+            if kwargs.get("include_constraints"):
+                return True, [], self._empty_constraints()
+            return True, []
+        rule = (
+            "longitudinal_clearance"
+            if y < self.safe_lo
+            else "lane_keeping"
+        )
+        violations = [
+            {"rule": rule, "vehicle": "ego", "time": 0, "type": "violation"}
+        ]
+        if kwargs.get("include_constraints"):
+            return False, violations, self._empty_constraints()
+        return False, violations
+
+    def get_safe_trajectory(self, trajectory, **kwargs):
+        return trajectory
+
+    def lane_index_for(self, map_data):
+        return self._index
+
+
+class _UnknownNoopChecker:
+    """Fake checker that always reports an uncorrectable unknown rule."""
+
+    def check(self, trajectory, **kwargs):
+        violations = [
+            {
+                "rule": "unsafe_lane_change_gap",
+                "vehicle": "ego",
+                "time": 0,
+                "type": "violation",
+            }
+        ]
+        if kwargs.get("include_constraints"):
+            return False, violations, {}
+        return False, violations
+
+    def get_safe_trajectory(self, trajectory, **kwargs):
+        return trajectory
+
+
+def test_convergence_damping_default_and_disable_path():
+    """S35: damping is on by default; False reproduces S34 behavior."""
+    assert DEFAULT_PARAMS["convergence_damping_enabled"] is True
+    checker = TrajectoryChecker(_RULES_DIR)
+    corrector = TrajectoryCorrector(checker)
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    corrected, _ = corrector.correct(fast)
+    assert checker.check(corrected)[0]
+    assert (
+        corrector.last_stats["real_checks"]
+        == corrector.last_stats["checks"]
+        - corrector.last_stats["memo_hits"]
+    )
+    escaped = TrajectoryCorrector(
+        checker, params={"convergence_damping_enabled": False}
+    )
+    escaped.correct(fast)
+    assert escaped.last_stats["damping"]["joint_steps"] == 0
+    assert escaped.last_stats["damping"]["accelerated"] == 0
+
+
+def test_triangle_damping_terminates_oscillation():
+    """S35: cycle-2 triangle detection replaces the ping-pong step."""
+    checker = _DampingChecker()
+    traj = np.zeros((4, 2), dtype=np.float32)
+    params = {
+        "convergence_damping_enabled": True,
+        "early_gate_enabled": False,
+        "lateral_shift_m": 2.0,
+        "max_step_m": 6.0,
+    }
+    damped = TrajectoryCorrector(
+        checker, max_iterations=20, params=params
+    )
+    corrected, applied = damped.correct(traj)
+    assert checker.check(corrected)[0], corrected
+    assert damped.last_stats["damping"]["joint_steps"] >= 1
+    kinds = [entry["correction_type"] for entry in applied]
+    assert "joint_triangle_projection" in kinds, kinds
+    assert 0.85 <= corrected[0, 1] <= 0.95
+
+    plain = TrajectoryCorrector(
+        checker,
+        max_iterations=20,
+        params={
+            "early_gate_enabled": False,
+            "convergence_damping_enabled": False,
+        },
+    )
+    try:
+        plain.correct(traj)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("undamped triangle should not converge")
+
+
+def test_noop_guard_breaks_unknown_group_churn():
+    """S35: two consecutive no-ops stop an unknown-rule loop early."""
+    checker = _UnknownNoopChecker()
+    traj = np.zeros((4, 2), dtype=np.float32)
+    corrector = TrajectoryCorrector(
+        checker,
+        max_iterations=50,
+        params={
+            "convergence_damping_enabled": True,
+            "early_gate_enabled": False,
+            "noop_break_after": 2,
+        },
+    )
+    try:
+        corrector.correct(traj)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("unknown no-op loop should exhaust")
+    stats = corrector.last_stats
+    assert stats["damping"]["noop_breaks"] == 1, stats
+    assert stats["checks"] <= 4, stats
+
+
+def test_step_accel_scale_caps_and_resets():
+    """S35: repeated signed corrections accelerate up to the cap."""
+    checker = _DampingChecker()
+    corrector = TrajectoryCorrector(
+        checker,
+        params={
+            "convergence_damping_enabled": True,
+            "step_accel_gain": 0.5,
+            "step_accel_max": 2.0,
+        },
+    )
+    sig = frozenset({("cut_in", "", "", 1)})
+    history = [
+        {"time": 1, "group": "collision", "rule": "cut_in", "sign": 1.0},
+        {"time": 1, "group": "collision", "rule": "cut_in", "sign": 1.0},
+        {"time": 1, "group": "collision", "rule": "cut_in", "sign": 1.0},
+    ]
+    assert corrector._accel_scale(history, 1, sig, sig) == 2.0
+    other = frozenset({("lane_keeping", "", "", 1)})
+    assert corrector._accel_scale(history, 1, other, sig) == 1.0

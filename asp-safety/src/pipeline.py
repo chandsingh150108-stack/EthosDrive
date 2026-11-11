@@ -14,11 +14,13 @@ try:
     from checker import TrajectoryChecker, STEP_DT
     from corrector import TrajectoryCorrector, CorrectorQP
     from data_loader import NuScenesLoader
+    from mode_selector import MultimodalShield
 except ImportError:
     from src.neural_planner import SparseDrivePlanner
     from src.checker import TrajectoryChecker, STEP_DT
     from src.corrector import TrajectoryCorrector, CorrectorQP
     from src.data_loader import NuScenesLoader
+    from src.mode_selector import MultimodalShield
 
 
 class SafetyLayerPipeline:
@@ -41,6 +43,9 @@ class SafetyLayerPipeline:
         on_failure: str = "raise",
         corrector_mode: str = "heuristic",
         optimizer_params: Optional[Dict] = None,
+        multimodal: bool = False,
+        top_k: int = 1,
+        max_repair_modes: int = 2,
     ):
         """Initialize the pipeline.
 
@@ -55,18 +60,36 @@ class SafetyLayerPipeline:
                 re-validation, falls back to heuristic on failure).
             optimizer_params: Optimizer knobs for 'qp' mode (lr,
                 steps, tol_cm, lane_pull); ignored otherwise.
+            multimodal: S35: when True and top_k > 1, select among the
+                planner's K modes before correction. Default False
+                keeps the S34 single-mode path byte-identical.
+            top_k: Number of modes to screen (1..6; K=6 benchmark).
+            max_repair_modes: Corrector attempts across gate-feasible
+                modes (default 2).
         """
         if corrector_mode not in ("heuristic", "qp"):
             raise ValueError("corrector_mode must be 'heuristic' or 'qp'")
+        if not 1 <= int(top_k) <= 6:
+            raise ValueError("top_k must be between 1 and 6")
+        if int(max_repair_modes) < 1:
+            raise ValueError("max_repair_modes must be >= 1")
         self.planner = SparseDrivePlanner(planner_path, device)
         self.checker = TrajectoryChecker(rules_dir)
         self.corrector_mode = corrector_mode
+        self.multimodal = bool(multimodal)
+        self.top_k = int(top_k)
+        self.max_repair_modes = int(max_repair_modes)
         if corrector_mode == "qp":
             self.corrector = CorrectorQP(
                 self.checker, optimizer_params=optimizer_params, on_failure=on_failure
             )
         else:
             self.corrector = TrajectoryCorrector(self.checker, on_failure=on_failure)
+        self.multimodal_shield = MultimodalShield(
+            self.checker,
+            self.corrector,
+            max_repair_modes=self.max_repair_modes,
+        )
 
     def run(
         self,
@@ -75,6 +98,7 @@ class SafetyLayerPipeline:
         extrinsics: np.ndarray,
         ego2global: np.ndarray,
         timestamp: float,
+        nav_cmd: Optional[np.ndarray] = None,
         map_data: Optional[Dict] = None,
         traffic_lights: Optional[Dict] = None,
         zones: Optional[List[Dict]] = None,
@@ -91,6 +115,8 @@ class SafetyLayerPipeline:
             extrinsics: Camera extrinsics, shape (6, 4, 4)
             ego2global: Vehicle-to-global transform, shape (4, 4)
             timestamp: Unix timestamp
+            nav_cmd: Optional one-hot command (3,) in the converter
+                layout [right, left, straight]; forwarded to the planner
             map_data: Optional map data dictionary
             traffic_lights: Optional traffic light states
             zones: Optional school/construction zones (R1.3, R9.2, R11.4)
@@ -116,9 +142,24 @@ class SafetyLayerPipeline:
         start_time = time.time()
 
         # Step 1: Run SparseDrive inference
-        planner_output = self.planner.predict(
-            images, intrinsics, extrinsics, ego2global, timestamp
-        )
+        if self.multimodal and self.top_k > 1:
+            planner_output = self.planner.predict_multimodal(
+                images,
+                intrinsics,
+                extrinsics,
+                ego2global,
+                timestamp,
+                nav_cmd=nav_cmd,
+            )
+        else:
+            planner_output = self.planner.predict(
+                images,
+                intrinsics,
+                extrinsics,
+                ego2global,
+                timestamp,
+                nav_cmd=nav_cmd,
+            )
         original_trajectory = planner_output["trajectory"]
 
         # Step 1a: resample the native 6x0.5 s plan onto the checker
@@ -163,6 +204,64 @@ class SafetyLayerPipeline:
         )
         if agent_trajs:
             check_kwargs["other_vehicles"] = agent_trajs
+
+        # S35 multimodal: screen the K checked modes, then repair the
+        # best gate-feasible candidate. K=1 bypasses this branch so the
+        # S34 single-mode path stays byte-identical.
+        if self.multimodal and self.top_k > 1:
+            modes = np.asarray(
+                planner_output["mode_trajectories"], dtype=np.float32
+            )
+            if modes.ndim != 3 or modes.shape[1:] != (6, 2):
+                raise ValueError(
+                    "mode_trajectories must be (K, 6, 2), got "
+                    f"{modes.shape}"
+                )
+            checked_modes = np.stack(
+                [
+                    np.vstack(
+                        [
+                            np.zeros((1, 2), dtype=np.float32),
+                            mode[1::2][:3].astype(np.float32),
+                        ]
+                    )
+                    for mode in modes
+                ]
+            )
+            selection = self.multimodal_shield.select(
+                checked_modes,
+                planner_output["mode_scores"],
+                check_kwargs,
+                top_k=self.top_k,
+            )
+            selected_idx = int(selection["selected_mode_idx"])
+            inference_time = (time.time() - start_time) * 1000.0
+            mode_selection = {
+                key: value
+                for key, value in selection.items()
+                if key != "trajectory"
+            }
+            return {
+                "original_trajectory": modes[selected_idx].copy(),
+                "safe_trajectory": selection["trajectory"],
+                "horizon_s": 3,
+                "corrector_mode": self.corrector_mode,
+                "violations": selection["violations"],
+                "is_safe": bool(selection["is_safe"]),
+                "inference_time_ms": inference_time,
+                "pipeline_time_ms": inference_time,
+                "timing_ms": {
+                    "planner": t_planner,
+                    "checker": 0.0,
+                    "corrector": 0.0,
+                    "selection": selection["selection_ms"],
+                },
+                "boxes": planner_output.get("boxes", None),
+                "scores": planner_output.get("scores", None),
+                "mode_selection": mode_selection,
+            }
+
+        # Step 2: Check with ASP safety layer
         t0 = time.time()
         is_safe, violations = self.checker.check(checked_traj, **check_kwargs)
         t_checker = (time.time() - t0) * 1000.0
@@ -256,6 +355,7 @@ class SafetyLayerPipeline:
         weather: Optional[Dict] = None,
         ego_intent: Optional[Dict] = None,
         extras: Optional[Dict] = None,
+        nav_cmd: Optional[np.ndarray] = None,
     ) -> List[Dict]:
         """Run pipeline on multiple scenes.
 
@@ -299,6 +399,7 @@ class SafetyLayerPipeline:
                     sample["extrinsics"],
                     sample["ego2global"],
                     sample["timestamp"],
+                    nav_cmd=_per_scene(nav_cmd, idx),
                     map_data=map_data,
                     traffic_lights=traffic_lights,
                     zones=_per_scene(zones, idx),

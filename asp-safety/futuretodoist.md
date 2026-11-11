@@ -55,6 +55,9 @@
 > below the 30% criterion). S34 Phase 4 (2026-11-10): CARLA OOD closed
 > with a fence (nav-command straight fixes open-loop drift; neural
 > closed-loop still collides/stalls; lane engine stays the reference).
+> S35 (2026-11-11): convergence damping default-on (warm checks
+> 257 -> 172, fixed parity, A4 1.00) and multimodal K=6/K=18 closed as
+> a measured null (0.600 both; default K=1). 175 tests green.
 > Open: P-26 backlog only. S34 housekeeping Item #10 is resolved
 > (consolidated table 10/10). P-13, P-8/PR-3, RQ-5, P-23 and the
 > multi-seed CARLA item are closed.
@@ -656,3 +659,23 @@ artifact may be overwritten.
       `nav_cmd [1,0,0]`); stale trees updated to 162 tests. Full
       pytest 162, CI fast 146, test_all 7/7, perf 2/2, flake8 clean
       on touched files. Consolidated S34 table: **10/10 resolved**.
+
+### 5.8 S35 convergence damping + multimodal shielding (2026-11-11, DONE)
+
+- **Phase 2 convergence damping** — DONE, default on. `last_stats`
+  real_checks/no-op/progress counters, trace axis/sign, triangle joint
+  projection, monotone acceleration, lane-only `max_step_m` and a
+  closed-lane exemption for frozen scene 8. Measured
+  (`experiments/convergence_damping_s35.json`): frozen 0.375 -> 0.375
+  (66 -> 69 real checks), warm 0.600 -> 0.600 (257 -> 172 checks,
+  mean 3249 -> 2216 ms), QP warm 167 -> 82, A4 false-fix 1.00.
+  `convergence_damping_enabled=False` reproduces S34.
+- **Phase 3 multimodal K-best** — DONE as a measured NULL.
+  `predict_multimodal`/`predict_frame_multimodal`, `src/mode_selector.py`,
+  pipeline `multimodal/top_k`, harness flags, extraction/eval scripts.
+  K=1 and K=6 both 0.600 fixed with identical L2; every scene selects
+  mode 0 after screening all 6; K=18 also 0.600 (L2 9.952). Default
+  stays K=1. Artifacts: `warm_multimodal_s35.json`,
+  `multimodal_shielding_s35.json`, `_k18.json`, `.md`.
+- Tests 162 -> 175 green; test_all 7/7; perf 2/2; flake8 clean.
+  Remaining backlog: P-26 only.

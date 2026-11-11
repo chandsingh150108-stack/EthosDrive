@@ -239,6 +239,73 @@ class SparseDrivePlanner:
             ego_status=ego_status,
         )
 
+    def predict_multimodal(
+        self,
+        images: np.ndarray,
+        intrinsics: np.ndarray,
+        extrinsics: np.ndarray,
+        ego2global: np.ndarray,
+        timestamp: float,
+        nav_cmd: Optional[np.ndarray] = None,
+        ego_status: Optional[np.ndarray] = None,
+    ) -> Dict[str, np.ndarray]:
+        """Cold-reset inference returning the selected command's K modes.
+
+        S35: the SparseDrive head exposes ``planning`` (3 commands, 6
+        modes, 6 timesteps, 2) and ``planning_score`` (3, 6). This
+        method returns the K=6 modes for the selected command
+        (``nav_cmd.argmax()``) plus the standard single-plan output.
+        The default ``predict()`` path is unchanged.
+        """
+        expected_shape = (6, 3, 256, 704)
+        if images.shape != expected_shape:
+            raise ValueError(
+                f"Expected images shape {expected_shape}, got {images.shape}"
+            )
+        if self.use_placeholder or self.model is None:
+            return self._generate_placeholder_multimodal()
+        self.reset_temporal()
+        return self._run_inference(
+            images,
+            intrinsics,
+            extrinsics,
+            ego2global,
+            timestamp,
+            nav_cmd=nav_cmd,
+            ego_status=ego_status,
+            return_modes=True,
+        )
+
+    def predict_frame_multimodal(
+        self,
+        images: np.ndarray,
+        intrinsics: np.ndarray,
+        extrinsics: np.ndarray,
+        ego2global: np.ndarray,
+        timestamp: float,
+        nav_cmd: Optional[np.ndarray] = None,
+        ego_status: Optional[np.ndarray] = None,
+    ) -> Dict[str, np.ndarray]:
+        """Warm-queue variant of ``predict_multimodal`` (N-2 path)."""
+        expected_shape = (6, 3, 256, 704)
+        if images.shape != expected_shape:
+            raise ValueError(
+                f"Expected images shape {expected_shape}, got {images.shape}"
+            )
+        if self.use_placeholder or self.model is None:
+            return self._generate_placeholder_multimodal()
+        return self._run_inference(
+            images,
+            intrinsics,
+            extrinsics,
+            ego2global,
+            timestamp,
+            nav_cmd=nav_cmd,
+            ego_status=ego_status,
+            temporal=True,
+            return_modes=True,
+        )
+
     def begin_sequence(self):
         """Start a temporally-linked frame sequence (N-2).
 
@@ -319,6 +386,7 @@ class SparseDrivePlanner:
         nav_cmd: Optional[np.ndarray] = None,
         ego_status: Optional[np.ndarray] = None,
         temporal: bool = False,
+        return_modes: bool = False,
     ) -> Dict[str, np.ndarray]:
         """Run actual SparseDrive inference.
 
@@ -397,7 +465,11 @@ class SparseDrivePlanner:
 
             result = self.model(**inputs)
 
-        return self._postprocess(result)
+        return self._postprocess(
+            result,
+            return_modes=return_modes,
+            cmd_idx=int(np.argmax(gt_ego_fut_cmd)),
+        )
 
     @staticmethod
     def _build_projection_mat(
@@ -458,13 +530,24 @@ class SparseDrivePlanner:
             pass
         return np.asarray(arr)
 
-    def _postprocess(self, raw_output) -> Dict[str, np.ndarray]:
+    def _postprocess(
+        self,
+        raw_output,
+        return_modes: bool = False,
+        cmd_idx: int = 0,
+    ) -> Dict[str, np.ndarray]:
         """Convert SparseDrive raw output to standard format.
 
         Fail-loud (P-13): a missing or misshapen ``final_planning``
         raises instead of falling back to the placeholder, so model
         errors surface at integration time instead of hiding behind
         synthetic data. Empty boxes/scores remain legal (no detections).
+
+        S35 multimodal: when ``return_modes`` is True, ``planning``
+        (3, 6, 6, 2) and ``planning_score`` (3, 6) are required; the
+        selected command's K=6 modes are returned alongside the
+        standard single plan, and argmax(mode_scores) must reproduce
+        ``final_planning``.
 
         Args:
             raw_output: List of dicts from model.forward()
@@ -528,12 +611,59 @@ class SparseDrivePlanner:
         else:
             scores = np.zeros((boxes.shape[0],), dtype=np.float32)
 
-        return {
+        output = {
             "trajectory": trajectory,
             "boxes": boxes,
             "scores": scores,
             "velocities": velocities,
         }
+        if not return_modes:
+            return output
+
+        if "planning" not in img_bbox or "planning_score" not in img_bbox:
+            raise KeyError(
+                "multimodal output missing 'planning'/'planning_score'; "
+                "refusing silent single-mode fallback"
+            )
+        modes = self._to_numpy(img_bbox["planning"]).astype(np.float32)
+        mode_scores_all = self._to_numpy(
+            img_bbox["planning_score"]
+        ).astype(np.float32)
+        if modes.shape != (3, 6, 6, 2):
+            raise ValueError(
+                f"Expected planning shape (3, 6, 6, 2), got {modes.shape}"
+            )
+        if mode_scores_all.shape != (3, 6):
+            raise ValueError(
+                "Expected planning_score shape (3, 6), got "
+                f"{mode_scores_all.shape}"
+            )
+        if not 0 <= int(cmd_idx) < 3:
+            raise ValueError(f"cmd_idx must be 0..2, got {cmd_idx}")
+        mode_trajectories = modes[int(cmd_idx)]
+        mode_scores = mode_scores_all[int(cmd_idx)]
+        order = np.argsort(-mode_scores, kind="stable")
+        mode_trajectories = mode_trajectories[order]
+        mode_scores = mode_scores[order]
+        selected = 0
+        if not np.allclose(
+            mode_trajectories[selected], trajectory, atol=1e-4
+        ):
+            raise ValueError(
+                "planning argmax(mode_scores) does not match "
+                "final_planning; multimodal contract broken"
+            )
+        output.update(
+            {
+                "mode_trajectories": mode_trajectories,
+                "mode_scores": mode_scores,
+                "selected_mode_idx": selected,
+                "mode_trajectories_all": modes,
+                "mode_scores_all": mode_scores_all,
+                "cmd_idx": int(cmd_idx),
+            }
+        )
+        return output
 
     def _generate_placeholder(self) -> Dict[str, np.ndarray]:
         """Generate placeholder outputs for testing.
@@ -580,3 +710,42 @@ class SparseDrivePlanner:
             "scores": scores,
             "velocities": velocities,
         }
+
+    def _generate_placeholder_multimodal(self) -> Dict[str, np.ndarray]:
+        """Deterministic K=6 placeholder modes (S35).
+
+        Mode 0 is the standard placeholder cruise (selected by the
+        descending score list); modes 1-5 are lateral offsets of the
+        same plan so selection/gate tests do not depend on weights.
+        """
+        base = self._generate_placeholder()
+        trajectory = base["trajectory"]
+        offsets = np.array(
+            [0.0, 0.2, -0.2, 0.4, -0.4, 0.6], dtype=np.float32
+        )
+        mode_trajectories = np.stack(
+            [
+                np.column_stack(
+                    [trajectory[:, 0], trajectory[:, 1] + offset]
+                ).astype(np.float32)
+                for offset in offsets
+            ],
+            axis=0,
+        )
+        mode_scores = np.array(
+            [0.95, 0.80, 0.65, 0.50, 0.35, 0.20], dtype=np.float32
+        )
+        output = dict(base)
+        output.update(
+            {
+                "mode_trajectories": mode_trajectories,
+                "mode_scores": mode_scores,
+                "selected_mode_idx": 0,
+                "mode_trajectories_all": np.stack(
+                    [mode_trajectories] * 3, axis=0
+                ),
+                "mode_scores_all": np.stack([mode_scores] * 3, axis=0),
+                "cmd_idx": 0,
+            }
+        )
+        return output

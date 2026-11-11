@@ -199,6 +199,8 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
   constraints would bound the optimizer, not the deployed shield, and
   add no evidence the paper needs.
 - ✅ CARLA closed-loop safety-case metrics (D3) — 15-run S24 pilot frozen (`experiments/carla_metrics.json`); S30 seed-1/2/3 matrix in `experiments/carla_metrics_multiseed.json` (see `docs/carla_harness.md`)
+- ✅ S35 convergence damping — default-on; warm replay real checks 257 -> 172, mean corrector latency -24%, fixed parity (frozen 0.375 / warm 0.600, warm 6/7 fixed), A4 false-fix 1.00 (`experiments/convergence_damping_s35.json`)
+- ✅ S35 multimodal K=6/K=18 — measured null: 0.600 fixed for K=1, K=6 and K=18; no mode hop (`experiments/multimodal_shielding_s35.md`)
 
 ### Unsupported Claims (would require new evidence)
 - ❌ "ASP correction reduces collisions by X%" — needs B2 measurement

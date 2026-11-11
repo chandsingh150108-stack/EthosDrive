@@ -106,6 +106,7 @@ asp-safety/
 ├── src/                      # Source code
 │   ├── checker.py           # ASP safety checker (+constraint emission)
 │   ├── corrector.py         # Trajectory fixpoint engine (+CorrectorQP)
+│   ├── mode_selector.py     # Multimodal K-best shield selector (S35)
 │   ├── constraint_optimizer.py # projected-gradient optimizer on ASP bounds
 │   ├── correction_strategies.py # rule->strategy dispatch table
 │   ├── neural_planner.py    # SparseDrive wrapper (+temporal API)
@@ -206,6 +207,28 @@ python experiments/stats_s34.py
 `--max-scenes` bound the range. The 50-100 scene / `v1.0-trainval` run
 is data-blocked (the dataset is not on disk); do not quote mini
 intervals as population estimates.
+
+## S35 damping and multimodal
+
+- Convergence damping is on by default. Pass
+  `convergence_damping_enabled: false` in `params` (or the YAML) to
+  reproduce S34 exactly. Calibrate CPU-only with
+  `python experiments/convergence_damping_s35.py`.
+- Multimodal screening is opt-in and default `top_k=1` (byte-identical
+  S34 path):
+  ```bash
+  python experiments/run_calibration.py --multimodal --top-k 6 \
+      --out experiments/calibration_mm_s35.json
+  python experiments/replay_eval.py --multimodal --top-k 6 \
+      --out experiments/replay_mm_s35.json
+  ```
+- Extract one warm K=6 pass and evaluate CPU-only:
+  ```bash
+  python experiments/extract_multimodal_s35.py
+  python experiments/multimodal_eval_s35.py
+  ```
+  The measured K=6/K=18 result is a null; see
+  `experiments/multimodal_shielding_s35.md`.
 
 ## Troubleshooting
 

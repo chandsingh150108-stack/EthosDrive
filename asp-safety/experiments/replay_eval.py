@@ -33,6 +33,7 @@ from data_loader import (  # noqa: E402
     infer_traffic_lights,
 )
 from evaluation import MetricsCalculator, bootstrap_ci  # noqa: E402
+from mode_selector import MultimodalShield  # noqa: E402
 from run_calibration import interp_gt  # noqa: E402
 from scaleout_utils import (  # noqa: E402
     append_resume,
@@ -60,6 +61,57 @@ def _rate(count, total):
     return float(count) / total if total else 0.0
 
 
+def _resample_native(native):
+    return np.vstack(
+        [
+            np.zeros((1, 2), dtype=np.float32),
+            np.asarray(native, dtype=np.float32)[1::2][:3],
+        ]
+    )
+
+
+def _multimodal_select(
+    shield, planner_out, map_data, traffic_lights, agents
+):
+    modes = np.asarray(
+        planner_out["mode_trajectories"], dtype=np.float32
+    )
+    checked = np.stack([_resample_native(mode) for mode in modes])
+    try:
+        return shield.select(
+            checked,
+            planner_out["mode_scores"],
+            {
+                "map_data": map_data,
+                "other_vehicles": agents or None,
+                "traffic_lights": traffic_lights,
+            },
+            top_k=len(checked),
+        )
+    except RuntimeError:
+        selection = (
+            getattr(shield.corrector, "last_stats", {}) or {}
+        ).get("mode_selection", {})
+        return {
+            "trajectory": checked[0],
+            "is_safe": False,
+            "violations": [],
+            "selected_mode_idx": int(
+                selection.get("selected_mode_idx", 0)
+            ),
+            "modes_checked": int(selection.get("modes_checked", 0)),
+            "native_safe_mode_found": False,
+            "mode_hop_triggered": False,
+            "gate_blocked_modes": selection.get(
+                "gate_blocked_modes", []
+            ),
+            "mode_diversity": float(
+                selection.get("mode_diversity", 0.0)
+            ),
+            "selection_ms": 0.0,
+        }
+
+
 def run_replay(
     data_root,
     device="cuda",
@@ -78,6 +130,9 @@ def run_replay(
     max_scenes=None,
     shard=None,
     resume=None,
+    multimodal=False,
+    top_k=1,
+    max_repair_modes=2,
 ):
     base_dir = Path(__file__).parent.parent
     if rules_dir is None:
@@ -107,6 +162,11 @@ def run_replay(
         )
     else:
         raise ValueError("corrector_mode must be 'heuristic' or 'qp'")
+    shield = None
+    if multimodal and int(top_k) > 1:
+        shield = MultimodalShield(
+            checker, corrector, max_repair_modes=int(max_repair_modes)
+        )
 
     assert abs(STEP_DT - 1.0) < 1e-9, "thresholds assume STEP_DT=1.0"
 
@@ -200,27 +260,55 @@ def run_replay(
                         prev_g, fr["ego2global"], fr["timestamp"] - prev_t
                     )
                 )
-                out = planner.predict_frame(
-                    fr["images"].astype(np.float32),
-                    fr["intrinsics"],
-                    fr["extrinsics"],
-                    fr["ego2global"],
-                    fr["timestamp"],
-                    ego_status=status,
-                )
+                if shield is not None:
+                    out = planner.predict_frame_multimodal(
+                        fr["images"].astype(np.float32),
+                        fr["intrinsics"],
+                        fr["extrinsics"],
+                        fr["ego2global"],
+                        fr["timestamp"],
+                        ego_status=status,
+                    )
+                else:
+                    out = planner.predict_frame(
+                        fr["images"].astype(np.float32),
+                        fr["intrinsics"],
+                        fr["extrinsics"],
+                        fr["ego2global"],
+                        fr["timestamp"],
+                        ego_status=status,
+                    )
                 prev_g, prev_t = fr["ego2global"], fr["timestamp"]
             planner.end_sequence()
         else:
-            out = planner.predict(
-                sample["images"].astype(np.float32),
-                sample["intrinsics"],
-                sample["extrinsics"],
-                sample["ego2global"],
-                sample["timestamp"],
-            )
+            if shield is not None:
+                out = planner.predict_multimodal(
+                    sample["images"].astype(np.float32),
+                    sample["intrinsics"],
+                    sample["extrinsics"],
+                    sample["ego2global"],
+                    sample["timestamp"],
+                )
+            else:
+                out = planner.predict(
+                    sample["images"].astype(np.float32),
+                    sample["intrinsics"],
+                    sample["extrinsics"],
+                    sample["ego2global"],
+                    sample["timestamp"],
+                )
         plan_ms = (time.perf_counter() - t0) * 1000.0
         t_plan.append(plan_ms)
-        pred = out["trajectory"]
+        mm_selection = None
+        if shield is not None:
+            mm_selection = _multimodal_select(
+                shield, out, map_data, traffic_lights, all_agents
+            )
+            pred = out["mode_trajectories"][
+                mm_selection["selected_mode_idx"]
+            ]
+        else:
+            pred = out["trajectory"]
 
         pred_times = (np.arange(len(pred)) + 1) * 0.5
         l2_errors.append(MetricsCalculator.l2_error(pred, interp_gt(gt, pred_times)))
@@ -249,6 +337,8 @@ def run_replay(
                 pred[1::2][:3],
             ]
         )
+        if mm_selection is not None:
+            pred_1s = mm_selection["trajectory"]
         if dump_contexts:
             contexts[str(idx)] = build_context_dump(
                 pred_1s,
@@ -259,13 +349,18 @@ def run_replay(
                 inferred_traffic_lights=infer_lights,
             )
         t0 = time.perf_counter()
-        ok_p, v_p = checker.check(
-            pred_1s,
-            map_data=map_data,
-            other_vehicles=all_agents or None,
-            traffic_lights=traffic_lights,
-        )
-        check_ms_pred = (time.perf_counter() - t0) * 1000.0
+        if mm_selection is not None:
+            ok_p = bool(mm_selection["is_safe"])
+            v_p = mm_selection["violations"]
+            check_ms_pred = float(mm_selection["selection_ms"])
+        else:
+            ok_p, v_p = checker.check(
+                pred_1s,
+                map_data=map_data,
+                other_vehicles=all_agents or None,
+                traffic_lights=traffic_lights,
+            )
+            check_ms_pred = (time.perf_counter() - t0) * 1000.0
         # One mean per scene keeps the aggregate identical to the
         # historical two-append form (every scene has two checks).
         t_check.append((check_ms_gt + check_ms_pred) / 2.0)
@@ -279,25 +374,30 @@ def run_replay(
         )
         _count(v_pm, pred_counts_moving)
 
-        t0 = time.perf_counter()
-        try:
-            fixed, _ = corrector.correct(
-                pred_1s,
-                map_data=map_data,
-                other_vehicles=all_agents or None,
-                traffic_lights=traffic_lights,
-            )
-            correct_ms = (time.perf_counter() - t0) * 1000.0
-            ok_f, _ = checker.check(
-                fixed,
-                map_data=map_data,
-                other_vehicles=all_agents or None,
-                traffic_lights=traffic_lights,
-            )
-        except RuntimeError as e:
-            correct_ms = (time.perf_counter() - t0) * 1000.0
-            ok_f = False
-            print(f"    corrector gave up: {e}")
+        if mm_selection is not None:
+            fixed = pred_1s
+            correct_ms = float(mm_selection["selection_ms"])
+            ok_f = ok_p
+        else:
+            t0 = time.perf_counter()
+            try:
+                fixed, _ = corrector.correct(
+                    pred_1s,
+                    map_data=map_data,
+                    other_vehicles=all_agents or None,
+                    traffic_lights=traffic_lights,
+                )
+                correct_ms = (time.perf_counter() - t0) * 1000.0
+                ok_f, _ = checker.check(
+                    fixed,
+                    map_data=map_data,
+                    other_vehicles=all_agents or None,
+                    traffic_lights=traffic_lights,
+                )
+            except RuntimeError as e:
+                correct_ms = (time.perf_counter() - t0) * 1000.0
+                ok_f = False
+                print(f"    corrector gave up: {e}")
         t_correct.append(correct_ms)
         if trace_out:
             traces[str(idx)] = getattr(corrector, "last_trace", [])
@@ -323,6 +423,22 @@ def run_replay(
             "ms_checker": float((check_ms_gt + check_ms_pred) / 2.0),
             "ms_corrector": float(correct_ms),
             "corrector_stats": getattr(corrector, "last_stats", {}),
+            "multimodal": bool(shield is not None),
+            "mode_selection": (
+                None
+                if mm_selection is None
+                else {
+                    key: mm_selection.get(key)
+                    for key in (
+                        "selected_mode_idx",
+                        "modes_checked",
+                        "native_safe_mode_found",
+                        "mode_hop_triggered",
+                        "gate_blocked_modes",
+                        "mode_diversity",
+                    )
+                }
+            ),
         }
         append_resume(resume, row)
         per_scene.append(row)
@@ -345,6 +461,9 @@ def run_replay(
         "agents": "tracked-annotations",
         "warm_predictions": bool(warm),
         "corrector_mode": corrector_mode,
+        "multimodal": bool(multimodal),
+        "top_k": int(top_k),
+        "max_repair_modes": int(max_repair_modes),
         "inferred_map_attributes": bool(infer_map),
         "inferred_traffic_lights": bool(infer_lights),
         "n_tracked_total": n_moving + n_parked,
@@ -477,6 +596,23 @@ if __name__ == "__main__":
         "evaluated scene (pred/gt/agents/map + inference flags)",
     )
     ap.add_argument(
+        "--multimodal",
+        action="store_true",
+        help="S35: select among the planner's K modes before checking",
+    )
+    ap.add_argument(
+        "--top-k",
+        type=int,
+        default=1,
+        help="S35: modes to screen (default 1 = S34 path; 6 = benchmark)",
+    )
+    ap.add_argument(
+        "--max-repair-modes",
+        type=int,
+        default=2,
+        help="S35: corrector attempts across gate-feasible modes",
+    )
+    ap.add_argument(
         "--version",
         default="v1.0-mini",
         help="nuScenes version (default v1.0-mini; trainval is "
@@ -517,6 +653,9 @@ if __name__ == "__main__":
         max_scenes=args.max_scenes,
         shard=parse_shard(args.shard),
         resume=args.resume,
+        multimodal=args.multimodal,
+        top_k=args.top_k,
+        max_repair_modes=args.max_repair_modes,
     )
     if args.out:
         Path(args.out).write_text(json.dumps(summary, indent=2))

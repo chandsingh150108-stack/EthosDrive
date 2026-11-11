@@ -82,6 +82,7 @@ EDI/
     │   ├── constraint_optimizer.py             # ConstraintOptimizer: Projected-gradient continuous solver
     │   ├── correction_strategies.py            # Heuristic strategy dispatch table and parameter registry
     │   ├── corrector.py                        # TrajectoryCorrector (fixpoint) & CorrectorQP (QP solver)
+    │   ├── mode_selector.py                    # Multimodal K-best shield selector (S35)
     │   ├── data_loader.py                      # NuScenesLoader: Sensor data, HD map extraction, tracked agents
     │   ├── lane_index.py                       # Vectorized lane-membership index (S34)
     │   ├── neural_planner.py                   # SparseDrivePlanner: Model wrapper with warm temporal sequence API

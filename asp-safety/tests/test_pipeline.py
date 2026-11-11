@@ -302,3 +302,37 @@ if __name__ == "__main__":
     test_corrector_raise_propagates()
     test_pipeline_corrector_modes()
     print("\nAll Pipeline tests passed!")
+
+
+def test_pipeline_multimodal_placeholder():
+    """S35: K=6 placeholder screening selects mode 0 in one check."""
+    pipeline = SafetyLayerPipeline(
+        planner_path=_PLANNER_PATH,
+        rules_dir=_RULES_DIR,
+        device="cpu",
+        multimodal=True,
+        top_k=6,
+    )
+    result = pipeline.run(*_synthetic_inputs())
+    assert result["original_trajectory"].shape == (6, 2)
+    assert result["safe_trajectory"].shape == (4, 2)
+    selection = result["mode_selection"]
+    assert selection["top_k"] == 6
+    assert selection["selected_mode_idx"] == 0
+    assert selection["modes_checked"] == 1
+    assert selection["native_safe_mode_found"] is True
+    assert selection["mode_hop_triggered"] is False
+    assert "selection" in result["timing_ms"]
+    print("  [PASS] Multimodal pipeline placeholder")
+
+    try:
+        SafetyLayerPipeline(
+            planner_path=_PLANNER_PATH,
+            rules_dir=_RULES_DIR,
+            device="cpu",
+            top_k=7,
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError for top_k > 6")

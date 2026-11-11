@@ -20,7 +20,7 @@
 | answer | clingo (`#show` block) | `on_model` | shown symbols | Model | — | violation/hazard/warning/insufficient (+ttc/threat/comfort/future/any on request) | `violation(red_light,ego,5)` |
 | verdict | `checker.check` | pipeline/corrector | `(is_safe, violations)` | bool, List[Dict] | — | warnings + internals excluded; `include_internal=True` appends ttc/threat/comfort/future/any | `False, [{rule,time…}]` |
 | fix | `corrector.correct` | pipeline | `(corrected, applied)` | (6,2), List[Dict] | — | dirty-set + group caps + stagnation break; 'raise' or flagged 'brake' hold | hold at T5 |
-| result | `pipeline.run` | caller/batch | result dict | dict | 12 keys | both trajs + meta + timing_ms split + stable error schema | §5 arch doc |
+| result | `pipeline.run` | caller/batch | result dict | dict | 12 keys | both trajs + meta + timing_ms split + stable error schema; S35 multimodal adds `mode_selection` (selected idx, checked modes, gate blocks, diversity) | §5 arch doc |
 | metrics | `MetricsCalculator` | `run_evaluation` | avg ms etc. | float/dict | — | offline summary; yaw-aware boxes, FDR name, validated l2 | safe-rate, p95 |
 
 ## 2. Function table (runtime participants)
@@ -33,6 +33,8 @@
 | pipeline.py | `_detections_to_trajectories` | run, calibration | — | boxes/vels/scores, horizon | agent traj list (score>=0.5, cap 20) | none |
 | neural_planner.py | `SparseDrivePlanner.__init__` | pipeline, tests | `_load_model` | path, device | None | prints |
 | neural_planner.py | `predict` (+`nav_cmd`, `ego_status`) | pipeline, tests | placeholder/inference | 5 arrays + opts | traj/boxes/scores/velocities | cold reset |
+| neural_planner.py | `predict_multimodal`/`predict_frame_multimodal` | pipeline, extraction | inference (+modes) | 5 arrays + opts | standard dict + K=6 modes/scores/all heads | cold/warm |
+| mode_selector.py | `MultimodalShield.select` | pipeline, harnesses | checker, early gate, corrector | checked modes + scores | selected trajectory + provenance | mirrors `mode_selection` |
 | neural_planner.py | `begin_sequence`/`predict_frame`/`end_sequence` | temporal harness | inference (warm) | frames + status | same dict | bank state |
 | neural_planner.py | `_load_model` | `__init__` | build_detector, torch.load | config+ckpt | model | sys.path insert |
 | neural_planner.py | `_run_inference` | `predict`/`predict_frame` | model() | tensors (+img_metas if warm) | raw dict | none |

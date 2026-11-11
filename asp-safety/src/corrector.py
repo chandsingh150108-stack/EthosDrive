@@ -620,6 +620,271 @@ class TrajectoryCorrector:
             stalled = all(block_max[k] < block_max[k + 1] - eps for k in range(cycles))
         return stalled or drift_history[-1] >= max_drift_m
 
+    @staticmethod
+    def _signed_axis(dx: float, dy: float) -> Tuple[str, float]:
+        """Return the dominant displacement axis and its signed value."""
+        if abs(dy) >= abs(dx):
+            return "y", (1.0 if dy > 0 else -1.0 if dy < 0 else 0.0)
+        return "x", (1.0 if dx > 0 else -1.0 if dx < 0 else 0.0)
+
+    @classmethod
+    def _step_record(
+        cls,
+        group: str,
+        rule: str,
+        t: int,
+        before: np.ndarray,
+        corrected: np.ndarray,
+    ) -> Dict:
+        """One applied-correction record for damping and traces (S35)."""
+        dx = float(corrected[t, 0] - before[t, 0])
+        dy = float(corrected[t, 1] - before[t, 1])
+        axis, sign = cls._signed_axis(dx, dy)
+        return {
+            "group": group,
+            "rule": rule,
+            "time": int(t),
+            "delta_m": float(np.hypot(dx, dy)),
+            "dx": dx,
+            "dy": dy,
+            "axis": axis,
+            "sign": sign,
+            "drift_m": 0.0,
+        }
+
+    @staticmethod
+    def _min_agent_gap(trajectory: np.ndarray, other_vehicles) -> float:
+        """Smallest ego-agent separation over the horizon (meters)."""
+        if not other_vehicles:
+            return float("inf")
+        best = float("inf")
+        for veh in other_vehicles:
+            try:
+                arr = np.asarray(veh, dtype=float)
+                if arr.ndim != 2 or arr.shape[1] != 2 or arr.shape[0] == 0:
+                    continue
+                n = min(len(trajectory), len(arr))
+                d = np.linalg.norm(trajectory[:n] - arr[:n], axis=1)
+                if len(d):
+                    best = min(best, float(np.min(d)))
+            except (IndexError, TypeError, ValueError):
+                continue
+        return best
+
+    def _damping_y_bounds(self, t: int) -> Optional[Tuple[float, float]]:
+        """Intersect emitted y-bounds at `t` (meters), when available."""
+        bounds = getattr(self, "_damping_constraints", {}) or {}
+        intervals = []
+        for entry in bounds.get("y_bounds", []):
+            try:
+                et, lo, hi = entry
+            except (TypeError, ValueError):
+                continue
+            if int(et) == int(t):
+                intervals.append((float(lo) / 100.0, float(hi) / 100.0))
+        for entry in bounds.get("y_bounds_range", []):
+            try:
+                t0, t1, lo, hi = entry
+            except (TypeError, ValueError):
+                continue
+            if int(t0) <= int(t) <= int(t1):
+                intervals.append((float(lo) / 100.0, float(hi) / 100.0))
+        if not intervals:
+            return None
+        return max(lo for lo, _ in intervals), min(hi for _, hi in intervals)
+
+    def _triangle_match(
+        self,
+        history: List[Dict],
+        drift: float,
+        window: int,
+        seen: Dict[tuple, float],
+    ) -> Optional[Dict]:
+        """Detect a second occurrence of a longitudinal/lane triangle."""
+        if len(history) < window:
+            return None
+        recent = history[-window:]
+        times = [r["time"] for r in recent]
+        if max(times) - min(times) > 1:
+            return None
+        longs = [
+            r
+            for r in recent
+            if r["rule"] == "longitudinal_clearance" or r["group"] == "follow"
+        ]
+        lanes = [r for r in recent if r["rule"] == "lane_keeping"]
+        if len(longs) < 2 or len(lanes) != 1:
+            return None
+        if len(longs) + len(lanes) != len(recent):
+            return None
+        long_signs = {r["sign"] for r in longs}
+        lane_signs = {r["sign"] for r in lanes}
+        if len(long_signs) != 1 or len(lane_signs) != 1:
+            return None
+        if 0.0 in long_signs or 0.0 in lane_signs:
+            return None
+        if long_signs == lane_signs:
+            return None
+        t = int(round(sum(times) / float(len(times))))
+        key = (t, long_signs.pop(), lane_signs.pop())
+        previous_drift = seen.get(key)
+        if previous_drift is None:
+            seen[key] = float(drift)
+            return None
+        # A bounded, non-growing triangle is the recoverable period-3
+        # class (scene 8): leave it to the existing stagnation detector.
+        if float(drift) <= previous_drift + 1e-6:
+            seen[key] = float(drift)
+            return None
+        return {"time": t, "key": key, "drift": float(drift)}
+
+    def _two_cycle_scale(
+        self,
+        history: List[Dict],
+        t: int,
+        drift: float,
+        seen: Dict[tuple, float],
+    ) -> float:
+        """Damp a repeated antagonistic two-group pair at the same t."""
+        if len(history) < 4:
+            return 1.0
+        a, b = history[-2], history[-1]
+        c, d = history[-4], history[-3]
+        if not (a["time"] == b["time"] == c["time"] == d["time"]):
+            return 1.0
+        if abs(int(a["time"]) - int(t)) > 1:
+            return 1.0
+        if a["group"] == b["group"] or a["sign"] == b["sign"]:
+            return 1.0
+        pair = (
+            (a["group"], a["rule"], a["sign"]),
+            (b["group"], b["rule"], b["sign"]),
+        )
+        prior = (
+            (c["group"], c["rule"], c["sign"]),
+            (d["group"], d["rule"], d["sign"]),
+        )
+        if pair != prior:
+            return 1.0
+        key = (int(a["time"]), pair)
+        previous_drift = seen.get(key)
+        seen[key] = float(drift)
+        if previous_drift is None:
+            return 1.0
+        if float(drift) + 1e-9 < previous_drift:
+            return 1.0
+        return float(self.params.get("conflict_damping", 0.5))
+
+    def _accel_scale(
+        self, history: List[Dict], t: int, sig: frozenset, prev_sig
+    ) -> float:
+        """Accelerate a repeated signed correction (S35 monotone step)."""
+        if len(history) < 2 or sig != prev_sig:
+            return 1.0
+        last = history[-1]
+        if int(last["time"]) != int(t):
+            return 1.0
+        streak = 1
+        for record in reversed(history[:-1]):
+            if (
+                record["time"] == t
+                and record["group"] == last["group"]
+                and record["rule"] == last["rule"]
+                and record["sign"] == last["sign"]
+            ):
+                streak += 1
+            else:
+                break
+        if streak < 2:
+            return 1.0
+        gain = float(self.params.get("step_accel_gain", 0.5))
+        cap = float(self.params.get("step_accel_max", 2.0))
+        return min(1.0 + gain * (streak - 1), cap)
+
+    @staticmethod
+    def _bounded_p3(sig_history: List[frozenset], drift_history: List[float]) -> bool:
+        """True for a bounded period-3 cycle (scene-8 recovery class)."""
+        if len(sig_history) < 6 or len(drift_history) < 6:
+            return False
+        if any(sig_history[-i] != sig_history[-i - 3] for i in (1, 2, 3)):
+            return False
+        current = max(drift_history[-3:])
+        previous = max(drift_history[-6:-3])
+        return current <= previous + 1e-9
+
+    def _joint_damping_step(
+        self,
+        trajectory: np.ndarray,
+        t: int,
+        history: List[Dict],
+        kwargs: Dict,
+    ) -> Tuple[np.ndarray, Dict]:
+        """One tail-rigid joint step for the longitudinal/lane triangle."""
+        n = len(trajectory)
+        t = max(0, min(int(t), n - 1))
+        lane_center = self._resolve_lane_center(trajectory, t, **kwargs)
+        longs = [
+            r
+            for r in reversed(history)
+            if r["rule"] == "longitudinal_clearance" or r["group"] == "follow"
+        ]
+        escape = longs[0]["sign"] if longs else 1.0
+        if escape == 0.0:
+            escape = 1.0
+        half_width = None
+        indexer = getattr(self.checker, "lane_index_for", None)
+        if callable(indexer):
+            try:
+                index = indexer(kwargs.get("map_data"))
+            except Exception:
+                index = None
+            if index is not None:
+                try:
+                    _, width = index.nearest_centerline_distance(trajectory[t])
+                    if width:
+                        half_width = float(width) / 2.0
+                except (TypeError, ValueError):
+                    half_width = None
+        if half_width is None:
+            widths = []
+            map_data = kwargs.get("map_data") or {}
+            for width in (map_data.get("lane_width") or {}).values():
+                try:
+                    widths.append(float(width))
+                except (TypeError, ValueError):
+                    continue
+            if widths:
+                half_width = max(widths) / 2.0
+        offset = float(self.params.get("lateral_shift_m", 2.0))
+        if half_width is not None:
+            offset = min(offset, max(0.0, half_width * 0.9))
+        target_y = float(lane_center) + escape * offset
+        bounds = self._damping_y_bounds(t)
+        if bounds is not None:
+            lo, hi = bounds
+            target_y = (lo + hi) / 2.0 if lo > hi else min(max(target_y, lo), hi)
+        max_step = float(self.params.get("max_step_m", 6.0))
+        window = int(self.params.get("conflict_window", 3))
+        dx = sum(r.get("dx", 0.0) for r in history[-window:])
+        dx = max(-max_step, min(max_step, dx))
+        dy = target_y - float(trajectory[t, 1])
+        norm = float(np.hypot(dx, dy))
+        if norm > max_step and norm > 0.0:
+            scale = max_step / norm
+            dx *= scale
+            dy *= scale
+        corrected = trajectory.copy()
+        if t == 0:
+            corrected[:, 0] += dx
+            corrected[:, 1] += dy
+        else:
+            corrected[t:, 0] += dx
+            corrected[t:, 1] += dy
+        record = self._step_record(
+            "damping", "joint_triangle_projection", t, trajectory, corrected
+        )
+        return corrected, record
+
     def correct(
         self, trajectory: np.ndarray, **kwargs
     ) -> Tuple[np.ndarray, List[Dict]]:
@@ -654,6 +919,34 @@ class TrajectoryCorrector:
         # invariant across one correct() call by contract.
         memo: Dict[bytes, tuple] = {}
         self._memo_hits = 0
+        self._damping_stats = {
+            "joint_steps": 0,
+            "conflict_damped": 0,
+            "accelerated": 0,
+            "noop_breaks": 0,
+            "progress_breaks": 0,
+        }
+        damping_enabled = bool(
+            self.params.get("convergence_damping_enabled", False)
+        )
+        joint_enabled = damping_enabled and bool(
+            self.params.get("damping_joint_enabled", True)
+        )
+        two_cycle_enabled = damping_enabled and bool(
+            self.params.get("damping_two_cycle_enabled", True)
+        )
+        accel_enabled = damping_enabled and bool(
+            self.params.get("damping_accel_enabled", True)
+        )
+        noop_guard_enabled = damping_enabled and bool(
+            self.params.get("damping_noop_guard_enabled", True)
+        )
+        progress_cap_enabled = damping_enabled and bool(
+            self.params.get("damping_progress_cap_enabled", True)
+        )
+        conflict_window = max(2, int(self.params.get("conflict_window", 3)))
+        progress_window = max(1, int(self.params.get("progress_window", 8)))
+        noop_break_after = max(1, int(self.params.get("noop_break_after", 2)))
         if self.record_trace:
             self.last_trace = []
         # S34 Phase 1: the gate needs the emitted constraints, so the
@@ -661,8 +954,9 @@ class TrajectoryCorrector:
         # plain 2-tuple memo entry with the identical verdict so the
         # first loop iteration stays a memo hit (S33 behavior).
         gate_enabled = bool(self.params.get("early_gate_enabled", True))
+        constraints_enabled = gate_enabled or damping_enabled
         first_kwargs = dict(kwargs)
-        if gate_enabled:
+        if constraints_enabled:
             first_kwargs["include_constraints"] = True
         result = self._do_check(memo, trajectory, **first_kwargs)
         if len(result) == 3:
@@ -670,6 +964,9 @@ class TrajectoryCorrector:
         else:
             is_safe, violations = result
             constraints = {}
+        # S35: joint damping projects against the bounds emitted for the
+        # initial state (per-call context is invariant by contract).
+        self._damping_constraints = constraints if constraints_enabled else {}
         if gate_enabled and len(result) == 3:
             plain = dict(kwargs)
             plain.pop("include_constraints", None)
@@ -721,6 +1018,15 @@ class TrajectoryCorrector:
         last_sig = None
         stagnation_cycles = max(1, int(self.params.get("stagnation_cycles", 3)))
         max_stagnation_drift_m = float(self.params.get("max_stagnation_drift_m", 10.0))
+        # S35 damping state: applied step history, repeated-cycle
+        # detectors, and the no-op/progress guards.
+        step_history: List[Dict] = []
+        triangle_seen: Dict[tuple, float] = {}
+        two_cycle_seen: Dict[tuple, float] = {}
+        prev_sig = None
+        noop_streak = 0
+        progress_best = None
+        progress_stale = 0
 
         for iteration in range(self.max_iterations):
             # Check current state
@@ -773,7 +1079,68 @@ class TrajectoryCorrector:
             if stalled:
                 break
 
+            hist_start = len(step_history)
             trace_groups: Optional[List[Dict]] = [] if entry is not None else None
+            skip_times = set()
+            step_scales: Dict[int, float] = {}
+            if damping_enabled:
+                triangle = None
+                closed_lane = {
+                    "sidewalk_encroachment",
+                    "bike_lane_encroachment",
+                    "restricted_lane",
+                } & {v["rule"] for v in hard}
+                if joint_enabled and not closed_lane:
+                    triangle = self._triangle_match(
+                        step_history, drift, conflict_window, triangle_seen
+                    )
+                if triangle is not None:
+                    triangle_seen.pop(triangle["key"], None)
+                    joint_t = int(triangle["time"])
+                    before_joint = corrected.copy()
+                    corrected, joint_record = self._joint_damping_step(
+                        corrected, joint_t, step_history, kwargs
+                    )
+                    step_history.append(joint_record)
+                    if trace_groups is not None:
+                        trace_groups.append(dict(joint_record))
+                    applied_corrections.append(
+                        {
+                            "rule": "convergence_damping",
+                            "timestep": joint_t,
+                            "correction_type": "joint_triangle_projection",
+                            "original_value": before_joint[joint_t].tolist(),
+                            "corrected_value": corrected[joint_t].tolist(),
+                        }
+                    )
+                    skip_times.add(joint_t)
+                    self._damping_stats["joint_steps"] += 1
+                for t in sorted({int(v["time"]) for v in hard}):
+                    if t in skip_times:
+                        continue
+                    if two_cycle_enabled:
+                        damp = self._two_cycle_scale(
+                            step_history, t, drift, two_cycle_seen
+                        )
+                        if damp != 1.0:
+                            step_scales[t] = min(
+                                step_scales.get(t, 1.0), damp
+                            )
+                            self._damping_stats["conflict_damped"] += 1
+                    if accel_enabled:
+                        scale = self._accel_scale(
+                            step_history, t, sig, prev_sig
+                        )
+                        if scale != 1.0:
+                            step_scales[t] = min(
+                                step_scales.get(t, 1.0), scale
+                            )
+                            self._damping_stats["accelerated"] += 1
+            max_step = (
+                float(self.params.get("max_step_m", 6.0))
+                if damping_enabled
+                else None
+            )
             corrected, dirty_from = self._apply_grouped(
                 corrected,
                 hard,
@@ -782,10 +1149,62 @@ class TrajectoryCorrector:
                 applied_corrections,
                 kwargs,
                 trace_groups=trace_groups,
+                step_history=step_history,
+                skip_times=skip_times or None,
+                step_scales=step_scales or None,
+                max_step_m=max_step,
             )
             if entry is not None:
                 entry["dirty_from"] = dirty_from
                 entry["groups"] = trace_groups or []
+            if damping_enabled:
+                new_records = step_history[hist_start:]
+                for record in new_records:
+                    record["drift_m"] = drift
+                applied_now = [
+                    r for r in new_records if r["delta_m"] > 1e-9
+                ]
+                if not applied_now and (prev_sig is None or sig == prev_sig):
+                    noop_streak += 1
+                    if (
+                        noop_guard_enabled
+                        and noop_streak >= noop_break_after
+                    ):
+                        self._damping_stats["noop_breaks"] += 1
+                        break
+                else:
+                    noop_streak = 0
+                if sig != prev_sig:
+                    progress_best = None
+                    progress_stale = 0
+                gap = self._min_agent_gap(
+                    corrected, kwargs.get("other_vehicles")
+                )
+                metric = (len(hard), gap, drift)
+                if progress_best is None:
+                    progress_best = metric
+                    progress_stale = 0
+                else:
+                    better = (
+                        len(hard) < progress_best[0]
+                        or gap > progress_best[1] + 1e-9
+                        or drift < progress_best[2] - 1e-9
+                    )
+                    if better:
+                        progress_best = metric
+                        progress_stale = 0
+                    else:
+                        progress_stale += 1
+                        if (
+                            progress_cap_enabled
+                            and progress_stale >= progress_window
+                            and not self._bounded_p3(
+                                sig_history, drift_history
+                            )
+                        ):
+                            self._damping_stats["progress_breaks"] += 1
+                            break
+                prev_sig = sig
 
         # Final check
         checks += 1
@@ -841,13 +1260,16 @@ class TrajectoryCorrector:
     def _record_stats(
         self, t_start: float, checks: int, iteration: int, group_counts: Dict[str, int]
     ) -> None:
-        """Store additive per-call introspection (P-8/PR-3)."""
+        """Store additive per-call introspection (P-8/PR-3, S35)."""
+        memo_hits = int(getattr(self, "_memo_hits", 0))
         self.last_stats = {
             "iterations": int(iteration),
             "checks": int(checks),
-            "memo_hits": int(getattr(self, "_memo_hits", 0)),
+            "real_checks": max(0, int(checks) - memo_hits),
+            "memo_hits": memo_hits,
             "group_counts": dict(group_counts),
             "elapsed_ms": (time.perf_counter() - t_start) * 1000.0,
+            "damping": dict(getattr(self, "_damping_stats", {})),
         }
 
     def _timeout_terminal(self, trajectory: np.ndarray, violations: List[Dict]):
@@ -933,6 +1355,10 @@ class TrajectoryCorrector:
         applied_corrections: List[Dict],
         kwargs: Dict,
         trace_groups: Optional[List[Dict]] = None,
+        step_history: Optional[List[Dict]] = None,
+        skip_times: Optional[set] = None,
+        step_scales: Optional[Dict[int, float]] = None,
+        max_step_m: Optional[float] = None,
     ) -> Tuple[np.ndarray, int]:
         """Apply one correction per timestep under the dirty-tail guard.
 
@@ -941,15 +1367,22 @@ class TrajectoryCorrector:
         dirty timesteps are revisited next iteration with a fresh
         check. Per-group caps bound single-strategy churn (P-6).
 
+        S35: `step_history` records every applied step for the damping
+        detectors, `skip_times` excludes a timestep already handled by
+        the joint step, `step_scales` damps/accelerates a step, and
+        `max_step_m` caps the point displacement from `max_step_m`.
+
         Returns `(corrected, dirty_from)`; when `trace_groups` is a
-        list, one `{group, rule, time, delta_m}` entry is appended per
-        applied correction (S34 Phase 0 trace).
+        list, one `{group, rule, time, delta_m, axis, sign}` entry is
+        appended per applied correction (S34 Phase 0 trace).
         """
         by_time: Dict[int, List[Dict]] = {}
         for v in hard:
             by_time.setdefault(v["time"], []).append(v)
         dirty_from = len(corrected)
         for t in sorted(by_time):
+            if skip_times and t in skip_times:
+                continue
             if t >= dirty_from:
                 continue
             rule = by_time[t][0]["rule"]
@@ -961,19 +1394,26 @@ class TrajectoryCorrector:
             corrected, correction = self._apply_correction(
                 corrected, by_time[t][0], **kwargs
             )
+            scale = float((step_scales or {}).get(t, 1.0))
+            if scale != 1.0:
+                corrected = before + (corrected - before) * scale
+            if max_step_m is not None and group_key == "lane":
+                delta = corrected[t] - before[t]
+                norm = float(np.linalg.norm(delta))
+                if norm > max_step_m > 0.0:
+                    corrected = before + (corrected - before) * (
+                        max_step_m / norm
+                    )
+            correction["corrected_value"] = corrected[t].tolist()
             applied_corrections.append(correction)
             group_counts[group_key] = group_counts.get(group_key, 0) + 1
+            record = self._step_record(
+                group_key, rule, int(t), before, corrected
+            )
+            if step_history is not None:
+                step_history.append(record)
             if trace_groups is not None:
-                trace_groups.append(
-                    {
-                        "group": group_key,
-                        "rule": rule,
-                        "time": int(t),
-                        "delta_m": float(
-                            np.linalg.norm(corrected[t] - before[t])
-                        ),
-                    }
-                )
+                trace_groups.append(dict(record))
             if not np.array_equal(before[t:], corrected[t:]):
                 dirty_from = min(dirty_from, t)
         return corrected, dirty_from
@@ -1313,6 +1753,7 @@ class CorrectorQP:
         early_gate_enabled: bool = True,
         off_road_ratio: float = 1.0,
         boxed_in_tol_cm: float = 1.0,
+        heuristic_params: Optional[Dict] = None,
     ):
         """Initialize the QP corrector.
 
@@ -1354,6 +1795,9 @@ class CorrectorQP:
                 scenes sit <= 0.09, the off-road give-up at 1.14).
             boxed_in_tol_cm: tolerance for empty/narrow lateral
                 intervals in the gate (default 1 cm).
+            heuristic_params: S35: params forwarded to the heuristic
+                fallback (e.g. convergence damping). Defaults to the
+                built-in TrajectoryCorrector defaults.
 
         Raises:
             TypeError: If checker is not checker-like.
@@ -1382,6 +1826,7 @@ class CorrectorQP:
             "off_road_ratio": float(off_road_ratio),
             "boxed_in_tol_cm": float(boxed_in_tol_cm),
         }
+        self.heuristic_params = dict(heuristic_params or {})
 
     @staticmethod
     def _filter_bounds(constraints: Dict[str, list], bounds: str) -> Dict[str, list]:
@@ -1523,11 +1968,13 @@ class CorrectorQP:
                 self.checker,
                 on_failure=self.on_failure,
                 record_trace=self.record_trace,
+                params=self.heuristic_params,
             )
             try:
                 fixed, entries = heur.correct(orig, **kwargs)
             finally:
                 self._merge_fallback_trace(heur)
+            fallback_stats = dict(getattr(heur, "last_stats", {}))
             attempt = {
                 "rule": "qp_optimization",
                 "timestep": int(min(v["time"] for v in violations)),
@@ -1542,17 +1989,23 @@ class CorrectorQP:
                     min(int(min(v["time"] for v in violations)), len(fixed) - 1)
                 ].tolist(),
             }
-            self._qp_record(t_start, rounds, last_info)
+            self._qp_record(t_start, rounds, last_info, fallback_stats=fallback_stats)
             return fixed, [attempt] + entries
         if self.on_failure == "brake":
             heur = TrajectoryCorrector(
-                self.checker, on_failure="brake", record_trace=self.record_trace
+                self.checker,
+                on_failure="brake",
+                record_trace=self.record_trace,
+                params=self.heuristic_params,
             )
             try:
                 fixed, entries = heur.correct(orig, **kwargs)
             finally:
                 self._merge_fallback_trace(heur)
-            self._qp_record(t_start, rounds, last_info)
+            fallback_stats = dict(getattr(heur, "last_stats", {}))
+            self._qp_record(
+                t_start, rounds, last_info, fallback_stats=fallback_stats
+            )
             return fixed, entries
         self._qp_record(t_start, rounds, last_info)
         raise RuntimeError(
@@ -1626,13 +2079,15 @@ class CorrectorQP:
         rounds: int,
         info: Optional[Dict],
         status: Optional[str] = None,
+        fallback_stats: Optional[Dict] = None,
     ) -> None:
-        """Store additive per-call introspection (P-8/PR-3)."""
+        """Store additive per-call introspection (P-8/PR-3, S35)."""
         self.last_stats = {
             "rounds": int(rounds),
             "status": status or (info or {}).get("status"),
             "memo_hits": int(getattr(self, "_memo_hits", 0)),
             "elapsed_ms": (time.perf_counter() - t_start) * 1000.0,
+            "fallback": dict(fallback_stats or {}),
         }
 
     def _timeout_via_heuristic(self, orig: np.ndarray, violations: List[Dict]):

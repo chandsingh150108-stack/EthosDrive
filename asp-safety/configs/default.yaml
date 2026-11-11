@@ -89,6 +89,7 @@ rules:
 # Correction settings (mirror of src/correction_strategies.py
 # DEFAULT_PARAMS + the loaded configs/correction_strategies.yaml).
 # S34 values: group_cap 40, early gate on, off-road ratio 1.0.
+# S35: convergence damping on (False reproduces S34), top_k 1.
 corrector:
   default_speed_target_ms: 12.5
   follow_scale: 0.7
@@ -103,6 +104,19 @@ corrector:
   early_gate_enabled: true
   off_road_ratio: 1.0
   boxed_in_tol_cm: 1.0
+  convergence_damping_enabled: true
+  conflict_window: 3
+  step_accel_gain: 0.5
+  step_accel_max: 2.0
+  conflict_damping: 0.5
+  progress_window: 8
+  noop_break_after: 2
+  max_step_m: 6.0
+  damping_joint_enabled: true
+  damping_two_cycle_enabled: false
+  damping_accel_enabled: true
+  damping_noop_guard_enabled: true
+  damping_progress_cap_enabled: true
 
 # Evaluation settings
 # NOTE (P-20): mini has 10 scenes; a larger/trainval run is

@@ -1467,3 +1467,240 @@ mapped lanes with 3.0× default and 2.0× logging; multi-shot
 measure-or-prove with the clingo join-grounding proof) and the locked
 decisions in §0, including the QP fallback-trace merge (§0.6) and the
 CPU-only warm context dump (§0.7).
+
+# S35 - Trace-Driven Convergence Damping + Multimodal K-Best Shielding
+
+> Status: APPROVED 2026-11-10. Phase 2 (damping) SHIPPED and default-on
+> 2026-11-11. Phase 3 (multimodal) SHIPPED and closed as a measured
+> NULL 2026-11-11. Baseline `v1.0-s34` (commit 42400f6). Held for
+> review before a v1.1-s35 tag (§4).
+
+## 0. Locked decisions (2026-11-10)
+
+1. Damping default. Develop and calibrate opt-in first against
+   experiments/trajs.json and experiments/warm_contexts_s34.json. Flip
+   convergence_damping_enabled=True only after the hard parity gate
+   passes (frozen >= 0.375, warm >= 0.60, warm Scenes 6 and 7 fixed,
+   A4 false-fix 1.00) AND real checks / mean latency decrease. If no net
+   win is available without risking Scenes 6/7/8, keep the default False
+   and document the null.
+2. Multimodal scope. Primary implementation and the --top-k 6 benchmark
+   stay strictly within the selected command head
+   (planning[cmd_idx], K=6). Run the exploratory 3x6 = K=18 cross-command
+   diagnostic only if K=6 shows mode collapse on warm give-up Scenes
+   0,1,4,5; report both K=6 and K=18 rows.
+3. unsafe_lane_change_gap. Do not map it to a heuristic strategy in
+   Phase 2; Warm Scene 4 is a Phase 3 mode-hop test case. Add only the
+   no-op guard (below).
+4. Commit/tag. Commit S35 after all Phase 4 gates pass; wait for review
+   before cutting v1.1-s35.
+
+## 1. Phase 2 - convergence damping
+
+### 1.1 Diagnostic preamble (write before code)
+
+Create experiments/convergence_damping_s35.md first. Confirmed topology
+from S34 iteration_trace_s34.json + iteration_trace_warm_s34.json:
+
+| Scene | Real checks | Pattern | Diagnosis |
+|---|---|---|---|
+| Frozen 6 | 59 | longitudinal_clearance t=0 (2 m) x2 -> lane_keeping t=0 (6 m); drift +2/cycle; auxiliary excess_decel varies | near-period-3 cross-group oscillation; exact-set stagnation misses it |
+| Frozen 7 | 9 | comfort -> lane at t=2/3 | short comfort chain |
+| Warm 6 | 71 | lateral/collision t=1/2/3 <-> lane t=1/2 + excess_accel/discontinuous_path; drift 2 -> 6.2 cycles | cross-group oscillation with comfort chatter |
+| Warm 7 | 69 | longitudinal_clearance t=0 (2 m) x2 -> lane_keeping t=0 (4 m); drift -> 13.1 | same near-period-3 class |
+| Warm 0 | 81 | lane t=0 <-> collision t=0, 2 m steps; drift +2/cycle | monotone cross-group under-stepping |
+| Warm 5 | 10 (61 memo) | lane t=1 <-> cut_in/collision t=1; then discontinuous_path | memo-heavy; little real Clingo left to save |
+| Warm 4 | 6 (8 memo) | unsafe_lane_change_gap unknown group -> 12 no-ops | not a damping target; mode-hop candidate |
+| Warm 1 | 1 | S34 gate fires | already pruned |
+
+Cost note: `checks` includes memo hits; report real checks =
+`checks - memo_hits`. QP spends 3 constrained rounds then falls back to
+the heuristic, so Phase 2 damping also benefits QP.
+
+### 1.2 Instrumentation and guards (src/corrector.py)
+
+- Extend trace group entries with axis (x/y) and signed direction; keep
+  `delta_m`.
+- Maintain `applied_history` of the last `conflict_window = 3`
+  corrections: (group, rule, t, axis, sign, delta). The window tracks
+  the last 3 applied group families at `t` or `t +/- 1`.
+- No-op guard: if an iteration applies only unknown/advisory or
+  zero-displacement corrections and the hard signature repeats, break
+  after 2 consecutive no-ops (covers Warm 4's redundant memo churn).
+  Keep the "all hard findings unknown" case; never fire on
+  `solver_timeout`.
+- Add `real_checks` to `last_stats`.
+
+### 1.3 Damping algorithm
+
+- Near-period-3 triangle detector. Within the 3-step window at `t` or
+  `t +/- 1`, require two longitudinal corrections (including
+  longitudinal_clearance) plus one lane_keeping correction with
+  consistent signs and non-decreasing drift. On cycle 2, replace the
+  next separate strategy application with one joint projected step:
+  combine the longitudinal + lateral displacement and project it against
+  merged x_bounds (one-sided hold-back included), the LaneIndex
+  centerline/tangent corridor, and a_max / speed caps; apply once, then
+  a single Clingo check.
+- Monotone acceleration (secondary). Same signed signature repeated
+  with no new hard family scales by min(1 + gain*streak, max), capped by
+  the active bounds and max_step_m; never amplify across a new
+  antagonistic family.
+- Cross-group damping for 2-cycles. Damp the current step by
+  conflict_damping (0.5) or average the last two displacement vectors
+  before projection.
+- Progress cap. No improvement in (len(hard), min_agent_gap, drift) for
+  progress_window iterations -> existing on_failure contract; exempt
+  recoverable period-3 bounded cycles (scene-8 class); never on timeout.
+- New params in correction_strategies.py + YAML:
+  convergence_damping_enabled=False initially, conflict_window=3,
+  step_accel_gain, step_accel_max, conflict_damping, progress_window,
+  noop_break_after=2, max_step_m.
+- CorrectorQP fallback inherits the behavior; no optimizer changes.
+
+### 1.4 Calibration and default flip
+
+New experiments/convergence_damping_s35.py runs opt-in on
+experiments/trajs.json (10 frozen) and experiments/warm_contexts_s34.json
+(10 warm), heuristic + QP, damping OFF vs ON.
+
+Hard acceptance:
+- frozen fixed >= 0.375, warm >= 0.60;
+- warm Scenes 6 and 7 fixed;
+- A4 false-fix 1.00;
+- real Clingo checks and mean latency decrease.
+
+Only if all pass: set convergence_damping_enabled=True default, with
+False reproducing exact S34 dynamics. If no net win without risking
+Scenes 6/7/8, keep the default False and document the null in
+convergence_damping_s35.md.
+
+### 1.5 Tests (tests/test_corrector.py)
+
+- Monotone acceleration: repeated signed correction -> larger
+  displacement / fewer checks; escape flag reproduces S34 exactly.
+- 2:1 triangle projection: frozen-6-style alternating fixture resolves
+  on cycle 2 without a drift explosion.
+- Conflict damping for a 2-cycle; no-op guard breaks unknown-group churn
+  after 2 checks; progress cap does not cut a resuming fixture.
+- Real-check accounting excludes memo hits.
+
+## 2. Phase 3 - multimodal K=6 selected-command shielding
+
+### 2.1 Planner API (src/neural_planner.py)
+
+- _postprocess(raw_output, cmd_idx=0, return_modes=False) reads
+  img_bbox["planning"] (3 commands, 6 modes, 6 ts, 2) and
+  img_bbox["planning_score"] (3, 6); returns mode_trajectories =
+  planning[cmd_idx] (6,6,2) and mode_scores = planning_score[cmd_idx]
+  (6,).
+- Verify argmax(mode_scores) matches final_planning; fail loud in
+  multimodal mode if the keys are absent.
+- Add predict_multimodal() (cold) and predict_frame_multimodal() (warm);
+  default predict()/predict_frame() unchanged. Placeholder multimodal
+  returns K deterministic copies with descending scores.
+
+### 2.2 Selector and pipeline
+
+New src/mode_selector.py (MultimodalShield):
+- Stage 1: check Mode 0; if safe return (1 check). Otherwise run the S34
+  gate (early_gate_decision; add a QP early_gate wrapper); screen modes
+  1..K-1 by score; return the first natively safe mode.
+- Stage 2: rank gate-feasible modes; run the configured corrector on the
+  top M <= 2; hop if the first fails to converge.
+- Provenance: selected_mode_idx, modes_checked,
+  native_safe_mode_found, mode_hop_triggered, gate_blocked_modes,
+  mode_diversity, selection_ms; mirror to
+  corrector.last_stats["mode_selection"] and a phase="mode_selection"
+  trace entry.
+- SafetyLayerPipeline: multimodal=False, top_k=1, max_repair_modes=2;
+  run(..., nav_cmd=None). The K=1 path remains byte-identical to S34.
+- run_calibration.py / replay_eval.py: --multimodal, --top-k,
+  --max-repair-modes; default K=1.
+
+### 2.3 Extraction and evaluation
+
+- experiments/extract_multimodal_s35.py: one warm N-2 GPU pass; dump
+  experiments/warm_multimodal_s35.json with the selected-command K=6
+  modes/scores, all three command heads (3,6,6,2) + scores (3,6) so the
+  K=18 diagnostic is CPU-only, gt, agents, map_data, inference flags.
+- experiments/multimodal_eval_s35.py (CPU-only): K=1 vs K=6 for
+  heuristic + QP; fix-rate lift on Scenes 0,1,4,5; L2; selection,
+  checker and corrector wall time; corridor diversity; bootstrap CIs +
+  paired McNemar.
+- K=18 contingency only if K=6 collapses on the 4 give-up scenes (no
+  lift and/or low pairwise corridor diversity). Report both K=6 and K=18
+  rows, label K=18 exploratory.
+- Artifacts: experiments/replay_warm_multimodal_s35.json and
+  experiments/multimodal_shielding_s35.md; honest null if modes
+  collapse.
+
+### 2.4 Tests
+
+- tests/test_sparse_drive.py: multimodal shapes/order, top-1
+  consistency, K=1 backward compatibility.
+- new tests/test_mode_selector.py: native-safe short-circuit, mode hop,
+  gate ordering, M <= 2, provenance.
+
+## 3. Phase 4 - tests, gates, paper, ledgers
+
+- Tests: full pytest (162 + new), CI-fast, test_all 7/7, performance
+  2/2, repo-wide flake8 --max-line-length=90 src/ tests/ experiments/
+  with zero warnings.
+- Paper: concise S35 subsection/table (damping real-check win, K=6
+  lift/null, L2/latency trade-off); compile twice with zero undefined
+  references.
+- Ledgers: session.md S35, whatodo.md, futuretodoist.md, README.md,
+  docs/conventions.md, API/data-contract docs; new _s35 artifacts only.
+
+## 4. Commit and tag
+
+- Commit S35 only after all Phase 4 gates pass.
+- Do not cut v1.1-s35 yet; wait for review, then tag if approved.
+
+## 5. Risks and rollback
+
+- Damping destabilizes fixed scenes -> opt-in calibration, hard parity
+  gates, convergence_damping_enabled=False rollback.
+- Joint projection when constraints are unavailable -> damped-step
+  fallback.
+- No-op guard cutting recoverable mixed scenes -> require 2 consecutive
+  zero-displacement repeats, never on timeout.
+- Mode collapse -> K=18 diagnostic, honest null.
+- One GPU extraction pass only; all selection/evaluation afterward
+  CPU-only.
+
+## 6. Closeout - SHIPPED 2026-11-11
+
+### Phase 2 - convergence damping (default ON)
+
+- `src/corrector.py`: real-check/damping counters, trace axis/sign,
+  no-op guard, cycle-2 triangle joint projection, monotone step
+  acceleration, lane-only `max_step_m=6.0`, and a closed-lane
+  (`sidewalk/bike/restricted`) exemption for the frozen scene-8
+  bounded period-3 class. `damping_two_cycle_enabled` stays false
+  (measured frozen-0 regression, no warm gain).
+- Calibration `experiments/convergence_damping_s35.json`: frozen
+  fixed 0.375 -> 0.375 (66 -> 69 real checks); warm 0.600 -> 0.600
+  (257 -> 172 checks; mean 3249 -> 2216 ms); QP warm 167 -> 82;
+  fixed sets identical; A4 1.00. Default flipped on per �0.1.
+  `convergence_damping_enabled=False` reproduces S34.
+
+### Phase 3 - multimodal K-best (measured NULL, K=1 default)
+
+- Planner `predict_multimodal`/`predict_frame_multimodal` (selected
+  command K=6 sorted by score; all heads exposed), `src/mode_selector.py`,
+  pipeline `multimodal/top_k/max_repair_modes`, harness flags, and
+  extraction/eval scripts.
+- One warm GPU pass: K=1 and K=6 both fixed 0.600 with identical L2
+  10.184; every scene selects mode 0 after screening all 6; no lift on
+  warm give-ups 0/1/4/5. K=18 also 0.600 (L2 9.952). Null recorded in
+  `experiments/multimodal_shielding_s35.md`; K=1 remains the default.
+
+### Verification
+
+- pytest 162 -> **175 passed**; CI fast **155**; test_all 7/7; perf
+  2/2 (bare 34.8 ms, 20-agent 44.2 ms); repo-wide flake8
+  `--max-line-length=90` clean on `src tests experiments`.
+- No frozen artifact overwritten. New artifacts are `*_s35.*` plus the
+  `warm_multimodal_s35.json` extraction.

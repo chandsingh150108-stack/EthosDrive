@@ -61,6 +61,15 @@ static pole and stalled. The frozen CARLA matrix keeps the lane engine;
 `--nav-cmd` is exposed for future domain work. Details:
 `docs/carla_harness.md` and `experiments/carla_ood_s34.md`.
 
+S35 multimodal boundary: `_postprocess(return_modes=True)` reads
+`img_bbox["planning"]` (3 commands, 6 modes, 6 timesteps, 2) and
+`img_bbox["planning_score"]` (3, 6). The selected command's modes are
+sorted by score (mode 0 = `final_planning`) and returned with all three
+command heads for the CPU-only K=18 diagnostic. Missing keys or an
+argmax mismatch raise; the K=6/K=18 shield is a measured null
+(`experiments/multimodal_shielding_s35.md`), so `predict()` remains
+the production path.
+
 ## 3. What comes out (and what is actually used)
 
 `_postprocess` reads `raw_output[0]['img_bbox']`, fail-loud

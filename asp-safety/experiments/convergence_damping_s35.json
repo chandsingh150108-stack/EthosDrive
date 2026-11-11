@@ -1,0 +1,1728 @@
+{
+  "scenes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "datasets": {
+    "frozen": {
+      "heuristic_off": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 8,
+          "fixed_scenes": [
+            "3",
+            "7",
+            "8"
+          ],
+          "fix_rate": 0.375,
+          "real_checks_total": 66,
+          "real_checks_mean": 6.6,
+          "mean_ms": 665.9581899875775,
+          "joint_steps": 0,
+          "noop_breaks": 0,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 23,
+            "real_checks": 21,
+            "memo_hits": 2,
+            "rounds": 0,
+            "elapsed_ms": 1460.589699971024,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 71.89949997700751,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 62,
+            "real_checks": 9,
+            "memo_hits": 53,
+            "rounds": 0,
+            "elapsed_ms": 953.4435999812558,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 3,
+            "checks": 5,
+            "real_checks": 4,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 463.9866999932565,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 190.54709997726604,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 72,
+            "real_checks": 9,
+            "memo_hits": 63,
+            "rounds": 0,
+            "elapsed_ms": 1029.1082999901846,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 93.48279994446784,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 8,
+            "checks": 10,
+            "real_checks": 9,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 1122.5558000151068,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 65,
+            "checks": 67,
+            "real_checks": 10,
+            "memo_hits": 57,
+            "rounds": 0,
+            "elapsed_ms": 1084.1034000040963,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 189.8650000221096,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          }
+        ]
+      },
+      "heuristic_on": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 8,
+          "fixed_scenes": [
+            "3",
+            "7",
+            "8"
+          ],
+          "fix_rate": 0.375,
+          "real_checks_total": 69,
+          "real_checks_mean": 6.9,
+          "mean_ms": 749.0126599965151,
+          "joint_steps": 0,
+          "noop_breaks": 2,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 23,
+            "real_checks": 21,
+            "memo_hits": 2,
+            "rounds": 0,
+            "elapsed_ms": 2264.832100016065,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 112.72510001435876,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 61,
+            "real_checks": 9,
+            "memo_hits": 52,
+            "rounds": 0,
+            "elapsed_ms": 1211.5080000367016,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 1,
+              "noop_breaks": 1,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 3,
+            "checks": 5,
+            "real_checks": 4,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 347.5800000014715,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 161.55339998658746,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 71,
+            "real_checks": 12,
+            "memo_hits": 59,
+            "rounds": 0,
+            "elapsed_ms": 1135.0291999988258,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 1,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 81.1095999670215,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 8,
+            "checks": 10,
+            "real_checks": 9,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 986.3191999611445,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 1,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 65,
+            "checks": 67,
+            "real_checks": 10,
+            "memo_hits": 57,
+            "rounds": 0,
+            "elapsed_ms": 981.8433999898843,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 207.62659999309108,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          }
+        ]
+      },
+      "qp_off": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 8,
+          "fixed_scenes": [
+            "3",
+            "7",
+            "8"
+          ],
+          "fix_rate": 0.375,
+          "real_checks_total": 14,
+          "real_checks_mean": 1.4,
+          "mean_ms": 861.254740000004,
+          "joint_steps": 0,
+          "noop_breaks": 0,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 2582.8555999905802,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 109.60739996517077,
+            "damping": {},
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 1626.497199991718,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 4,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 692.1178000047803,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 175.21740001393482,
+            "damping": {},
+            "error": null
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 1221.7270000255667,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 104.72410003421828,
+            "damping": {},
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [
+              "lane_departure"
+            ],
+            "entries": 3,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 469.7155000176281,
+            "damping": {},
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 66,
+            "checks": 0,
+            "real_checks": 10,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 1384.3836999731138,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 245.70169998332858,
+            "damping": {},
+            "error": null
+          }
+        ]
+      },
+      "qp_on": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 8,
+          "fixed_scenes": [
+            "3",
+            "7",
+            "8"
+          ],
+          "fix_rate": 0.375,
+          "real_checks_total": 14,
+          "real_checks_mean": 1.4,
+          "mean_ms": 912.3606999928597,
+          "joint_steps": 0,
+          "noop_breaks": 0,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 2540.9253999823704,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 100.4384999978356,
+            "damping": {},
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 1709.1128999600187,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 4,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 723.290599999018,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 155.47870000591502,
+            "damping": {},
+            "error": null
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 1600.4321000073105,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 75.36040002014488,
+            "damping": {},
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [
+              "lane_departure"
+            ],
+            "entries": 3,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 489.2365999985486,
+            "damping": {},
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 66,
+            "checks": 0,
+            "real_checks": 10,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 1516.0212999908254,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": true,
+            "fixed": true,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 213.31049996661022,
+            "damping": {},
+            "error": null
+          }
+        ]
+      }
+    },
+    "warm": {
+      "heuristic_off": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 10,
+          "fixed_scenes": [
+            "2",
+            "3",
+            "6",
+            "7",
+            "8",
+            "9"
+          ],
+          "fix_rate": 0.6,
+          "real_checks_total": 257,
+          "real_checks_mean": 25.7,
+          "mean_ms": 3249.364209995838,
+          "joint_steps": 0,
+          "noop_breaks": 0,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 86,
+            "real_checks": 81,
+            "memo_hits": 5,
+            "rounds": 0,
+            "elapsed_ms": 11541.402100003324,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 120.54350000107661,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 3,
+            "checks": 4,
+            "real_checks": 3,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 644.9307999573648,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 3,
+            "checks": 5,
+            "real_checks": 4,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 494.94740000227466,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 14,
+            "real_checks": 6,
+            "memo_hits": 8,
+            "rounds": 0,
+            "elapsed_ms": 623.1838999665342,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 71,
+            "real_checks": 10,
+            "memo_hits": 61,
+            "rounds": 0,
+            "elapsed_ms": 1118.4700999874622,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 70,
+            "checks": 72,
+            "real_checks": 71,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 7173.553400032688,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 68,
+            "checks": 70,
+            "real_checks": 69,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 8792.625000001863,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 5,
+            "checks": 7,
+            "real_checks": 6,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 911.175400018692,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 5,
+            "checks": 7,
+            "real_checks": 6,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 1072.8104999870993,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          }
+        ]
+      },
+      "heuristic_on": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 10,
+          "fixed_scenes": [
+            "2",
+            "3",
+            "6",
+            "7",
+            "8",
+            "9"
+          ],
+          "fix_rate": 0.6,
+          "real_checks_total": 172,
+          "real_checks_mean": 17.2,
+          "mean_ms": 2216.015020001214,
+          "joint_steps": 13,
+          "noop_breaks": 2,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 85,
+            "real_checks": 81,
+            "memo_hits": 4,
+            "rounds": 0,
+            "elapsed_ms": 11638.827299990226,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 1,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 1,
+            "real_checks": 1,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 126.85970001621172,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 3,
+            "checks": 4,
+            "real_checks": 3,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 569.0107999835163,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 3,
+            "checks": 5,
+            "real_checks": 4,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 399.6444999938831,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 14,
+            "real_checks": 6,
+            "memo_hits": 8,
+            "rounds": 0,
+            "elapsed_ms": 511.2220000009984,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 70,
+            "real_checks": 10,
+            "memo_hits": 60,
+            "rounds": 0,
+            "elapsed_ms": 926.1547999922186,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 1,
+              "noop_breaks": 1,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 32,
+            "checks": 34,
+            "real_checks": 33,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 3002.249499957543,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 2,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [
+              "lane_departure"
+            ],
+            "entries": 86,
+            "checks": 75,
+            "real_checks": 22,
+            "memo_hits": 53,
+            "rounds": 0,
+            "elapsed_ms": 3112.1393000357784,
+            "damping": {
+              "joint_steps": 13,
+              "conflict_damped": 0,
+              "accelerated": 1,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 5,
+            "checks": 7,
+            "real_checks": 6,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 935.623100027442,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 5,
+            "checks": 7,
+            "real_checks": 6,
+            "memo_hits": 1,
+            "rounds": 0,
+            "elapsed_ms": 938.419200014323,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          }
+        ]
+      },
+      "qp_off": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 10,
+          "fixed_scenes": [
+            "2",
+            "3",
+            "6",
+            "7",
+            "8",
+            "9"
+          ],
+          "fix_rate": 0.6,
+          "real_checks_total": 167,
+          "real_checks_mean": 16.7,
+          "mean_ms": 3434.8295699979644,
+          "joint_steps": 0,
+          "noop_breaks": 0,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 11211.273399996571,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 87.91409997502342,
+            "damping": {},
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 4,
+            "checks": 0,
+            "real_checks": 3,
+            "memo_hits": 3,
+            "rounds": 3,
+            "elapsed_ms": 518.0018999963067,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 4,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 888.8380999560468,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 1130.1911000045948,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 1710.369000036735,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 71,
+            "checks": 0,
+            "real_checks": 71,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 8042.330600030255,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 69,
+            "checks": 0,
+            "real_checks": 69,
+            "memo_hits": 2,
+            "rounds": 3,
+            "elapsed_ms": 8736.278800002765,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 6,
+            "checks": 0,
+            "real_checks": 6,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 943.880699982401,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 6,
+            "checks": 0,
+            "real_checks": 6,
+            "memo_hits": 3,
+            "rounds": 3,
+            "elapsed_ms": 1079.2179999989457,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          }
+        ]
+      },
+      "qp_on": {
+        "summary": {
+          "scenes": 10,
+          "unsafe": 10,
+          "fixed_scenes": [
+            "2",
+            "3",
+            "6",
+            "7",
+            "8",
+            "9"
+          ],
+          "fix_rate": 0.6,
+          "real_checks_total": 82,
+          "real_checks_mean": 8.2,
+          "mean_ms": 2692.5966299895663,
+          "joint_steps": 13,
+          "noop_breaks": 0,
+          "progress_breaks": 0
+        },
+        "rows": [
+          {
+            "scene": "0",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 12551.743799995165,
+            "damping": {},
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "1",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 0,
+            "memo_hits": 0,
+            "rounds": 0,
+            "elapsed_ms": 122.77789996005595,
+            "damping": {},
+            "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)"
+          },
+          {
+            "scene": "2",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 4,
+            "checks": 0,
+            "real_checks": 3,
+            "memo_hits": 3,
+            "rounds": 3,
+            "elapsed_ms": 792.7284999750555,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "3",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 4,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 977.4201000109315,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "4",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 994.9393999995664,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "5",
+            "initial_safe": false,
+            "fixed": false,
+            "residual": [],
+            "entries": 0,
+            "checks": 0,
+            "real_checks": 4,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 2087.9001999855973,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": "Failed to correct trajectory after 100 iterations"
+          },
+          {
+            "scene": "6",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 33,
+            "checks": 0,
+            "real_checks": 33,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 4555.693799979053,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 2,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "7",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [
+              "lane_departure"
+            ],
+            "entries": 87,
+            "checks": 0,
+            "real_checks": 22,
+            "memo_hits": 2,
+            "rounds": 3,
+            "elapsed_ms": 2918.2042999891564,
+            "damping": {
+              "joint_steps": 13,
+              "conflict_damped": 0,
+              "accelerated": 1,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "8",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 6,
+            "checks": 0,
+            "real_checks": 6,
+            "memo_hits": 0,
+            "rounds": 3,
+            "elapsed_ms": 1133.312100020703,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          },
+          {
+            "scene": "9",
+            "initial_safe": false,
+            "fixed": true,
+            "residual": [],
+            "entries": 6,
+            "checks": 0,
+            "real_checks": 6,
+            "memo_hits": 3,
+            "rounds": 3,
+            "elapsed_ms": 791.2461999803782,
+            "damping": {
+              "joint_steps": 0,
+              "conflict_damped": 0,
+              "accelerated": 0,
+              "noop_breaks": 0,
+              "progress_breaks": 0
+            },
+            "error": null
+          }
+        ]
+      }
+    }
+  },
+  "a4": {
+    "unsafe": 8,
+    "returned": 8,
+    "safe": 0,
+    "false_fix_rate": 1.0,
+    "rows": [
+      {
+        "scene": "0",
+        "returned": true,
+        "safe": false
+      },
+      {
+        "scene": "1",
+        "returned": true,
+        "safe": false
+      },
+      {
+        "scene": "2",
+        "returned": true,
+        "safe": false
+      },
+      {
+        "scene": "3",
+        "returned": true,
+        "safe": false
+      },
+      {
+        "scene": "5",
+        "returned": true,
+        "safe": false
+      },
+      {
+        "scene": "6",
+        "returned": true,
+        "safe": false
+      },
+      {
+        "scene": "7",
+        "returned": true,
+        "safe": false
+      },
+      {
+        "scene": "8",
+        "returned": true,
+        "safe": false
+      }
+    ]
+  }
+}

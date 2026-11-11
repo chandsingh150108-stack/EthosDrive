@@ -451,3 +451,54 @@ harnesses gain `--version/--start-scene/--max-scenes/--shard/--resume/
 and paired tests; resume is a real checkpoint, not a replay; and the
 50-100 scene/trainval claim is explicitly data-blocked rather than
 inferred from the 10-scene split.
+
+---
+
+## 19. S35 convergence damping
+
+**Commands:**
+
+```powershell
+python -m pytest tests/test_corrector.py -k damping
+python -m pytest tests/test_corrector.py -k triangle
+python experiments/convergence_damping_s35.py
+```
+
+**What we are doing:** The default is damping ON; setting
+`convergence_damping_enabled=False` reproduces S34. The triangle fixture
+alternates `longitudinal_clearance` and `lane_keeping` and must resolve
+via one `joint_triangle_projection`; the undamped fixture must not.
+The no-op guard must break an unknown-rule loop after two no-ops; the
+monotone acceleration helper caps at `step_accel_max` and resets on a
+new finding family. `real_checks` excludes memo hits.
+
+**What it demonstrates:** The measured parity gate
+(`convergence_damping_s35.json`): frozen 0.375, warm 0.600, warm 6/7
+fixed, A4 1.00, warm real checks 257 -> 172 and mean latency -24%.
+Frozen scene 8 (bounded p3) stays fixed via the closed-lane exemption.
+
+---
+
+## 20. S35 multimodal K-best
+
+**Commands:**
+
+```powershell
+python -m pytest tests/test_sparse_drive.py -k multimodal
+python -m pytest tests/test_mode_selector.py
+python -m pytest tests/test_pipeline.py -k multimodal
+python experiments/extract_multimodal_s35.py
+python experiments/multimodal_eval_s35.py
+```
+
+**What we are doing:** `_postprocess(return_modes=True)` requires
+`planning` (3,6,6,2) + `planning_score` (3,6), sorts the selected
+command by score, and requires mode 0 to equal `final_planning`.
+`MultimodalShield` checks mode 0, then the rest by score, returns a
+native-safe mode after one check, gates proven-infeasible modes, and
+runs the corrector on at most `max_repair_modes`. K=1 remains the
+byte-identical S34 path.
+
+**What it demonstrates:** The K=1 vs K=6/K=18 evaluation is a measured
+null (0.600 both, identical L2, no mode hop); selection is safe and
+deterministic, but it does not rescue the warm give-up scenes.

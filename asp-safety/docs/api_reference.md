@@ -36,6 +36,16 @@ but preserves temporal banks and builds `img_metas` (per-frame
 (see `data_loader.estimate_ego_status`). Always bracket with
 begin/end per scene; never carry state across scenes.
 
+### predict_multimodal(...) / predict_frame_multimodal(...) — S35
+Same args as `predict`/`predict_frame`; require the model's
+`planning` (3, 6, 6, 2) and `planning_score` (3, 6) keys. Returns the
+standard dict plus `mode_trajectories` (6, 6, 2), `mode_scores` (6,),
+`selected_mode_idx` (always 0 after score sorting; the top mode is
+`final_planning`), `mode_trajectories_all` (3, 6, 6, 2),
+`mode_scores_all` (3, 6), `cmd_idx`. Missing keys or an argmax
+mismatch raise. Placeholder mode returns K deterministic copies with
+descending scores. `predict`/`predict_frame` are unchanged.
+
 ### reset_temporal()
 Clears instance banks/queues (cold state).
 
@@ -126,7 +136,15 @@ off-road gate ratio.
   iteration (1-based), and a `final=True` verification entry when the
   loop exits. Entries carry `phase`, `iteration`, `check_ms`, `memo`,
   `profile` (empty on a memo hit), `rules`, `times`, `drift_m`,
-  `dirty_from`, and `groups` (`{group, rule, time, delta_m}`).
+  `dirty_from`, and `groups` (`{group, rule, time, delta_m}`). S35
+  adds `axis`, `sign`, `dx`, `dy` to group entries.
+- S35 damping params: `convergence_damping_enabled` (default True; False
+  reproduces S34), `conflict_window`, `step_accel_gain`,
+  `step_accel_max`, `conflict_damping`, `progress_window`,
+  `noop_break_after`, `max_step_m`, and the
+  `damping_*_enabled` sub-switches. `last_stats` adds `real_checks`
+  and `damping` counters. See `docs/conventions.md` for the exact
+  triangle/closed-lane conditions.
 
 ### correct(trajectory, **kwargs) -> Tuple[np.ndarray, List[Dict]]
 Fixpoint: per-timestep batching with dirty-set guards, per-group
@@ -179,6 +197,9 @@ to reproduce S33 behavior.
   rounds and fallback when the two-pattern gate proves infeasibility
   (`pattern='boxed_in'` or `'off_road_start'`). `off_road_ratio=1.0`
   is the calibrated knee; `boxed_in_tol_cm=1.0`. `False` restores S33.
+- `heuristic_params` (S35): params forwarded to the internal heuristic
+  fallback (e.g. `convergence_damping_enabled`). Defaults to the
+  built-in corrector params.
 
 ### early_gate_decision(checker, trajectory, violations, constraints, params, map_data=None) -> Dict
 Module-level gate proof (S34). Disjunction of Pattern A (boxed-in) and
@@ -192,6 +213,28 @@ kwargs are managed internally and never forwarded to the fallback.
 A `solver_timeout` short-circuits before round 1 (rounds=0) to the same
 `on_failure` contract; `last_stats` holds `{rounds, status,
 elapsed_ms}`.
+
+---
+
+## MultimodalShield (`src/mode_selector.py`) — S35
+
+### __init__(checker, corrector, max_repair_modes=2, gate_params=None)
+Selects among K planner modes. Gate params default from the
+corrector's params (heuristic) or `gate_params` (QP); pass
+`gate_params={'early_gate_enabled': False}` to disable screening.
+
+### select(mode_trajectories, mode_scores, check_kwargs, top_k=None) -> Dict
+`mode_trajectories` is `(K, T, 2)` on the checker grid. Stage 1 checks
+mode 0, then the rest by score; the first natively safe mode returns
+after one check. Otherwise the S34 gate blocks proven-infeasible
+modes and the corrector is run on at most `max_repair_modes`
+gate-feasible modes (mode hop on failure). Returns
+`trajectory`, `is_safe`, `violations`, `selected_mode_idx`,
+`modes_checked`, `native_safe_mode_found`, `mode_hop_triggered`,
+`gate_blocked_modes`, `mode_diversity`, `selection_ms`,
+`repair_attempts`. The same provenance is written to
+`corrector.last_stats['mode_selection']` and, when tracing, a
+`phase='mode_selection'` entry.
 
 ---
 
@@ -269,12 +312,23 @@ gate/LaneIndex calibration can re-check frozen contexts without CUDA.
 
 ## SafetyLayerPipeline (`src/pipeline.py`)
 
-### __init__(planner_path, rules_dir="rules", device="cuda", on_failure="raise", corrector_mode="heuristic", optimizer_params=None)
+### __init__(planner_path, rules_dir="rules", device="cuda", on_failure="raise", corrector_mode="heuristic", optimizer_params=None, multimodal=False, top_k=1, max_repair_modes=2)
 - `corrector_mode`: `'heuristic'` (default `TrajectoryCorrector`
   fixpoint) or `'qp'` (`CorrectorQP` constrained solve + re-validation,
   heuristic fallback on failure).
 - `optimizer_params`: forwarded to `CorrectorQP` (`lr`, `steps`,
   `tol_cm`, `lane_pull`); ignored in heuristic mode.
+- S35: `multimodal=True` with `top_k>1` screens the planner's K modes
+  before correction; `top_k=1` (default) is byte-identical to S34.
+  `max_repair_modes` caps corrector attempts across gate-feasible
+  modes. The multimodal result adds `mode_selection` and a
+  `selection` timing entry.
+
+### run(..., nav_cmd=None, map_data=None, ...) -> Dict
+`nav_cmd` (3,) is forwarded to the planner. The multimodal branch
+returns `original_trajectory` = selected native `(6,2)`,
+`safe_trajectory` = selected/corrected checked `(4,2)`, and
+`mode_selection` provenance. K=1 keeps the S34 result schema.
 
 ### run(images, intrinsics, extrinsics, ego2global, timestamp, map_data=None, traffic_lights=None, zones=None, pedestrians=None, weather=None, ego_intent=None, extras=None) -> Dict
 Predict (6,2 native @0.5 s) -> resample to the checker grid (T=0

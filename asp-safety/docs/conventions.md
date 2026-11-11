@@ -300,4 +300,50 @@ schema is superseded by this + `asp_traffic_rules.md`.
   `configs/correction_strategies.yaml` (filtered to `DEFAULT_PARAMS`).
   The reference mirrors the S34 values (`group_cap: 40`,
   `early_gate_enabled: true`, `off_road_ratio: 1.0`,
-  `nav_cmd: [1, 0, 0]`) but is not a contract.
+  `nav_cmd: [1, 0, 0]`) plus S35 damping (`convergence_damping_enabled:
+  true`, `top_k: 1`) but is not a contract.
+
+## Convergence damping (S35, default ON)
+
+- `TrajectoryCorrector` params: `convergence_damping_enabled` (True),
+  `conflict_window` (3), `step_accel_gain` (0.5), `step_accel_max`
+  (2.0), `conflict_damping` (0.5), `progress_window` (8),
+  `noop_break_after` (2), `max_step_m` (6.0). Sub-switches
+  `damping_joint_enabled`, `damping_two_cycle_enabled` (False after
+  the measured frozen-0 regression), `damping_accel_enabled`,
+  `damping_noop_guard_enabled`, `damping_progress_cap_enabled`.
+- `last_stats` adds `real_checks = checks - memo_hits` and a `damping`
+  dict (`joint_steps`, `conflict_damped`, `accelerated`,
+  `noop_breaks`, `progress_breaks`). Trace group entries add `axis`
+  (`x`/`y`), `sign`, `dx`, `dy`; `drift_m` is filled per iteration.
+- Cycle-2 triangle (two `longitudinal_clearance`/follow steps plus
+  one `lane_keeping`, same t +/- 1, opposite signs, growing drift) is
+  replaced by one tail-rigid joint step toward the lane center plus a
+  bounded escape offset, clipped by emitted Y bounds and
+  `max_step_m`. A closed-lane residual (`sidewalk_encroachment`,
+  `bike_lane_encroachment`, `restricted_lane`) exempts the frozen
+  scene-8 bounded period-3 class. `max_step_m` applies to the lane
+  group only.
+- `convergence_damping_enabled=False` reproduces S34 behavior.
+  Measured calibration: `experiments/convergence_damping_s35.json`
+  (frozen 0.375, warm 0.600, A4 1.00; warm real checks 257 -> 172).
+
+## Multimodal K-best (S35, default OFF / top_k=1)
+
+- `SparseDrivePlanner.predict_multimodal` /
+  `predict_frame_multimodal` require `planning` (3, 6, 6, 2) and
+  `planning_score` (3, 6); the selected command's modes are sorted by
+  score (mode 0 = `final_planning`) and returned with
+  `mode_trajectories`, `mode_scores`, `selected_mode_idx`,
+  `mode_trajectories_all` (3,6,6,2), `mode_scores_all` (3,6),
+  `cmd_idx`. Missing keys or an argmax mismatch raise.
+- `MultimodalShield` (`src/mode_selector.py`) screens mode 0, then the
+  rest by score with the S34 gate; native-safe returns immediately,
+  otherwise it repairs at most `max_repair_modes` gate-feasible modes
+  and hops on failure. Provenance lives in
+  `corrector.last_stats['mode_selection']` and a
+  `phase='mode_selection'` trace entry.
+- `SafetyLayerPipeline(multimodal=False, top_k=1,
+  max_repair_modes=2)`; `top_k=1` is byte-identical to S34. K=6/K=18
+  measured null (`experiments/multimodal_shielding_s35.md`); default
+  stays K=1.

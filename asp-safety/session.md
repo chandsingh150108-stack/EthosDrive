@@ -1712,3 +1712,58 @@ S34 inconsistency/cleanup table: **10/10 resolved**.
   `python tests/test_performance.py` **2/2 PASS**; flake8
   `--max-line-length=90` clean on all touched files. No frozen JSON
   artifact was touched.
+
+## S35. Convergence damping + multimodal shielding (2026-11-11)
+
+Baseline `v1.0-s34` (commit `42400f6`). Plan and locked decisions:
+`corrector.md` S35. No frozen artifact overwritten.
+
+### Phase 2 — trace-driven convergence damping
+
+- Diagnostic preamble (`experiments/convergence_damping_s35.md`):
+  warm-7 `longitudinal_clearance` +2/+2 -> `lane_keeping` -4 with
+  growing drift; frozen scene 6 is now S34-gate-pruned, so the live
+  targets are warm scenes 6/7.
+- `TrajectoryCorrector`: `real_checks` and damping counters in
+  `last_stats`; trace entries carry axis/sign; no-op guard; cycle-2
+  triangle joint projection; monotone step acceleration; lane-only
+  `max_step_m=6.0`; closed-lane (`sidewalk/bike/restricted`) exemption
+  preserves the frozen scene-8 bounded period-3 class.
+  `convergence_damping_enabled=False` reproduces S34 exactly.
+- Calibration (`experiments/convergence_damping_s35.json`, CPU-only):
+  frozen fixed 0.375 -> 0.375 (66 -> 69 real checks); warm 0.600 ->
+  0.600 (257 -> 172 checks; mean 3249 -> 2216 ms); QP warm 167 -> 82;
+  fixed sets identical (`{3,7,8}` / `{2,3,6,7,8,9}`); A4 8/8 returned,
+  0/8 safe, false-fix 1.00. Default flipped on.
+
+### Phase 3 — multimodal K=6 shielding (measured null)
+
+- Planner `predict_multimodal`/`predict_frame_multimodal`:
+  `planning` (3,6,6,2) + `planning_score` (3,6), selected-command modes
+  sorted by score (mode 0 = `final_planning`); placeholder K=6.
+- `src/mode_selector.py` (`MultimodalShield`): native-safe screening
+  with the S34 gate, then at most `max_repair_modes` corrector attempts
+  by score; provenance (`selected_mode_idx`, `modes_checked`,
+  `native_safe_mode_found`, `mode_hop_triggered`,
+  `gate_blocked_modes`, `mode_diversity`, `selection_ms`) mirrored to
+  `last_stats` and a `phase='mode_selection'` trace entry.
+- Pipeline `multimodal/top_k/max_repair_modes` (default K=1,
+  byte-identical S34 path); harness flags; extraction/eval scripts.
+- One warm GPU pass (`experiments/warm_multimodal_s35.json`, 10
+  scenes). K=1 vs K=6: both fixed **0.600**, identical L2 10.184; every
+  scene selects mode 0 after screening all 6; no lift on give-up
+  scenes 0/1/4/5; K=6 latency 1765 -> 3105 ms (heuristic). K=18
+  exploratory: still 0.600 (L2 9.952, scene 1 mode 13). Honest null:
+  `experiments/multimodal_shielding_s35.md`; default stays K=1.
+
+### Verification
+
+- `pytest`: **175 passed** (162 + 4 damping + 3 planner + 5 selector +
+  1 pipeline). `tests/test_all.py` 7/7; `test_performance.py` 2/2
+  (bare 34.8 ms, 20-agent 44.2 ms); CI-fast **155 passed**; repo-wide
+  flake8 `--max-line-length=90` clean on `src tests experiments`.
+- New artifacts: `convergence_damping_s35.md/.json`,
+  `warm_multimodal_s35.json`, `multimodal_shielding_s35.json`,
+  `multimodal_shielding_s35_k18.json`, `multimodal_shielding_s35.md`.
+- Remaining backlog: P-26 only. No commit/tag was cut (S35 plan §4
+  requires review first).

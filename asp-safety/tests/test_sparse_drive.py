@@ -256,3 +256,87 @@ if __name__ == "__main__":
     test_postprocess_golden()
     test_postprocess_fail_loud()
     test_step_dt_contract()
+
+
+def test_postprocess_multimodal_golden():
+    """S35: planning (3,6,6,2) + planning_score (3,6) contract."""
+    planner = SparseDrivePlanner(model_path=_MODEL_PATH, device="cpu")
+    modes = np.zeros((3, 6, 6, 2), dtype=np.float64)
+    for cmd in range(3):
+        for mode in range(6):
+            modes[cmd, mode, :, 0] = np.arange(1, 7) * (1.0 + 0.1 * mode)
+            modes[cmd, mode, :, 1] = 0.1 * cmd + 0.05 * mode
+    scores = np.array(
+        [
+            [0.9, 0.8, 0.7, 0.6, 0.5, 0.4],
+            [0.95, 0.7, 0.6, 0.5, 0.4, 0.3],
+            [0.85, 0.75, 0.65, 0.55, 0.45, 0.35],
+        ],
+        dtype=np.float64,
+    )
+    raw = [{"img_bbox": {
+        "final_planning": modes[1, 0],
+        "planning": modes,
+        "planning_score": scores,
+        "boxes_3d": np.zeros((0, 10), dtype=np.float64),
+        "scores_3d": np.zeros((0,), dtype=np.float64),
+    }}]
+    out = planner._postprocess(raw, return_modes=True, cmd_idx=1)
+    assert out["mode_trajectories"].shape == (6, 6, 2)
+    assert out["mode_scores"].shape == (6,)
+    assert out["selected_mode_idx"] == 0
+    np.testing.assert_allclose(out["trajectory"], modes[1, 0])
+    np.testing.assert_allclose(
+        out["mode_trajectories"][0], modes[1, 0]
+    )
+    print("  [PASS] Multimodal postprocess contract")
+
+
+def test_postprocess_multimodal_fail_loud():
+    """S35: missing planning keys and argmax mismatch raise."""
+    planner = SparseDrivePlanner(model_path=_MODEL_PATH, device="cpu")
+    traj = np.zeros((6, 2), dtype=np.float64)
+    missing = [{"img_bbox": {"final_planning": traj}}]
+    try:
+        planner._postprocess(missing, return_modes=True)
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("expected KeyError for missing planning")
+    modes = np.zeros((3, 6, 6, 2), dtype=np.float64)
+    modes[0, 0, :, 0] = np.arange(1, 7)
+    scores = np.ones((3, 6), dtype=np.float64)
+    mismatch = [{"img_bbox": {
+        "final_planning": traj,
+        "planning": modes,
+        "planning_score": scores,
+    }}]
+    try:
+        planner._postprocess(mismatch, return_modes=True)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected ValueError for argmax mismatch")
+    print("  [PASS] Multimodal fail-loud")
+
+
+def test_placeholder_multimodal():
+    """S35: placeholder returns K deterministic modes, mode 0 selected."""
+    planner = SparseDrivePlanner(
+        model_path=str(Path(_MODEL_PATH).parent / "missing.pth"),
+        device="cpu",
+    )
+    images = np.zeros((6, 3, 256, 704), dtype=np.float32)
+    intrinsics = np.eye(3, dtype=np.float32)[np.newaxis].repeat(6, axis=0)
+    extrinsics = np.eye(4, dtype=np.float32)[np.newaxis].repeat(6, axis=0)
+    out = planner.predict_multimodal(
+        images, intrinsics, extrinsics, np.eye(4), 0.0
+    )
+    assert out["mode_trajectories"].shape == (6, 6, 2)
+    assert out["mode_scores"].shape == (6,)
+    assert int(np.argmax(out["mode_scores"])) == 0
+    np.testing.assert_allclose(
+        out["mode_trajectories"][0], out["trajectory"]
+    )
+    assert np.all(np.diff(out["mode_scores"]) < 0)
+    print("  [PASS] Placeholder multimodal contract")

@@ -2,15 +2,26 @@
 
 Generated 2026-09-26 from `experiments/coverage_probe.py` (73/73),
 refreshed 2026-10-21 (S13-S17 suites), 2026-10-28 (P-23
-regression tests), 2026-11-02 (S33 memo/subsetting/inference), and
-2026-11-09 (S34 Phase 0 profiling/trace + Phase 1 LaneIndex/gate).
+regression tests), 2026-11-02 (S33 memo/subsetting/inference),
+2026-11-09 (S34 Phase 0 profiling/trace + Phase 1 LaneIndex/gate), and
+2026-11-11 (S35 damping + multimodal).
 The P-9 registry test (`test_rule_registry`) fails the suite if any
 catalog `violation/`/`hazard`/`warning` head lacks a quoted firing
 assertion under `tests/`.
 
 ## Headline
 
-- 162 tests green (collected 2026-11-09): 144 fast (Clingo, no GPU;
+- **175 tests green (collected 2026-11-11)**: S34's 162 plus 4
+  damping (`test_convergence_damping_default_and_disable_path`,
+  `test_triangle_damping_terminates_oscillation`,
+  `test_noop_guard_breaks_unknown_group_churn`,
+  `test_step_accel_scale_caps_and_resets`), 3 planner multimodal
+  (`test_postprocess_multimodal_golden`,
+  `test_postprocess_multimodal_fail_loud`,
+  `test_placeholder_multimodal`), 5 selector
+  (`tests/test_mode_selector.py`), and 1 pipeline multimodal
+  (`test_pipeline_multimodal_placeholder`).
+- S34 baseline: 162 tests green (collected 2026-11-09): 144 fast (Clingo, no GPU;
   104 baseline + 10 S28 + 2 S29 + 1 A4 + 3 S31 timeout/stats + 2 S33
   memo + 1 S33 subsetting parity + 3 S33 loader inference + 1 S34
   checker profile + 3 S34 corrector/QP trace + 1 S34 context-dump
@@ -70,7 +81,7 @@ assertion under `tests/`.
 | R14 environment | wet, headlights, visibility (+weather variants) | caps via weather dict |
 | R15 complex | platoon x2, merge, wave, multiway | merge order is a labeled heuristic |
 | Checker | shape/cull/warnings/times/determinism/aliasing/duplicates/conflict-cull/static-cache invalidation | edges file |
-| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation/drift, lane tail, safe-following tail, solver-timeout fail-safe + terminal contracts, `last_stats` | 17 tests |
+| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation/drift, lane tail, safe-following tail, solver-timeout fail-safe + terminal contracts, `last_stats`, S35 damping triangle/no-op/accel/disable parity | 29 tests |
 | Constraints | contract, head-coverage self-check, R1-R5/R6.5/R12/R13 firing+emission, exemption pin | emission file (S13) |
 | QP corrector | exact v_max/a_max/box/spring projections, fail-loud, safe passthrough, speed+red re-validation, bounds families (full/caps/boxes), one-sided hold-back, joint-feasibility cycle, range corridor, disjoint/wide range, t-1 accel lookup, boxes-range filter | test_qp_feasibility.py (S14-S17 + P-23 + S28) |
 | Loader | placeholder schema/determinism/hostile-9/reachable-red | real path via calibration |
@@ -125,3 +136,19 @@ remain silent (no `speed_limit`/`road_type` facts unless supplied).
   the conjunction diagnostic show the 0.375 ceiling is a maneuver
   boundary (hold-back forces reverse -> wrong_way), not an emission
   bug; no further bound family is planned.
+
+## S35 damping + multimodal (2026-11-11)
+
+- Damping: default-on/disable parity, triangle oscillation termination,
+  no-op guard, monotone acceleration cap, and `real_checks`
+  accounting (`tests/test_corrector.py`). Calibration is CPU-only from
+  `experiments/trajs.json` + `warm_contexts_s34.json`.
+- Planner: multimodal `_postprocess` shapes/order/argmax contract,
+  fail-loud missing keys, placeholder K=6 determinism
+  (`tests/test_sparse_drive.py`).
+- Selector: native-safe short-circuit, native mode hop, gate-blocked
+  repair, `max_repair_modes` cap, diversity and trace/provenance
+  (`tests/test_mode_selector.py`).
+- Pipeline: K=6 placeholder selection + invalid `top_k` guard
+  (`tests/test_pipeline.py`). K=6/K=18 measured null:
+  `experiments/multimodal_shielding_s35.md`.

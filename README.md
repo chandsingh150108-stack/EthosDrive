@@ -90,6 +90,7 @@ asp-safety/
 │   ├── __init__.py
 │   ├── checker.py           # ASP safety checker (+constraint emission)
 │   ├── corrector.py         # Trajectory fixpoint engine (+CorrectorQP)
+│   ├── mode_selector.py     # multimodal K-best shield selector (S35)
 │   ├── constraint_optimizer.py # projected-gradient QP on ASP bounds
 │   ├── correction_strategies.py # rule->strategy dispatch table
 │   ├── neural_planner.py    # SparseDrive wrapper (+temporal API)
@@ -124,7 +125,7 @@ asp-safety/
 │   ├── carla_metrics.py     # frozen-matrix aggregator (P25-C)
 │   ├── sign_test.py         # steering sign harness
 │   └── coverage_probe.py    # registry tripwire helper
-├── tests/                   # Unit tests (162 green)
+├── tests/                   # Unit tests (175 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -197,7 +198,13 @@ start) early uncorrectable gate with the calibrated
 preserved. S34 Phase 2 added scale-out flags (version/start/max/shard/
 resume), bootstrap CIs + paired McNemar, and the paper/SLR sync; the
 mini reproduction is exact with wide CIs and trainval remains
-data-blocked. 162 tests green, 63-rule
+data-blocked. S35 Phase 2 (2026-11-11) shipped trace-driven
+convergence damping default-on: warm real checks 257 -> 172 and mean
+corrector latency -24% at fixed-rate parity (frozen 0.375 / warm
+0.600, warm Scenes 6/7 fixed, A4 false-fix 1.00); S35 Phase 3
+(multimodal K=6/K=18 shielding) closed as a measured null (K=1 and
+K=6 both 0.600; no scene selected a different mode), so `top_k=1`
+remains the default. 175 tests green, 63-rule
 catalog with 73/73 firing coverage, warm calibration baseline (L2 10.18
 m vs 11.54 m cold; GT 0.3 / pred 0.2 / fixed 0.5). Details:
 `whatodo.md`, `session.md`, `futuretodoist.md`. Targets below are design
@@ -222,7 +229,9 @@ fail-safe timeout, check/correct decomposition; group_cap null), and
 +11-16%, below the 30% criterion). S34 Phase 4 (CARLA OOD) closed with
 +a fence: the straight nav head fixes open-loop drift, but the neural
 +closed loop still collides/stalls; the lane engine stays the frozen
-+reference. Remaining: P-26 backlogged (>=8 GB GPU).
++reference. S35 (2026-11-11) added convergence damping (default on,
++measured latency win) and multimodal K-best shielding (measured null;
++default K=1). Remaining: P-26 backlogged (>=8 GB GPU).
 
 ## Evaluation Metrics
 
@@ -246,4 +255,4 @@ This project is for educational purposes (course project).
 
 ---
 
-*Last Updated: November 9, 2026*
+*Last Updated: November 11, 2026*

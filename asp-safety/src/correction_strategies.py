@@ -162,6 +162,21 @@ DEFAULT_PARAMS = {
     "early_gate_enabled": True,
     "off_road_ratio": 1.0,
     "boxed_in_tol_cm": 1.0,
+    # S35 Phase 2: trace-driven convergence damping. Default on after
+    # the parity gate passed; False reproduces the S34 dynamics.
+    "convergence_damping_enabled": True,
+    "conflict_window": 3,
+    "step_accel_gain": 0.5,
+    "step_accel_max": 2.0,
+    "conflict_damping": 0.5,
+    "progress_window": 8,
+    "noop_break_after": 2,
+    "max_step_m": 6.0,
+    "damping_joint_enabled": True,
+    "damping_two_cycle_enabled": False,
+    "damping_accel_enabled": True,
+    "damping_noop_guard_enabled": True,
+    "damping_progress_cap_enabled": True,
 }
 
 

@@ -43,3 +43,21 @@ max_stagnation_drift_m: 10.0
 early_gate_enabled: true
 off_road_ratio: 1.0
 boxed_in_tol_cm: 1.0
+
+# S35 Phase 2: trace-driven convergence damping. Default on after the
+# parity gate passed (frozen 0.375, warm 0.600, warm Scenes 6/7 fixed,
+# A4 false-fix 1.00, fewer real checks and lower mean latency).
+# convergence_damping_enabled: false reproduces the S34 dynamics.
+convergence_damping_enabled: true
+conflict_window: 3
+step_accel_gain: 0.5
+step_accel_max: 2.0
+conflict_damping: 0.5
+progress_window: 8
+noop_break_after: 2
+max_step_m: 6.0
+damping_joint_enabled: true
+damping_two_cycle_enabled: false
+damping_accel_enabled: true
+damping_noop_guard_enabled: true
+damping_progress_cap_enabled: true

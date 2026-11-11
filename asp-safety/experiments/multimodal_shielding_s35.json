@@ -1,0 +1,1353 @@
+{
+  "input": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\warm_multimodal_s35.json",
+  "k18": false,
+  "max_repair_modes": 2,
+  "engines": {
+    "heuristic": {
+      "k1": {
+        "fixed_scenes": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "fix_rate": 0.6,
+        "fix_rate_ci": {
+          "point": 0.6,
+          "lo": 0.3,
+          "hi": 0.9,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "l2_mean": 10.18409786653791,
+        "l2_ci": {
+          "point": 10.18409786653791,
+          "lo": 5.8719465041944865,
+          "hi": 15.0499629084899,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "ms_mean": 1765.0644999928772,
+        "ms_ci": {
+          "point": 1765.0644999928772,
+          "lo": 645.2748422474542,
+          "hi": 3468.6147019868076,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "mode_diversity_mean": 0.0,
+        "modes_checked_mean": 1.0
+      },
+      "k6": {
+        "fixed_scenes": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "fix_rate": 0.6,
+        "fix_rate_ci": {
+          "point": 0.6,
+          "lo": 0.3,
+          "hi": 0.9,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "l2_mean": 10.18409786653791,
+        "l2_ci": {
+          "point": 10.18409786653791,
+          "lo": 5.8719465041944865,
+          "hi": 15.0499629084899,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "ms_mean": 3105.295830022078,
+        "ms_ci": {
+          "point": 3105.295830022078,
+          "lo": 1247.875436507893,
+          "hi": 6326.181750530958,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "mode_diversity_mean": 1.4422722528621277,
+        "modes_checked_mean": 6.0
+      },
+      "lift_scenes": [],
+      "paired_fix_diff": {
+        "point": 0.0,
+        "lo": 0.0,
+        "hi": 0.0,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05,
+        "mean_a": 0.6,
+        "mean_b": 0.6
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "k1_rows": [
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 7.784046083039549,
+          "ms": 8543.555299984291,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "wrong_way",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "sidewalk_encroachment",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "sidewalk_encroachment",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 1,
+              "type": "warning"
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 0
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 1
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 3
+            }
+          ],
+          "scene": 0
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 6.279495642698056,
+          "ms": 242.47040000045672,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 0
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "wrong_way",
+              "vehicle": "ego",
+              "time": 2
+            }
+          ],
+          "scene": 1
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.393455360356566,
+          "ms": 481.84970003785565,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_10",
+              "time": 0
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_10",
+              "time": 1
+            }
+          ],
+          "scene": 2
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 11.410197930952842,
+          "ms": 400.16079996712506,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "wrong_way",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 2,
+              "type": "warning"
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_16",
+              "time": 0
+            }
+          ],
+          "scene": 3
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 2.3091016677162215,
+          "ms": 553.0372000066563,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "unsafe_lane_change_gap",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "unsafe_lane_change_gap",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "uncontrolled_priority",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 1
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 2
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 3
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_4",
+              "time": 0
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_4",
+              "time": 0
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 3
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_0",
+              "time": 2,
+              "type": "hazard"
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_0",
+              "time": 3,
+              "type": "hazard"
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_4",
+              "time": 1,
+              "type": "hazard"
+            }
+          ],
+          "scene": 4
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 21.312601368526096,
+          "ms": 1017.0120999682695,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 0,
+              "type": "warning"
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_1",
+              "time": 1,
+              "type": "hazard"
+            }
+          ],
+          "scene": 5
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 8.940046443367292,
+          "ms": 2817.555000016,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "lateral_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 1
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 3
+            }
+          ],
+          "scene": 6
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 24.654349010596803,
+          "ms": 2123.72689996846,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "lateral_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_15",
+              "time": 1
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_8",
+              "time": 0
+            }
+          ],
+          "scene": 7
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 13.983637700578099,
+          "ms": 727.6552999974228,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 3
+            }
+          ],
+          "scene": 8
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.7740474575475793,
+          "ms": 743.6222999822348,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_15",
+              "time": 1,
+              "type": "hazard"
+            }
+          ],
+          "scene": 9
+        }
+      ],
+      "k6_rows": [
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 7.784046083039549,
+          "ms": 16764.897900051437,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.457873199571638,
+          "gate_blocked_modes": [
+            4
+          ],
+          "repair_attempts": [
+            0,
+            1
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "scene": 0
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 6.279495642698056,
+          "ms": 641.1090000183322,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.3361682093555254,
+          "gate_blocked_modes": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "repair_attempts": [],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 1
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.393455360356566,
+          "ms": 1130.3522000089288,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.2546991935171479,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 2
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 11.410197930952842,
+          "ms": 818.09620000422,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.3111124100810227,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 3
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 2.3091016677162215,
+          "ms": 1423.5530000296421,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.2682767917781932,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0,
+            1
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "scene": 4
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 21.312601368526096,
+          "ms": 2067.868800018914,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.5348038157625417,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0,
+            1
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "scene": 5
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 8.940046443367292,
+          "ms": 2921.7734000412747,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.5768677703557274,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 6
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 24.654349010596803,
+          "ms": 2679.1958000394516,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.375867473223406,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 2,
+              "type": "warning"
+            }
+          ],
+          "scene": 7
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 13.983637700578099,
+          "ms": 1262.1726000215858,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.5629142917119279,
+          "gate_blocked_modes": [
+            5
+          ],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 8
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.7740474575475793,
+          "ms": 1343.9393999869935,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.7441393732641466,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 9
+        }
+      ]
+    },
+    "qp": {
+      "k1": {
+        "fixed_scenes": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "fix_rate": 0.6,
+        "fix_rate_ci": {
+          "point": 0.6,
+          "lo": 0.3,
+          "hi": 0.9,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "l2_mean": 10.18409786653791,
+        "l2_ci": {
+          "point": 10.18409786653791,
+          "lo": 5.8719465041944865,
+          "hi": 15.0499629084899,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "ms_mean": 1914.6005900052842,
+        "ms_ci": {
+          "point": 1914.6005900052842,
+          "lo": 795.9680870080774,
+          "hi": 3612.2784342399973,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "mode_diversity_mean": 0.0,
+        "modes_checked_mean": 1.0
+      },
+      "k6": {
+        "fixed_scenes": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "fix_rate": 0.6,
+        "fix_rate_ci": {
+          "point": 0.6,
+          "lo": 0.3,
+          "hi": 0.9,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "l2_mean": 10.18409786653791,
+        "l2_ci": {
+          "point": 10.18409786653791,
+          "lo": 5.8719465041944865,
+          "hi": 15.0499629084899,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "ms_mean": 3389.4496899971273,
+        "ms_ci": {
+          "point": 3389.4496899971273,
+          "lo": 1413.1218040040403,
+          "hi": 6791.373496493469,
+          "n": 10,
+          "n_boot": 10000,
+          "alpha": 0.05
+        },
+        "mode_diversity_mean": 1.4422722528621277,
+        "modes_checked_mean": 6.0
+      },
+      "lift_scenes": [],
+      "paired_fix_diff": {
+        "point": 0.0,
+        "lo": 0.0,
+        "hi": 0.0,
+        "n": 10,
+        "n_boot": 10000,
+        "alpha": 0.05,
+        "mean_a": 0.6,
+        "mean_b": 0.6
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "k1_rows": [
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 7.784046083039549,
+          "ms": 8672.978399961721,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "wrong_way",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "sidewalk_encroachment",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "sidewalk_encroachment",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 1,
+              "type": "warning"
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 0
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 1
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 3
+            }
+          ],
+          "scene": 0
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 6.279495642698056,
+          "ms": 196.12699997378513,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 0
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "wrong_way",
+              "vehicle": "ego",
+              "time": 2
+            }
+          ],
+          "scene": 1
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.393455360356566,
+          "ms": 568.1538000353612,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_10",
+              "time": 0
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_10",
+              "time": 1
+            }
+          ],
+          "scene": 2
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 11.410197930952842,
+          "ms": 652.0644000265747,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "wrong_way",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 2,
+              "type": "warning"
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_16",
+              "time": 0
+            }
+          ],
+          "scene": 3
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 2.3091016677162215,
+          "ms": 799.6229999698699,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "unsafe_lane_change_gap",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "unsafe_lane_change_gap",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "uncontrolled_priority",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 1
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 2
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 3
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_4",
+              "time": 0
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_4",
+              "time": 0
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_0",
+              "time": 3
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_0",
+              "time": 2,
+              "type": "hazard"
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_0",
+              "time": 3,
+              "type": "hazard"
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_4",
+              "time": 1,
+              "type": "hazard"
+            }
+          ],
+          "scene": 4
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 21.312601368526096,
+          "ms": 1232.00340004405,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 0,
+              "type": "warning"
+            },
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_1",
+              "time": 1,
+              "type": "hazard"
+            }
+          ],
+          "scene": 5
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 8.940046443367292,
+          "ms": 2835.3521999670193,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "lateral_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 1
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_1",
+              "time": 3
+            }
+          ],
+          "scene": 6
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 24.654349010596803,
+          "ms": 2356.391400040593,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 1
+            },
+            {
+              "rule": "lateral_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_15",
+              "time": 1
+            },
+            {
+              "rule": "longitudinal_clearance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_8",
+              "time": 0
+            }
+          ],
+          "scene": 7
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 13.983637700578099,
+          "ms": 1031.345900031738,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 2
+            },
+            {
+              "rule": "lane_keeping",
+              "vehicle": "ego",
+              "time": 3
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 2
+            },
+            {
+              "rule": "collision_avoidance",
+              "vehicle": "ego",
+              "vehicle2": "vehicle_19",
+              "time": 3
+            }
+          ],
+          "scene": 8
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.7740474575475793,
+          "ms": 801.9664000021294,
+          "selected_mode_idx": 0,
+          "mode_diversity": 0.0,
+          "violations": [
+            {
+              "rule": "cut_in",
+              "vehicle": "vehicle_15",
+              "time": 1,
+              "type": "hazard"
+            }
+          ],
+          "scene": 9
+        }
+      ],
+      "k6_rows": [
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 7.784046083039549,
+          "ms": 17712.977199989837,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.457873199571638,
+          "gate_blocked_modes": [
+            4
+          ],
+          "repair_attempts": [
+            0,
+            1
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "scene": 0
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 6.279495642698056,
+          "ms": 582.6253999839537,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.3361682093555254,
+          "gate_blocked_modes": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "repair_attempts": [],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 1
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.393455360356566,
+          "ms": 1181.3312000012957,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.2546991935171479,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 2
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 11.410197930952842,
+          "ms": 985.9404999879189,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.3111124100810227,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 3
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 2.3091016677162215,
+          "ms": 1888.5130999842659,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.2682767917781932,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0,
+            1
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "scene": 4
+        },
+        {
+          "fixed": false,
+          "pred_safe": false,
+          "l2": 21.312601368526096,
+          "ms": 2622.695400030352,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.5348038157625417,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0,
+            1
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "scene": 5
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 8.940046443367292,
+          "ms": 3154.523400007747,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.5768677703557274,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 6
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 24.654349010596803,
+          "ms": 2845.764399971813,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.375867473223406,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [
+            {
+              "rule": "lane_departure",
+              "vehicle": "ego",
+              "time": 2,
+              "type": "warning"
+            }
+          ],
+          "scene": 7
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 13.983637700578099,
+          "ms": 1541.7528999969363,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.5629142917119279,
+          "gate_blocked_modes": [
+            5
+          ],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 8
+        },
+        {
+          "fixed": true,
+          "pred_safe": false,
+          "l2": 2.7740474575475793,
+          "ms": 1378.3734000171535,
+          "selected_mode_idx": 0,
+          "mode_diversity": 1.7441393732641466,
+          "gate_blocked_modes": [],
+          "repair_attempts": [
+            0
+          ],
+          "modes_checked": 6,
+          "violations": [],
+          "scene": 9
+        }
+      ]
+    }
+  }
+}
