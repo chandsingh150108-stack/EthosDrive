@@ -58,6 +58,10 @@
 > S35 (2026-11-11): convergence damping default-on (warm checks
 > 257 -> 172, fixed parity, A4 1.00) and multimodal K=6/K=18 closed as
 > a measured null (0.600 both; default K=1). 175 tests green.
+> S36 (2026-11-11): fact cache opt-in (parity exact, timing
+> negative), lane abort null, Frenet default-on (warm 0.60 -> 0.70,
+> checks 241 -> 116), and 80-window 3 s evaluation (0.838 [0.750,
+> 0.912]). 181 tests green.
 > Open: P-26 backlog only. S34 housekeeping Item #10 is resolved
 > (consolidated table 10/10). P-13, P-8/PR-3, RQ-5, P-23 and the
 > multi-seed CARLA item are closed.
@@ -679,3 +683,20 @@ artifact may be overwritten.
   `multimodal_shielding_s35.json`, `_k18.json`, `.md`.
 - Tests 162 -> 175 green; test_all 7/7; perf 2/2; flake8 clean.
   Remaining backlog: P-26 only.
+
+### 5.9 S36 cache/abort/Frenet/windows (2026-11-11, DONE)
+
+- Phase 1 ego-delta fact cache (`fact_cache_enabled`, default off):
+  40-context exact parity, build -5.0% / check -3.2% (negative timing) -
+  measured result, not enabled.
+- Phase 2 lane-change abort (`lane_change_abort_enabled`, default
+  off): guarded origin-lane corridor + abort strategy; Warm 4 remains
+  unfixed and checks rise 12.1 -> 15.2 ? measured null.
+- Phase 3 Frenet repair (`frenet_repair_enabled`, default on):
+  LaneIndex polyline (s,d) transforms + heuristic/QP projection;
+  fixed 11 -> 12, checks 241 -> 116, mean ms 1038 -> 509, A4 1.00;
+  False restores S35.
+- Phase 4 strided windows: 8 anchors/scene x 10 = 80 windows at 3 s;
+  heuristic fixed 0.838 [0.750,0.912] / cluster [0.725,0.938]; QP
+  0.850 [0.762,0.925] / cluster [0.738,0.950]; L2 9.05 m.
+- Tests 175 -> 181; artifacts are `*_s36.*`; no frozen file touched.

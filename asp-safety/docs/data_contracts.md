@@ -101,3 +101,13 @@ but only planar velocity is observable from two poses:
   timeout currently set.
 - **Metrics** → only `run_evaluation` output + `test_evaluation`; no
   feedback into planning.
+
+## 4. S36 window context contract
+
+`get_window_context(scene_idx, sample_idx, n_past=4, horizon_steps=4)`
+returns `{scene_idx, sample_idx, frames[5], sample, gt(4,2), agents,
+map_data}`. `gt` and each tracked-agent trajectory are 4-point / 3 s
+on the checker grid, in the anchor ego frame. `get_scene_windows`
+returns anchors `4, 8, ...` (stride 4) with 4 history frames and 6
+future keyframes at 2 Hz. The default `get_scene_sample`/`get_trajectory`
+single-anchor path is unchanged.

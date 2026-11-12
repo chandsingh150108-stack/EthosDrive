@@ -123,8 +123,37 @@ def test_lane_index_content_key_and_checker_cache():
     print("  [PASS] LaneIndex is content-keyed and cached")
 
 
+def test_lane_index_frenet_round_trip():
+    """S36: (s, d) transforms round-trip and expose the reference lane."""
+    polyline = np.array(
+        [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]], dtype=np.float64
+    )
+    points = np.array(
+        [[2.0, 1.0], [10.0, 5.0], [9.0, 8.0]], dtype=np.float64
+    )
+    s, d, theta = LaneIndex.cartesian_to_frenet(points, polyline)
+    assert np.all(np.diff(s) >= -1e-9)
+    back = LaneIndex.frenet_to_cartesian(s, d, polyline)
+    np.testing.assert_allclose(back, points, atol=1e-6)
+    assert theta.shape == (3,)
+
+    index = LaneIndex(_MAP)
+    reference = index.reference_polyline(np.array([0.0, 0.0]))
+    assert reference is not None
+    lane_id, ref_line = reference
+    assert lane_id == "l_straight"
+    assert len(ref_line) >= 2
+    s0, d0, _ = LaneIndex.cartesian_to_frenet(
+        np.array([[0.0, 1.0]]), ref_line
+    )
+    assert abs(float(d0[0]) - 1.0) < 1e-6
+    assert abs(float(s0[0]) - 10.0) < 1e-6
+    print("  [PASS] Frenet (s, d) transforms and reference lane")
+
+
 if __name__ == "__main__":
     test_lane_index_matches_loop_oracle()
     test_lane_index_nearest_centerline_distance()
     test_lane_index_content_key_and_checker_cache()
+    test_lane_index_frenet_round_trip()
     print("\nAll LaneIndex tests passed!")

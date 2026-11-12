@@ -125,7 +125,7 @@ asp-safety/
 │   ├── carla_metrics.py     # frozen-matrix aggregator (P25-C)
 │   ├── sign_test.py         # steering sign harness
 │   └── coverage_probe.py    # registry tripwire helper
-├── tests/                   # Unit tests (175 green)
+├── tests/                   # Unit tests (181 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -204,7 +204,15 @@ corrector latency -24% at fixed-rate parity (frozen 0.375 / warm
 0.600, warm Scenes 6/7 fixed, A4 false-fix 1.00); S35 Phase 3
 (multimodal K=6/K=18 shielding) closed as a measured null (K=1 and
 K=6 both 0.600; no scene selected a different mode), so `top_k=1`
-remains the default. 175 tests green, 63-rule
+remains the default. S36 (2026-11-11) added the opt-in ego-delta fact
+cache (exact 40-context parity; negative timing, default off), the
+gated lane-change abort (measured null), and default-on curvilinear
+Frenet repair (warm fixed 0.600 -> 0.700; 20-context real checks
+241 -> 116; A4 false-fix 1.00), plus an 80-window strided evaluation
+(warm fixed 0.838 [0.750, 0.912], scene-clustered [0.725, 0.938];
+canonical entrypoints `experiments/extract_windows_s36.py` +
+`experiments/windowed_eval_s36.py`).
+181 tests green, 63-rule
 catalog with 73/73 firing coverage, warm calibration baseline (L2 10.18
 m vs 11.54 m cold; GT 0.3 / pred 0.2 / fixed 0.5). Details:
 `whatodo.md`, `session.md`, `futuretodoist.md`. Targets below are design
@@ -231,7 +239,9 @@ fail-safe timeout, check/correct decomposition; group_cap null), and
 +closed loop still collides/stalls; the lane engine stays the frozen
 +reference. S35 (2026-11-11) added convergence damping (default on,
 +measured latency win) and multimodal K-best shielding (measured null;
-+default K=1). Remaining: P-26 backlogged (>=8 GB GPU).
++default K=1). S36 (2026-11-11) added the opt-in fact cache,
++gated lane-change abort, default-on Frenet repair, and strided window
+evaluation. Remaining: P-26 backlogged (>=8 GB GPU).
 
 ## Evaluation Metrics
 

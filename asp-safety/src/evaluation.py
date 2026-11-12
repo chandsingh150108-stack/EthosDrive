@@ -123,6 +123,103 @@ def mcnemar_test(a, b) -> Dict:
     }
 
 
+def cluster_bootstrap_ci(
+    values,
+    clusters,
+    n_boot: int = 10000,
+    alpha: float = 0.05,
+    seed: int = 0,
+    statistic=None,
+) -> Dict:
+    """Cluster (block) bootstrap CI for correlated windows (S36).
+
+    Resamples whole scene clusters with replacement, then averages all
+    windows in the sampled clusters. `clusters` must align with
+    `values`; a window belongs to exactly one scene.
+    """
+    arr = np.asarray(list(values), dtype=float).ravel()
+    groups = [str(c) for c in list(clusters)]
+    if arr.size != len(groups):
+        raise ValueError(
+            f"values ({arr.size}) and clusters ({len(groups)}) differ"
+        )
+    keys = sorted(set(groups))
+    n_clusters = len(keys)
+    stat = statistic or np.mean
+    if arr.size == 0:
+        return {
+            "point": 0.0,
+            "lo": 0.0,
+            "hi": 0.0,
+            "n": 0,
+            "n_clusters": 0,
+            "n_boot": int(n_boot),
+            "alpha": float(alpha),
+        }
+    point = float(stat(arr))
+    if n_clusters <= 1 or n_boot <= 1:
+        return {
+            "point": point,
+            "lo": point,
+            "hi": point,
+            "n": int(arr.size),
+            "n_clusters": n_clusters,
+            "n_boot": max(1, int(n_boot)),
+            "alpha": float(alpha),
+        }
+    by_cluster = {
+        key: np.asarray(
+            [v for v, g in zip(arr, groups) if g == key], dtype=float
+        )
+        for key in keys
+    }
+    rng = np.random.default_rng(int(seed))
+    draws = np.empty(int(n_boot), dtype=float)
+    for i in range(int(n_boot)):
+        picked = rng.integers(0, n_clusters, size=n_clusters)
+        sample = np.concatenate([by_cluster[keys[j]] for j in picked])
+        draws[i] = float(stat(sample))
+    lo, hi = np.percentile(
+        draws, [100 * alpha / 2.0, 100 * (1 - alpha / 2.0)]
+    )
+    return {
+        "point": point,
+        "lo": float(lo),
+        "hi": float(hi),
+        "n": int(arr.size),
+        "n_clusters": n_clusters,
+        "n_boot": int(n_boot),
+        "alpha": float(alpha),
+    }
+
+
+def paired_cluster_bootstrap_diff(
+    a,
+    b,
+    clusters,
+    n_boot: int = 10000,
+    alpha: float = 0.05,
+    seed: int = 0,
+) -> Dict:
+    """Paired cluster bootstrap for mean(a - b) on matched windows."""
+    arr_a = np.asarray(list(a), dtype=float).ravel()
+    arr_b = np.asarray(list(b), dtype=float).ravel()
+    if arr_a.size != arr_b.size:
+        raise ValueError(
+            f"paired arrays differ in length: {arr_a.size} vs {arr_b.size}"
+        )
+    result = cluster_bootstrap_ci(
+        arr_a - arr_b,
+        clusters,
+        n_boot=n_boot,
+        alpha=alpha,
+        seed=seed,
+    )
+    result["mean_a"] = float(np.mean(arr_a)) if arr_a.size else 0.0
+    result["mean_b"] = float(np.mean(arr_b)) if arr_b.size else 0.0
+    return result
+
+
 class MetricsCalculator:
     """Calculate evaluation metrics for trajectory planning.
 

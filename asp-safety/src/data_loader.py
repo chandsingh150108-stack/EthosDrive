@@ -5,7 +5,7 @@ If nuScenes is not available, it generates placeholder data for testing.
 """
 
 import numpy as np
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 from pathlib import Path
 
 # Camera order expected by the planner contract.
@@ -448,6 +448,254 @@ class NuScenesLoader:
         tokens.reverse()
         return [self._load_sample_by_token(t) for t in tokens]
 
+    def get_scene_tokens(self, scene_idx: int) -> List[str]:
+        """Return the ordered key-frame sample tokens for a scene (S36)."""
+        if scene_idx < 0 or scene_idx >= self.num_scenes:
+            raise IndexError(
+                f"scene_idx {scene_idx} out of range [0, {self.num_scenes})"
+            )
+        if self.use_placeholder:
+            return [None]
+        cache = getattr(self, "_scene_token_cache", {})
+        if scene_idx in cache:
+            return cache[scene_idx]
+        scene = self.nusc.scene[scene_idx]
+        tokens: List[str] = []
+        cur = scene["first_sample_token"]
+        while cur:
+            tokens.append(cur)
+            cur = self.nusc.get("sample", cur)["next"]
+        self._scene_token_cache = cache
+        cache[scene_idx] = tokens
+        return tokens
+
+    def get_sample_at(
+        self, scene_idx: int, sample_idx: int
+    ) -> Dict[str, np.ndarray]:
+        """Load one key-frame sample by its 0-based scene index (S36)."""
+        if self.use_placeholder:
+            return self._generate_placeholder_sample(scene_idx)
+        tokens = self.get_scene_tokens(scene_idx)
+        if sample_idx < 0 or sample_idx >= len(tokens):
+            raise IndexError(
+                f"sample_idx {sample_idx} out of range [0, {len(tokens)})"
+            )
+        return self._load_sample_by_token(tokens[sample_idx])
+
+    def get_scene_frames_at(
+        self, scene_idx: int, sample_idx: int, n_past: int = 4
+    ) -> list:
+        """Load the n_past history ending at a window anchor (S36)."""
+        if self.use_placeholder:
+            base = self._generate_placeholder_sample(scene_idx)
+            return [dict(base) for _ in range(n_past + 1)]
+        tokens = self.get_scene_tokens(scene_idx)
+        if sample_idx < 0 or sample_idx >= len(tokens):
+            raise IndexError(
+                f"sample_idx {sample_idx} out of range [0, {len(tokens)})"
+            )
+        start = max(0, sample_idx - n_past)
+        picked = tokens[start: sample_idx + 1]
+        while len(picked) < n_past + 1:
+            picked.insert(0, picked[0])
+        return [self._load_sample_by_token(t) for t in picked]
+
+    def get_trajectory_window(
+        self, scene_idx: int, sample_idx: int, horizon_steps: int = 4
+    ) -> np.ndarray:
+        """Ground-truth ego trajectory at a window anchor (S36).
+
+        Uses the 1 s checker grid: anchor T=0, then every second
+        keyframe (2 Hz source) up to `horizon_steps`.
+        """
+        if self.use_placeholder:
+            return self._generate_placeholder_trajectory(scene_idx)[
+                :horizon_steps
+            ]
+        tokens = self.get_scene_tokens(scene_idx)
+        picks = []
+        for k in range(horizon_steps):
+            j = sample_idx + 2 * k
+            if j >= len(tokens):
+                break
+            picks.append(tokens[j])
+        if len(picks) < 2:
+            raise RuntimeError(
+                f"scene {scene_idx} anchor {sample_idx} has <2 future frames"
+            )
+        poses = []
+        for token in picks:
+            sample = self.nusc.get("sample", token)
+            lidar_sd = self.nusc.get(
+                "sample_data", sample["data"]["LIDAR_TOP"]
+            )
+            ego_pose = self.nusc.get(
+                "ego_pose", lidar_sd["ego_pose_token"]
+            )
+            poses.append(
+                _pose_to_mat(
+                    ego_pose["translation"], ego_pose["rotation"]
+                )
+            )
+        base_inv = np.linalg.inv(poses[0])
+        local = [(base_inv @ p)[:2, 3] for p in poses]
+        return np.array(local, dtype=np.float32)
+
+    def get_tracked_agents_window(
+        self,
+        scene_idx: int,
+        sample_idx: int,
+        horizon_steps: int = 4,
+        max_agents: int = 20,
+    ) -> Dict[str, Dict]:
+        """Tracked-agent trajectories at a window anchor (S36)."""
+        if self.use_placeholder:
+            return {}
+        tokens = self.get_scene_tokens(scene_idx)
+        last = min(
+            len(tokens) - 1, sample_idx + 2 * (horizon_steps - 1)
+        )
+        if sample_idx < 0 or sample_idx > last:
+            raise IndexError(
+                f"sample_idx {sample_idx} out of window range"
+            )
+        anchor = self.nusc.get("sample", tokens[sample_idx])
+        lidar_sd = self.nusc.get(
+            "sample_data", anchor["data"]["LIDAR_TOP"]
+        )
+        anchor_pose = self.nusc.get(
+            "ego_pose", lidar_sd["ego_pose_token"]
+        )
+        anchor_ts = float(lidar_sd["timestamp"]) / 1e6
+        base_inv = np.linalg.inv(
+            _pose_to_mat(
+                anchor_pose["translation"], anchor_pose["rotation"]
+            )
+        )
+        tracks: Dict[str, Dict] = {}
+        for token in tokens[sample_idx: last + 1]:
+            sample = self.nusc.get("sample", token)
+            sd = self.nusc.get(
+                "sample_data", sample["data"]["LIDAR_TOP"]
+            )
+            ts = float(sd["timestamp"]) / 1e6
+            t_rel = ts - anchor_ts
+            for ann_tok in sample["anns"]:
+                try:
+                    ann = self.nusc.get("sample_annotation", ann_tok)
+                except KeyError:
+                    continue
+                cat = str(ann.get("category_name", ""))
+                if not (
+                    cat.startswith("vehicle")
+                    or cat.startswith("human")
+                ):
+                    continue
+                inst = ann["instance_token"]
+                tr = tracks.setdefault(
+                    inst, {"times": [], "pts": [], "category": cat}
+                )
+                tr["times"].append(t_rel)
+                tr["pts"].append(
+                    (
+                        float(ann["translation"][0]),
+                        float(ann["translation"][1]),
+                    )
+                )
+        out: Dict[str, Dict] = {}
+        targets = np.arange(horizon_steps, dtype=float)
+        for inst, tr in tracks.items():
+            times = np.array(tr["times"], dtype=float)
+            order = np.argsort(times)
+            times = times[order]
+            pts = np.array(tr["pts"], dtype=float)[order]
+            if len(times) < 2 or times[-1] - times[0] < 3.0:
+                continue
+            xs = np.interp(targets, times, pts[:, 0])
+            ys = np.interp(targets, times, pts[:, 1])
+            glob = np.column_stack(
+                [xs, ys, np.zeros(horizon_steps), np.ones(horizon_steps)]
+            )
+            local = (base_inv @ glob.T).T[:, :2].astype(np.float32)
+            disp = float(np.linalg.norm(local[-1] - local[0]))
+            out[inst[:8]] = {
+                "trajectory": local,
+                "parked": disp < 0.5,
+                "category": tr["category"],
+            }
+            if len(out) >= max_agents:
+                break
+        return out
+
+    def get_map_data_at(
+        self,
+        scene_idx: int,
+        sample_idx: int,
+        infer_map_attributes: bool = False,
+    ) -> Dict:
+        """Map extraction around a window anchor pose (S36)."""
+        if self.use_placeholder:
+            return self._generate_placeholder_map_data(scene_idx)
+        tokens = self.get_scene_tokens(scene_idx)
+        if sample_idx < 0 or sample_idx >= len(tokens):
+            raise IndexError(
+                f"sample_idx {sample_idx} out of range [0, {len(tokens)})"
+            )
+        return self._load_nuscenes_map_data(
+            scene_idx,
+            infer_map_attributes=infer_map_attributes,
+            sample_token=tokens[sample_idx],
+        )
+
+    def get_scene_windows(
+        self,
+        scene_idx: int,
+        sample_stride: int = 4,
+        n_past: int = 4,
+        horizon_steps: int = 4,
+        max_windows: Optional[int] = None,
+    ) -> List[int]:
+        """Anchor indices with enough history and future frames (S36)."""
+        stride = max(1, int(sample_stride))
+        tokens = self.get_scene_tokens(scene_idx)
+        future = 2 * (horizon_steps - 1)
+        first = n_past
+        last = len(tokens) - 1 - future
+        if last < first:
+            return []
+        anchors = list(range(first, last + 1, stride))
+        if max_windows is not None:
+            anchors = anchors[: max(0, int(max_windows))]
+        return anchors
+
+    def get_window_context(
+        self,
+        scene_idx: int,
+        sample_idx: int,
+        n_past: int = 4,
+        horizon_steps: int = 4,
+        infer_map_attributes: bool = False,
+    ) -> Dict:
+        """Convenience bundle for one strided evaluation window (S36)."""
+        frames = self.get_scene_frames_at(scene_idx, sample_idx, n_past)
+        return {
+            "scene_idx": int(scene_idx),
+            "sample_idx": int(sample_idx),
+            "frames": frames,
+            "sample": frames[-1],
+            "gt": self.get_trajectory_window(
+                scene_idx, sample_idx, horizon_steps
+            ),
+            "agents": self.get_tracked_agents_window(
+                scene_idx, sample_idx, horizon_steps
+            ),
+            "map_data": self.get_map_data_at(
+                scene_idx,
+                sample_idx,
+                infer_map_attributes=infer_map_attributes,
+            ),
+        }
+
     def _load_sample_by_token(self, token: str) -> Dict[str, np.ndarray]:
         """Load one sample dict by sample token (shared by canonical + frames)."""
         import cv2
@@ -761,7 +1009,10 @@ class NuScenesLoader:
         return road_type, speed_limit
 
     def _load_nuscenes_map_data(
-        self, scene_idx: int, infer_map_attributes: bool = False
+        self,
+        scene_idx: int,
+        infer_map_attributes: bool = False,
+        sample_token: Optional[str] = None,
     ) -> Dict:
         """Build map data from the real nuScenes map expansion (N-1).
 
@@ -780,7 +1031,11 @@ class NuScenesLoader:
         no-knowledge behavior. Lane dividers/boundaries, signal phases
         and stop-line roles are not extracted (logged limits of N-1).
         """
-        sample = self._load_nuscenes_sample(scene_idx)
+        sample = (
+            self._load_sample_by_token(sample_token)
+            if sample_token is not None
+            else self._load_nuscenes_sample(scene_idx)
+        )
         ego_x = float(sample["ego2global"][0, 3])
         ego_y = float(sample["ego2global"][1, 3])
 

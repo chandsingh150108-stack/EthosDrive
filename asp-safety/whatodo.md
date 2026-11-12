@@ -44,7 +44,8 @@
 > neural-arm claim.
 > S35 (2026-11-11): convergence damping default-on (warm checks
 > 257 -> 172, fixed parity, A4 1.00) + multimodal K=6/K=18 closed as a
-> measured null (0.600 both; default K=1). 175 tests green.
+> measured null (0.600 both; default K=1). 181 tests green after S36
+> (fact cache opt-in, lane abort null, Frenet default-on, 80-window eval).
 > Remaining open: P-26 (Epic window, backlogged). S34 is complete;
 > housekeeping Item #10 resolved (consolidated table 10/10).
 > Official baseline: GT 0.3 / pred 0.2 / fixed 0.5 / L2 10.18 (warm;
@@ -55,7 +56,7 @@
 > Canonical env: conda `asp-safety` (py3.10, torch 2.1.0+cu118, clingo 5.7.1). Data: `C:/data/sets/nuscenes`.
 > Sources of truth: `session.md` (what's done), `futuretodoist.md` (backlog IDs),
 > `experiments/*.json` + verdict `.md` files (measured numbers).
-> Verify everything with: `pytest` (175), `python tests/test_all.py` (7/7),
+> Verify everything with: `pytest` (181), `python tests/test_all.py` (7/7),
 > `python tests/test_rules.py` (14), perf budgets (bare <50 ms, 20-agent <100 ms).
 
 ## Operating rules for agents
@@ -633,3 +634,23 @@ session.md S26.
   `warm_multimodal_s35.json`, `multimodal_shielding_s35.json`,
   `multimodal_shielding_s35_k18.json`,
   `multimodal_shielding_s35.md`. Remaining: P-26 only.
+
+## Day log 2026-11-11 (S36 ? cache, lane abort, Frenet, windows)
+
+- Phase 1 fact cache: opt-in `fact_cache_enabled`; exact 40-context
+  parity (fact text, verdicts, constraints) but neutral-to-slightly
+  negative timing (build -5.0%, check -3.2%), so default stays **off**.
+- Phase 2 lane-change abort: opt-in `lane_change_abort_enabled` plus
+  guarded origin-lane ASP corridor; Warm 4 is not rescued and mean
+  heuristic checks rise 12.1 -> 15.2, so default stays **off**.
+- Phase 3 Frenet: `LaneIndex` polyline transforms + heuristic/QP
+  repair. Default **on** after the 20-context gate: fixed 11 -> 12
+  (Warm 0 gained), checks 241 -> 116, mean ms 1038 -> 509; A4
+  false-fix 1.00; `frenet_repair_enabled=False` restores S35.
+- Phase 4 windows: 80 anchors across mini (8/scene, stride 4, 4-point
+  3 s). Heuristic fixed 0.838 [0.750, 0.912] (cluster [0.725, 0.938]);
+  QP 0.850 [0.762, 0.925] (cluster [0.738, 0.950]); L2 9.05 m;
+  McNemar p=1.0. Artifacts `warm_windows_s36.json`,
+  `replay_warm_windowed_s36.json`, `windowed_eval_s36.md`.
+- Tests 175 -> 181; CI-fast 161; artifacts use `*_s36.*` only;
+  no frozen file overwritten.

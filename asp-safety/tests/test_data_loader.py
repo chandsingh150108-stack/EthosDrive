@@ -326,6 +326,25 @@ def test_context_dump_round_trip():
     print("  [PASS] Context dump round-trips to an identical verdict")
 
 
+def test_window_anchor_selection_and_placeholder():
+    """S36: strided anchors honor history/future and defaults."""
+    loader = NuScenesLoader("nonexistent_path", version="v1.0-mini")
+    loader.get_scene_tokens = lambda idx: [f"t{i}" for i in range(40)]
+    assert loader.get_scene_windows(0, 4, 4, 4) == [
+        4, 8, 12, 16, 20, 24, 28, 32
+    ]
+    assert loader.get_scene_windows(0, 4, 4, 4, max_windows=2) == [4, 8]
+    assert loader.get_scene_windows(0, 4, 4, 6) == [
+        4, 8, 12, 16, 20, 24, 28
+    ]
+    frames = loader.get_scene_frames_at(0, 4, n_past=4)
+    assert len(frames) == 5
+    gt = loader.get_trajectory_window(0, 4, horizon_steps=4)
+    assert gt.shape == (4, 2)
+    assert loader.get_tracked_agents_window(0, 4) == {}
+    print("  [PASS] strided window anchors and placeholder window APIs")
+
+
 if __name__ == "__main__":
     test_placeholder_init()
     test_scene_sample()

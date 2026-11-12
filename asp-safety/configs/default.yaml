@@ -90,6 +90,8 @@ rules:
 # DEFAULT_PARAMS + the loaded configs/correction_strategies.yaml).
 # S34 values: group_cap 40, early gate on, off-road ratio 1.0.
 # S35: convergence damping on (False reproduces S34), top_k 1.
+# S36: Frenet repair on (budget 4 heuristic iterations), fact cache off,
+# lane-change abort off.
 corrector:
   default_speed_target_ms: 12.5
   follow_scale: 0.7
@@ -117,6 +119,13 @@ corrector:
   damping_accel_enabled: true
   damping_noop_guard_enabled: true
   damping_progress_cap_enabled: true
+  lane_change_abort_enabled: false
+  frenet_repair_enabled: true
+  frenet_lane_enabled: true
+  frenet_longitudinal_enabled: true
+  frenet_collision_enabled: true
+  frenet_lane_damping: 1.0
+  frenet_max_iterations: 4
 
 # Evaluation settings
 # NOTE (P-20): mini has 10 scenes; a larger/trainval run is

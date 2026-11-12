@@ -1,0 +1,18 @@
+{
+  "contexts": 40,
+  "parity": true,
+  "legacy": {
+    "build_facts_total_ms": 1499.072400154546,
+    "build_facts_mean_ms": 37.47681000386365,
+    "check_total_ms": 3463.3559998474084,
+    "check_mean_ms": 86.58389999618521
+  },
+  "cache": {
+    "build_facts_total_ms": 1574.1462998557836,
+    "build_facts_mean_ms": 39.35365749639459,
+    "check_total_ms": 3575.26799995685,
+    "check_mean_ms": 89.38169999892125
+  },
+  "build_reduction_pct": -5.008023608032408,
+  "check_reduction_pct": -3.2313166799593285
+}

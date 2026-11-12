@@ -113,6 +113,9 @@ class TrajectoryChecker:
         max_agent_range_m: float = 150.0,
         timeout_s: Optional[float] = None,
         profile: bool = False,
+        fact_cache_enabled: bool = False,
+        fact_cache_entries: int = 4,
+        lane_change_abort_enabled: bool = False,
     ):
         """Initialize the checker.
 
@@ -131,6 +134,13 @@ class TrajectoryChecker:
                 shown_scan, n_facts, n_shown). Off by default; all
                 timing calls are guarded so the default path is
                 unchanged.
+            fact_cache_enabled: S36 Phase 1: split context facts into
+                an invariant, content-keyed layer and an ego-delta
+                layer. Off by default; the legacy monolithic builder
+                remains the parity oracle.
+            fact_cache_entries: LRU capacity for invariant contexts.
+            lane_change_abort_enabled: S36 Phase 2: emit the ASP flag
+                that enables the origin-lane abort corridor.
 
         Raises:
             FileNotFoundError: If rules_dir doesn't exist
@@ -141,6 +151,12 @@ class TrajectoryChecker:
         self.timeout_s = timeout_s
         self.profile = bool(profile)
         self.last_profile: Dict = {}
+        self.fact_cache_enabled = bool(fact_cache_enabled)
+        self.fact_cache_entries = max(1, int(fact_cache_entries))
+        self.lane_change_abort_enabled = bool(lane_change_abort_enabled)
+        self._invariant_cache: Dict[str, str] = {}
+        self._invariant_order: List[str] = []
+        self.last_fact_cache_hit = False
 
         if not self.rules_dir.exists():
             raise FileNotFoundError(f"Rules directory not found: {rules_dir}")
@@ -430,6 +446,120 @@ class TrajectoryChecker:
         if trajectory.shape[0] > 6:
             raise ValueError(f"Maximum 6 timesteps allowed, got {trajectory.shape[0]}")
 
+    def _invariant_facts_text(
+        self,
+        other_vehicles: Optional[List[np.ndarray]],
+        map_data: Optional[Dict],
+        traffic_lights: Optional[Dict],
+        zones: Optional[List[Dict]],
+        pedestrians: Optional[List[Dict]],
+        weather: Optional[Dict],
+        ego_intent: Optional[Dict],
+    ) -> str:
+        """Build/reuse the context facts that do not depend on ego (S36).
+
+        The cull set is ego-dependent, so the caller passes the already
+        culled agents; the key therefore changes whenever the cull
+        decision changes. `extras` are deliberately excluded: raw ASP
+        may name ego facts and is re-emitted in the delta layer.
+        """
+        map_text = ""
+        if map_data:
+            map_text = self._map_facts_text(map_data)
+        # Reuse the D7 content keys for the expensive map/agent hashes;
+        # only the small context payload is hashed here.
+        key = _stable_hash(
+            (
+                self._map_facts_key,
+                traffic_lights,
+                zones,
+                pedestrians,
+                weather,
+                ego_intent,
+                bool(map_data and map_data.get("lanes")),
+            )
+        )
+        cached = self._invariant_cache.get(key)
+        if cached is not None:
+            self.last_fact_cache_hit = True
+            if key in self._invariant_order:
+                self._invariant_order.remove(key)
+            self._invariant_order.append(key)
+            return cached
+
+        self.last_fact_cache_hit = False
+        collector = _FactCollector()
+        if map_text:
+            collector.add("base", [], map_text)
+        if traffic_lights:
+            self._add_traffic_lights_to(collector, traffic_lights)
+        if zones:
+            self._add_zones_to(collector, zones)
+        if pedestrians:
+            self._add_pedestrians_to(collector, pedestrians)
+        if weather:
+            self._add_weather_to(collector, weather)
+        if ego_intent:
+            self._add_ego_intent_to(collector, ego_intent)
+        self._add_invariant_derived_facts_to(
+            collector, map_data, ego_intent
+        )
+        text = "\n".join(collector.lines)
+        self._invariant_cache[key] = text
+        self._invariant_order.append(key)
+        while len(self._invariant_order) > self.fact_cache_entries:
+            old = self._invariant_order.pop(0)
+            self._invariant_cache.pop(old, None)
+        return text
+
+    def _add_ego_delta_facts(
+        self,
+        facts: _FactBatcher,
+        trajectory: np.ndarray,
+        other_vehicles: Optional[List[np.ndarray]],
+        map_data: Optional[Dict],
+        ego_intent: Optional[Dict],
+        extras: Optional[Dict],
+    ) -> None:
+        """Emit the facts that change with the ego plan (S36)."""
+        if other_vehicles:
+            for i, veh in enumerate(other_vehicles):
+                self._add_trajectory_to(facts, f"vehicle_{i}", veh)
+        if map_data and map_data.get("lanes") and other_vehicles:
+            agent_text = self._agent_lane_facts_text(
+                other_vehicles, map_data
+            )
+            if agent_text:
+                facts.add("base", [], agent_text)
+        self._add_trajectory_to(facts, "ego", trajectory)
+        _extra_text = ""
+        if extras:
+            try:
+                _extra_text = " ".join(extras.get("facts", []))
+            except (AttributeError, TypeError):
+                pass
+        self._add_proximity_to(
+            facts,
+            trajectory,
+            other_vehicles,
+            want_longitudinal=bool(map_data and map_data.get("lanes")),
+            want_approaching="emergency_vehicle" in _extra_text,
+            want_rolling=bool((ego_intent or {}).get("lead_vehicle")),
+        )
+        self._add_ego_derived_facts_to(
+            facts, trajectory, other_vehicles, map_data, ego_intent, extras
+        )
+        if map_data and map_data.get("lanes"):
+            self._add_lane_membership_to(
+                facts, {"ego": trajectory}, map_data
+            )
+        if extras:
+            self._add_extras_to(facts, extras)
+            if "pos(" in _extra_text:
+                facts.add("base", [], "use_asp_in_lane.")
+        if self.lane_change_abort_enabled:
+            facts.add("base", [], "lane_change_abort_enabled.")
+
     def _build_context_facts(
         self,
         facts: _FactBatcher,
@@ -446,8 +576,30 @@ class TrajectoryChecker:
         """Emit ego, agent, map and context facts into the batcher.
 
         Order matches the historical check() body exactly; demand gates
-        keep the V*T grounding product minimal.
+        keep the V*T grounding product minimal. S36 split mode emits the
+        cached invariant layer followed by the ego-delta layer.
         """
+        if self.fact_cache_enabled:
+            invariant = self._invariant_facts_text(
+                other_vehicles,
+                map_data,
+                traffic_lights,
+                zones,
+                pedestrians,
+                weather,
+                ego_intent,
+            )
+            if invariant:
+                facts.add("base", [], invariant)
+            self._add_ego_delta_facts(
+                facts,
+                trajectory,
+                other_vehicles,
+                map_data,
+                ego_intent,
+                extras,
+            )
+            return
         self._add_trajectory_to(facts, "ego", trajectory)
         if other_vehicles:
             for i, veh in enumerate(other_vehicles):
@@ -503,6 +655,8 @@ class TrajectoryChecker:
             # in_lane/3 fallback; array trajectories use in_lane_fact/3.
             if "pos(" in _extra_text:
                 facts.add("base", [], "use_asp_in_lane.")
+        if self.lane_change_abort_enabled:
+            facts.add("base", [], "lane_change_abort_enabled.")
 
     def _solve(
         self,
@@ -1280,157 +1434,128 @@ class TrajectoryChecker:
     ):
         """Derive gap/closing-rate facts for R3/R4/R13/R15 rules (P-4).
 
-        Emits per other vehicle V and timestep T (integer cm):
-          gap_dist(ego, V, T, D)        Euclidean ego->V distance
-          following_gap(V, ego, T, D)    same distance, follower perspective
-          longitudinal_gap(ego, V, T, D) SIGNED along-track separation:
-              projection of (V - ego) onto ego's heading unit vector
-              (+ = ahead, - = behind). Falls back to Euclidean D when
-              ego is stationary (no along-track direction exists).
-          closing_rate(ego, V, T, CR)    max(0, instantaneous closing
-              speed): relative velocity (V - ego, central differences)
-              projected onto the ego->V line of sight, cm/timestep.
-              Smoother than first-differenced distances (no +-1 cm
-              quantization stair); 0 when opening or coincident.
-
-        Headings/velocities use central differences with clamped ends
-        (same convention as _add_derived_facts_to).
+        S36: ego/agent headings, velocities and displacements are
+        precomputed with NumPy; fact formatting uses the exact scalar
+        rounding of the historical loop. The emitted facts are
+        bit-identical to the scalar oracle.
         """
         import math
 
         if not other_vehicles:
             return
 
-        def _unit_heading(traj, t):
-            n = len(traj)
-            t2 = min(t + 1, n - 1)
-            t0 = max(t - 1, 0)
-            hx = float(traj[t2, 0] - traj[t0, 0])
-            hy = float(traj[t2, 1] - traj[t0, 1])
-            elen = math.hypot(hx, hy)
-            if elen < 1e-9:
-                return None
-            return hx / elen, hy / elen
-
-        def _velocity(traj, t):
-            n = len(traj)
-            t2 = min(t + 1, n - 1)
-            t0 = max(t - 1, 0)
-            dt = t2 - t0
-            if dt == 0:
-                return 0.0, 0.0
-            return (
-                float(traj[t2, 0] - traj[t0, 0]) / dt,
-                float(traj[t2, 1] - traj[t0, 1]) / dt,
-            )
+        ego_raw = np.asarray(ego_traj)
+        ego = np.asarray(ego_raw, dtype=np.float64)
+        n = len(ego)
+        if n == 0:
+            return
+        t2 = np.minimum(np.arange(n) + 1, n - 1)
+        t0 = np.maximum(np.arange(n) - 1, 0)
+        dt = t2 - t0
+        ehx = np.asarray(ego_raw[t2, 0] - ego_raw[t0, 0], dtype=np.float64)
+        ehy = np.asarray(ego_raw[t2, 1] - ego_raw[t0, 1], dtype=np.float64)
+        elen = np.hypot(ehx, ehy)
+        valid = elen >= 1e-9
+        uhx = np.where(valid, ehx / np.where(valid, elen, 1.0), 0.0)
+        uhy = np.where(valid, ehy / np.where(valid, elen, 1.0), 0.0)
+        evx = np.where(dt > 0, ehx / np.where(dt > 0, dt, 1), 0.0)
+        evy = np.where(dt > 0, ehy / np.where(dt > 0, dt, 1), 0.0)
 
         for i, veh in enumerate(other_vehicles):
             vid = f"vehicle_{i}"
-            n = min(len(ego_traj), len(veh))
-            for t in range(n):
-                ex, ey = float(ego_traj[t, 0]), float(ego_traj[t, 1])
-                vx, vy = float(veh[t, 0]), float(veh[t, 1])
-                dx, dy = vx - ex, vy - ey
-                dist = math.hypot(dx, dy)
+            va_raw = np.asarray(veh)
+            va = np.asarray(va_raw, dtype=np.float64)
+            m = min(n, len(va))
+            if m == 0:
+                continue
+            a2 = np.minimum(np.arange(m) + 1, len(va_raw) - 1)
+            a0 = np.maximum(np.arange(m) - 1, 0)
+            adt = a2 - a0
+            vhx = np.asarray(va_raw[a2, 0] - va_raw[a0, 0], dtype=np.float64)
+            vhy = np.asarray(va_raw[a2, 1] - va_raw[a0, 1], dtype=np.float64)
+            vvx = np.where(adt > 0, vhx / np.where(adt > 0, adt, 1), 0.0)
+            vvy = np.where(adt > 0, vhy / np.where(adt > 0, adt, 1), 0.0)
+            dx = va[:m, 0] - ego[:m, 0]
+            dy = va[:m, 1] - ego[:m, 1]
+            lines = []
+            for t in range(m):
+                dist = math.hypot(float(dx[t]), float(dy[t]))
                 d = int(round(dist * SCALE_FACTOR))
-                ctrl.add("base", [], f"gap_dist(ego, {vid}, {t}, {d}).")
-                ctrl.add("base", [], f"following_gap({vid}, ego, {t}, {d}).")
-
-                # Longitudinal (signed along-track) separation.
-                uh = _unit_heading(ego_traj, t)
-                if uh is None:
-                    lon = d  # stationary ego: no along-track axis
-                else:
-                    lon = int(round((dx * uh[0] + dy * uh[1]) * SCALE_FACTOR))
+                lines.append(f"gap_dist(ego, {vid}, {t}, {d}).")
+                lines.append(f"following_gap({vid}, ego, {t}, {d}).")
                 if want_longitudinal:
-                    ctrl.add("base", [], f"longitudinal_gap(ego, {vid}, {t}, {lon}).")
-                    ctrl.add("base", [], f"has_longitudinal_gap(ego, {vid}, {t}).")
-
-                # Instantaneous closing speed via velocity projection.
+                    if valid[t]:
+                        lon = int(
+                            round(
+                                (float(dx[t]) * float(uhx[t])
+                                 + float(dy[t]) * float(uhy[t]))
+                                * SCALE_FACTOR
+                            )
+                        )
+                    else:
+                        lon = d
+                    lines.append(
+                        f"longitudinal_gap(ego, {vid}, {t}, {lon})."
+                    )
+                    lines.append(
+                        f"has_longitudinal_gap(ego, {vid}, {t})."
+                    )
                 if dist < 1e-9:
                     cr = 0
                 else:
-                    evx, evy = _velocity(ego_traj, t)
-                    vvx, vvy = _velocity(veh, t)
-                    ux, uy = dx / dist, dy / dist
+                    ux, uy = float(dx[t]) / dist, float(dy[t]) / dist
                     cr = int(
                         round(
-                            max(0.0, -((vvx - evx) * ux + (vvy - evy) * uy))
+                            max(
+                                0.0,
+                                -((float(vvx[t]) - float(evx[t])) * ux
+                                  + (float(vvy[t]) - float(evy[t])) * uy),
+                            )
                             * SCALE_FACTOR
                         )
                     )
-                ctrl.add("base", [], f"closing_rate(ego, {vid}, {t}, {cr}).")
-
-                # Converging agent within 50 m (R6.4 emergency yield).
-                # Distinct from the zone-oriented approaching_zone/3 in
-                # helpers.lp (different argument roles by design; the
-                # endpoint-oriented approaching(ego, EndPoint, T) used by
-                # R15.3 never collides: its second argument is numeric).
+                lines.append(
+                    f"closing_rate(ego, {vid}, {t}, {cr})."
+                )
                 if want_approaching and cr > 0 and d < 5000:
-                    ctrl.add("base", [], f"approaching({vid}, ego, {t}).")
+                    lines.append(f"approaching({vid}, ego, {t}).")
+            if lines:
+                ctrl.add("base", [], "\n".join(lines))
 
-        # Rolling-average squared speed per timestep (R15.4 wave
-        # dampening). Avg is in speed2 space (cm/step)^2, averaged over
-        # the [T-1, T+1] window of available squared speeds. Gated: the
-        # only consumer needs lead_vehicle intent.
         if not want_rolling:
             return
         for vid, traj in [("ego", ego_traj)] + [
             (f"vehicle_{i}", veh) for i, veh in enumerate(other_vehicles)
         ]:
-            n = len(traj)
-            if n < 2:
+            n2 = len(traj)
+            if n2 < 2:
                 continue
             s2 = {}
-            for t in range(1, n):
+            for t in range(1, n2):
                 dx = float(traj[t, 0] - traj[t - 1, 0]) * SCALE_FACTOR
                 dy = float(traj[t, 1] - traj[t - 1, 1]) * SCALE_FACTOR
                 s2[t] = int(round(dx * dx + dy * dy))
-            for t in range(n):
+            for t in range(n2):
                 window = [s2[tt] for tt in (t - 1, t, t + 1) if tt in s2]
                 if not window:
                     continue
                 avg = int(round(sum(window) / len(window)))
                 ctrl.add("base", [], f"rolling_avg_speed({vid}, {t}, {avg}).")
 
-    def _add_derived_facts_to(
+    def _add_invariant_derived_facts_to(
         self,
         ctrl,
-        ego_traj: np.ndarray,
-        other_vehicles: Optional[List[np.ndarray]],
         map_data: Optional[Dict],
         ego_intent: Optional[Dict],
-        extras: Optional[Dict] = None,
     ):
-        """Derive conflict facts for R6.3/R7.2/R8.1/R8.2/R10.3 (IF-2).
-
-        Units: TTC in deciseconds (10 = 1.0s, matching ttc_*_units);
-        durations in deciseconds; sightlines in cm. All integer-safe.
-
-        Emits:
-          oncoming(V, ego, T)              head-on converging agent
-          time_to_conflict_point(V, T, TTC) gap/closing TTC (capped)
-          turn_duration(ego, Est)           intent override or 30 (3s)
-          overtake_duration(ego, Est)       intent override or 40 (4s)
-          sightline_distance(L, SD)         map sightline or 100000 (open)
-          required_sightline(Limit, ReqSD)  Limit*30 (3s of travel)
-          lane_of(V, L)                     ASP alias of in_lane at T=0
-          oncoming_lane(L, I)               map_data['oncoming_lanes'] (R7.2)
-          mainline_vehicle(V)               via _add_merge_facts_to (R15.3)
-          merge_gap_sequence(ego, V, Order) geometric slot (R15.3)
-        """
-        import math
-
+        """Emit derived facts that depend only on context (S36)."""
         ego_intent = ego_intent or {}
         map_data = map_data or {}
-
-        # Maneuver durations (deciseconds), intent-overridable.
         turn_dur = int(ego_intent.get("turn_duration", 30))
         overtake_dur = int(ego_intent.get("overtake_duration", 40))
         ctrl.add("base", [], f"turn_duration(ego, {turn_dur}).")
         ctrl.add("base", [], f"overtake_duration(ego, {overtake_dur}).")
 
-        # Sightlines: map-provided per lane, else wide open (1000m).
         seen_lanes = set()
         for lid, sds in (map_data.get("sightline") or {}).items():
             try:
@@ -1441,28 +1566,37 @@ class TrajectoryChecker:
             seen_lanes.add(lid)
         for segments in (map_data.get("lanes") or {}).keys():
             if segments not in seen_lanes:
-                ctrl.add("base", [], f"sightline_distance({segments}, 100000).")
-        # Required sightline scales with posted limit (3s travel).
+                ctrl.add(
+                    "base", [], f"sightline_distance({segments}, 100000)."
+                )
         for lim in (map_data.get("speed_limit") or {}).values():
             try:
                 lim_i = int(round(float(lim) * SCALE_FACTOR))
             except (TypeError, ValueError):
                 continue
-            ctrl.add("base", [], f"required_sightline({lim_i}, {lim_i * 3}).")
+            ctrl.add(
+                "base", [], f"required_sightline({lim_i}, {lim_i * 3})."
+            )
+
+    def _add_ego_derived_facts_to(
+        self,
+        ctrl,
+        ego_traj: np.ndarray,
+        other_vehicles: Optional[List[np.ndarray]],
+        map_data: Optional[Dict],
+        ego_intent: Optional[Dict],
+        extras: Optional[Dict] = None,
+    ):
+        """Emit merge/oncoming/TTC facts that depend on the ego plan."""
+        import math
 
         if not other_vehicles:
             return
-        # Merge-slot assignment for R15.3 (IF-2): while ego travels a
-        # mapped merge lane, order each mainline vehicle geometrically.
-        # mainline = array vehicle never inside the merge lane;
-        # order 'before' (ego merges ahead of V) vs 'after' from the
-        # mean signed along-track offset over the horizon. Heuristic
-        # (no signal-phase/zipper state); documented, tested, honest.
-        self._add_merge_facts_to(ctrl, ego_traj, other_vehicles, map_data)
-        # Oncoming/TTC facts feed R6.3/R7.2/R8.1, all of which require
-        # intent (planned_turn/planned_maneuver) to fire. Skip the
-        # per-agent per-timestep loop when no intent source can provide
-        # them (perf: saves ~15 ms on 20-agent checks).
+        map_data = map_data or {}
+        ego_intent = ego_intent or {}
+        self._add_merge_facts_to(
+            ctrl, ego_traj, other_vehicles, map_data
+        )
         extra_text = ""
         if extras:
             try:
@@ -1496,16 +1630,12 @@ class TrajectoryChecker:
             for t in range(n):
                 ex, ey = float(ego_traj[t, 0]), float(ego_traj[t, 1])
                 vx, vy = float(veh[t, 0]), float(veh[t, 1])
-                # Headings from consecutive steps (clamped at horizon end).
                 t2 = min(t + 1, n - 1)
                 t0 = max(t - 1, 0)
                 ehx = float(ego_traj[t2, 0] - ego_traj[t0, 0])
                 ehy = float(ego_traj[t2, 1] - ego_traj[t0, 1])
                 vhx = float(veh[t2, 0] - veh[t0, 0])
                 vhy = float(veh[t2, 1] - veh[t0, 1])
-                # Oncoming: opposite headings, closing, laterally close.
-                # Closing uses lookback for t>0, lookahead at t=0 (where
-                # no history exists yet).
                 dot = ehx * vhx + ehy * vhy
                 gap = gaps[t]
                 elen = math.hypot(ehx, ehy)
@@ -1522,13 +1652,35 @@ class TrajectoryChecker:
                 closing = cr_m > 1e-9
                 if dot < 0 and closing and lat * SCALE_FACTOR <= 500:
                     ctrl.add("base", [], f"oncoming({vid}, ego, {t}).")
-                # TTC deciseconds = gap*10/closing_rate; capped when
-                # stationary or opening.
                 if closing:
                     ttc = int(min(10000, gap * 10.0 / cr_m))
                 else:
                     ttc = 10000
-                ctrl.add("base", [], f"time_to_conflict_point({vid}, {t}, {ttc}).")
+                ctrl.add(
+                    "base",
+                    [],
+                    f"time_to_conflict_point({vid}, {t}, {ttc}).",
+                )
+
+    def _add_derived_facts_to(
+        self,
+        ctrl,
+        ego_traj: np.ndarray,
+        other_vehicles: Optional[List[np.ndarray]],
+        map_data: Optional[Dict],
+        ego_intent: Optional[Dict],
+        extras: Optional[Dict] = None,
+    ):
+        """Derive conflict facts for R6.3/R7.2/R8.1/R8.2/R10.3 (IF-2).
+
+        S36: invariant map/duration facts are separated from the
+        ego-dependent merge/oncoming/TTC facts; this method keeps the
+        legacy combined behavior.
+        """
+        self._add_invariant_derived_facts_to(ctrl, map_data, ego_intent)
+        self._add_ego_derived_facts_to(
+            ctrl, ego_traj, other_vehicles, map_data, ego_intent, extras
+        )
 
     def _add_merge_facts_to(
         self,

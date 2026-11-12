@@ -177,6 +177,16 @@ DEFAULT_PARAMS = {
     "damping_accel_enabled": True,
     "damping_noop_guard_enabled": True,
     "damping_progress_cap_enabled": True,
+    # S36 Phase 2: map unsafe_lane_change_gap / illegal_lane_change
+    # to the origin-lane abort strategy and emit its ASP corridor.
+    "lane_change_abort_enabled": False,
+    # S36 Phase 3: curvilinear (s, d) repair on the origin lane.
+    "frenet_repair_enabled": True,
+    "frenet_lane_enabled": True,
+    "frenet_longitudinal_enabled": True,
+    "frenet_collision_enabled": True,
+    "frenet_lane_damping": 1.0,
+    "frenet_max_iterations": 4,
 }
 
 

@@ -502,3 +502,27 @@ byte-identical S34 path.
 **What it demonstrates:** The K=1 vs K=6/K=18 evaluation is a measured
 null (0.600 both, identical L2, no mode hop); selection is safe and
 deterministic, but it does not rescue the warm give-up scenes.
+
+---
+
+## 21. S36 fact cache, lane abort, Frenet, windows
+
+**Commands:**
+
+```powershell
+python -m pytest tests/test_checker_edges.py -k fact_cache
+python -m pytest tests/test_constraint_emission.py -k lane_change
+python -m pytest tests/test_corrector.py -k lane_change_abort
+python -m pytest tests/test_lane_index.py -k frenet
+python -m pytest tests/test_evaluation.py -k cluster
+python -m pytest tests/test_data_loader.py -k window
+python experiments/fact_cache_s36.py
+python experiments/lane_change_abort_s36.py
+python experiments/frenet_repair_s36.py
+python experiments/windowed_eval_s36.py
+```
+
+**What it demonstrates:** Exact split-fact parity (cache remains
+opt-in), the gated lane-change corridor/strategy, Frenet round-trips
+and default-on repair, and 80-window cluster-aware evaluation. The
+measured ledgers are `*_s36.md/json`.

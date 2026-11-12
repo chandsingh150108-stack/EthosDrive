@@ -47,7 +47,11 @@ unsafe scenes and 0/8 were safe. S35 trace-driven convergence damping
 cuts warm replay real checks from 257 to 172 and mean corrector latency
 by 24\% at fixed-rate parity (frozen 0.375, warm 0.600, A4 false-fix
 1.00); multimodal K=6 and K=18 shielding are measured nulls (0.600
-both, no mode hop), so the single-mode path remains the default. In a
+both, no mode hop), so the single-mode path remains the default. S36
+curvilinear Frenet repair raises the warm fixed rate to 0.700
+(20-context checks 241 $\to$ 116; A4 false-fix 1.00), while an
+eighty-window 3\,s strided evaluation tightens the fix-rate interval
+to 0.838 [0.750, 0.912] (scene-clustered [0.725, 0.938]). In a
 45-run multi-seed CARLA matrix
 (seeds 1--3, 5 scenarios $\times$ 3 engines) the QP shield had zero
 collisions (0/15) while the unshielded arms collided in 6/15 and the
@@ -549,6 +553,33 @@ K=18 cross-command diagnostic also stays at 0.600 (L2 9.95\,m). K=1
 therefore remains the default; the selector is retained for future
 domain retraining.
 
+\textbf{S36: cache, abort, Frenet, windows.} The fact split is
+40/40 parity-exact but timing-negative ($-5.0\%$ build, $-3.2\%$
+check), so it stays opt-in. The lane-change abort leaves Warm 4
+unfixed and raises checks $12.1\to15.2$; it stays off. Frenet repair
+(origin-lane polyline, $(s,d)$ transforms, 4-iteration / 2-round
+budget) raises the 20-context fixed count $11\to12$ (Warm 0) and cuts
+real checks $241\to116$ (mean $1092\to534$\,ms heuristic,
+$1253\to672$\,ms QP); Warm 6/7 stay fixed after the Cartesian
+fallback, and A4 false-fix is 1.00. A strided 3\,s, 80-window
+evaluation tightens the interval (Table~\ref{tab:windows}).
+
+\begin{table}[h]
+\centering
+\caption{S36 strided windows (80 anchors, 8/scene, 3\,s). Window CIs
+treat windows as independent; scene-clustered CIs resample whole
+scenes and are the inferential unit.}
+\begin{tabular}{lcccc}
+\toprule
+Engine & Fixed [window CI] & Cluster CI & L2 m & ms \\
+\midrule
+heuristic & 0.838 [0.750, 0.912] & [0.725, 0.938] & 9.05 & 560 \\
+QP & 0.850 [0.762, 0.925] & [0.738, 0.950] & 9.05 & 588 \\
+\bottomrule
+\end{tabular}
+\label{tab:windows}
+\end{table}
+
 \textbf{Opt-in rule activation.} A geometry-proxy road-type/speed-limit
 inference and a stop-behavior red-light inference are available but
 default off. In the warm replay inferred arm, GT-safe drops from 0.30
@@ -708,6 +739,7 @@ horizon-joint bound reasoning for moving-threat scenes.
 
 \bibliographystyle{plain}
 \begin{thebibliography}{99}
+\small
 
 \bibitem{sparsedrive} W.~Sun, X.~Lin, Y.~Shi, C.~Zhang, H.~Wu,
 S.~Zheng. SparseDrive: End-to-End Autonomous Driving via Sparse Scene

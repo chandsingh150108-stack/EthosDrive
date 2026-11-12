@@ -61,3 +61,14 @@ damping_two_cycle_enabled: false
 damping_accel_enabled: true
 damping_noop_guard_enabled: true
 damping_progress_cap_enabled: true
+# S36 Phase 2: origin-lane abort for unsafe_lane_change_gap /
+# illegal_lane_change (default off; flips only on measured parity).
+lane_change_abort_enabled: false
+# S36 Phase 3: curvilinear (s, d) repair. Default on after the
+# 20-context parity gate; False reproduces S35.
+frenet_repair_enabled: true
+frenet_lane_enabled: true
+frenet_longitudinal_enabled: true
+frenet_collision_enabled: true
+frenet_lane_damping: 1.0
+frenet_max_iterations: 4

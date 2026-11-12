@@ -301,7 +301,8 @@ schema is superseded by this + `asp_traffic_rules.md`.
   The reference mirrors the S34 values (`group_cap: 40`,
   `early_gate_enabled: true`, `off_road_ratio: 1.0`,
   `nav_cmd: [1, 0, 0]`) plus S35 damping (`convergence_damping_enabled:
-  true`, `top_k: 1`) but is not a contract.
+  true`, `top_k: 1`) and S36 Frenet (`frenet_repair_enabled:
+  true`, `frenet_max_iterations: 4`) but is not a contract.
 
 ## Convergence damping (S35, default ON)
 
@@ -347,3 +348,44 @@ schema is superseded by this + `asp_traffic_rules.md`.
   max_repair_modes=2)`; `top_k=1` is byte-identical to S34. K=6/K=18
   measured null (`experiments/multimodal_shielding_s35.md`); default
   stays K=1.
+
+## S36 fact cache (opt-in)
+
+- `TrajectoryChecker(fact_cache_enabled=False)` is the default. When on,
+  invariant map/agent/context facts are cached by content (map/agent D7
+  keys + small context payload) and ego-delta facts are rebuilt per
+  check. `extras` is re-emitted in the delta layer; the culled agent
+  set remains ego-dependent. The 40-context fact-text/verdict/constraint
+  parity is exact; build/check timing regressed (-5.0% / -3.2%), so
+  the default stays False.
+
+## S36 lane-change abort (opt-in)
+
+- `lane_change_abort_enabled=False` default. When on, the checker emits
+  `lane_change_abort_enabled.`; `lane_discipline.lp` adds the guarded
+  origin-lane `constraint_y_bounds`/`constraint_lane_center` and
+  `x/y_bounds_range` atoms. The corrector maps `unsafe_lane_change_gap`
+  and `illegal_lane_change` to the origin-lane abort strategy. Measured
+  null on Warm 4; flag stays off.
+
+## S36 Frenet repair (default ON)
+
+- `LaneIndex` builds ordered per-lane polylines and exposes
+  `nearest_centerline_point`, `cartesian_to_frenet`,
+  `frenet_to_cartesian`, and `reference_polyline`. `s` is arc length,
+  `d` is signed left-normal offset.
+- `frenet_repair_enabled=True`; heuristic longitudinal/lane/collision
+  strategies use (s,d), with a 4-iteration budget before Cartesian
+  fallback. QP post-projects solved candidates for the first 2 rounds.
+  Sub-switches `frenet_lane_enabled`, `frenet_longitudinal_enabled`,
+  `frenet_collision_enabled`, `frenet_lane_damping`,
+  `frenet_max_iterations`; False restores S35.
+
+## S36 strided windows
+
+- `NuScenesLoader.get_scene_tokens/get_sample_at/get_scene_frames_at/
+  get_trajectory_window/get_tracked_agents_window/get_map_data_at/
+  get_scene_windows/get_window_context`. A window is a 4-point / 3 s
+  checker grid at an anchor with 4 history and 6 future keyframes at
+  2 Hz. Default single-anchor path is unchanged. `cluster_bootstrap_ci`
+  resamples whole scenes; do not treat windows as independent.

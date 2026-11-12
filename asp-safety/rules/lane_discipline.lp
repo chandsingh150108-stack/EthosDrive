@@ -93,6 +93,36 @@ constraint_lane_center(ego, T, Y1) :-
 constraint_v_max(ego, T, 500) :-
     changes_lane(ego, T, L1, L2),
     dist2(ego, V, T2, D), V != ego, T2 == T + 1, D < 250000.
+% S36 opt-in origin-lane abort corridor: pull back to the lane ego is
+% leaving rather than entering the occupied target lane. Guarded by a
+% checker-emitted flag so the default S35 behavior is unchanged.
+constraint_y_bounds(ego, T, Y1-W/2, Y1+W/2) :-
+    lane_change_abort_enabled,
+    violation(unsafe_lane_change_gap, ego, T),
+    changes_lane(ego, T, L1, L2),
+    lane(L1, X1, Y1, X2, Y2), Y1 == Y2, lane_width(L1, W).
+constraint_lane_center(ego, T, Y1) :-
+    lane_change_abort_enabled,
+    violation(unsafe_lane_change_gap, ego, T),
+    changes_lane(ego, T, L1, L2),
+    lane(L1, X1, Y1, X2, Y2), Y1 == Y2.
+constraint_y_bounds_range(ego, T, T + 1, Y1-W/2, Y1+W/2) :-
+    lane_change_abort_enabled,
+    violation(unsafe_lane_change_gap, ego, T),
+    changes_lane(ego, T, L1, L2),
+    lane(L1, X1, Y1, X2, Y2), Y1 == Y2, lane_width(L1, W),
+    time(T), T < 5.
+constraint_x_bounds(ego, T, X1-W/2, X1+W/2) :-
+    lane_change_abort_enabled,
+    violation(unsafe_lane_change_gap, ego, T),
+    changes_lane(ego, T, L1, L2),
+    lane(L1, X1, Y1, X2, Y2), X1 == X2, lane_width(L1, W).
+constraint_x_bounds_range(ego, T, T + 1, X1-W/2, X1+W/2) :-
+    lane_change_abort_enabled,
+    violation(unsafe_lane_change_gap, ego, T),
+    changes_lane(ego, T, L1, L2),
+    lane(L1, X1, Y1, X2, Y2), X1 == X2, lane_width(L1, W),
+    time(T), T < 5.
 % R2.3 wrong_way / R2.4 restricted_lane / R2.5 departure warning: NO
 % constraint emitted (documented exemption). Wrong-way demands stop /
 % takeover, not a corridor nudge; restricted lanes need a re-route the

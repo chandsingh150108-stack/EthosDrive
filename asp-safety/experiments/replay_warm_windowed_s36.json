@@ -1,0 +1,2420 @@
+{
+  "engines": {
+    "heuristic": {
+      "n_windows": 80,
+      "n_scenes": 10,
+      "fixed_windows": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        5,
+        5,
+        5,
+        5,
+        5,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        8,
+        8,
+        8,
+        8,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+      ],
+      "fix_rate": 0.8375,
+      "fix_rate_ci": {
+        "point": 0.8375,
+        "lo": 0.75,
+        "hi": 0.9125,
+        "n": 80,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "fix_rate_cluster_ci": {
+        "point": 0.8375,
+        "lo": 0.725,
+        "hi": 0.9375,
+        "n": 80,
+        "n_clusters": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "l2_mean": 9.053303638878091,
+      "l2_ci": {
+        "point": 9.053303638878091,
+        "lo": 7.7009031132206855,
+        "hi": 10.4916322824436,
+        "n": 80,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "l2_cluster_ci": {
+        "point": 9.053303638878091,
+        "lo": 5.611701009869978,
+        "hi": 12.896323374711288,
+        "n": 80,
+        "n_clusters": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "ms_mean": 559.8787024995545,
+      "ms_ci": {
+        "point": 559.8787024995545,
+        "lo": 322.97666212347394,
+        "hi": 863.082355594615,
+        "n": 80,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "ms_cluster_ci": {
+        "point": 559.8787024995545,
+        "lo": 262.83948228194276,
+        "hi": 964.3273758395661,
+        "n": 80,
+        "n_clusters": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "rows": [
+        {
+          "scene_idx": 0,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.776031839623585,
+          "ms": 323.1590000214055,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "0:4"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 9.003749150786371,
+          "ms": 185.4396999697201,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "0:8"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 8.132360358533026,
+          "ms": 381.0333000146784,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "0:12"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.872615219748973,
+          "ms": 216.72299999045208,
+          "residual": [
+            "lane_keeping",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "0:16"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 6.183462951936214,
+          "ms": 7142.912800016347,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "0:20"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 5.4271420403815185,
+          "ms": 341.4559999946505,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "0:24"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 3.7106011512755157,
+          "ms": 170.10380001738667,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "0:28"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 4.1547196569441,
+          "ms": 302.18300002161413,
+          "residual": [
+            "lane_keeping",
+            "sidewalk_encroachment"
+          ],
+          "error": null,
+          "window": "0:32"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.149931321913298,
+          "ms": 156.03120002197102,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:4"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.712565247575462,
+          "ms": 234.09199999878183,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:8"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 4.835242286152941,
+          "ms": 193.57850000960752,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:12"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 3.354941262523588,
+          "ms": 188.5294999810867,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "window": "1:16"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 5.409309083553847,
+          "ms": 192.4338999669999,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "window": "1:20"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 7.8743347649936455,
+          "ms": 238.3010999765247,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:24"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 9.955689518453283,
+          "ms": 270.5695000477135,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:28"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.868286511898294,
+          "ms": 243.1619999697432,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:32"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 4,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 3.212641797477431,
+          "ms": 77.34979997621849,
+          "residual": [],
+          "error": null,
+          "window": "2:4"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.933795295947497,
+          "ms": 314.15769999148324,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "2:8"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 12,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.003918477424452,
+          "ms": 76.39689999632537,
+          "residual": [],
+          "error": null,
+          "window": "2:12"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 16,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.1213158426261014,
+          "ms": 140.20159997744486,
+          "residual": [],
+          "error": null,
+          "window": "2:16"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 20,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.1266609579348206,
+          "ms": 78.27800000086427,
+          "residual": [],
+          "error": null,
+          "window": "2:20"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.0179107843846684,
+          "ms": 404.6721999766305,
+          "residual": [
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "2:24"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 1.99590270967443,
+          "ms": 401.1891999980435,
+          "residual": [
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "2:28"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.0612400072895714,
+          "ms": 389.7694000042975,
+          "residual": [
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "2:32"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.996187118262224,
+          "ms": 145.26300004217774,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:4"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.960907313482831,
+          "ms": 137.7461000229232,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:8"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.106193510385825,
+          "ms": 146.93310001166537,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:12"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.897788559986616,
+          "ms": 191.58769998466596,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:16"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 9.704840397104798,
+          "ms": 369.1308000124991,
+          "residual": [
+            "longitudinal_clearance",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:20"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.565419850947695,
+          "ms": 232.97059995820746,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:24"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.932020242430333,
+          "ms": 225.63120000995696,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:28"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 32,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 13.088144827991028,
+          "ms": 62.83730000723153,
+          "residual": [],
+          "error": null,
+          "window": "3:32"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 5.874803250212555,
+          "ms": 200.2343999920413,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "4:4"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 4.253625692044636,
+          "ms": 181.4128999831155,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "4:8"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 3.0082439529613945,
+          "ms": 413.07700000470504,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "4:12"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 3.3136932080987176,
+          "ms": 295.5882999813184,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "4:16"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 20,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.0541948573918987,
+          "ms": 50.99670001072809,
+          "residual": [],
+          "error": null,
+          "window": "4:20"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 24,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.0234274930763307,
+          "ms": 51.01729999296367,
+          "residual": [],
+          "error": null,
+          "window": "4:24"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 28,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 1.9575273221970666,
+          "ms": 50.1327000092715,
+          "residual": [],
+          "error": null,
+          "window": "4:28"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 1.9805541450369901,
+          "ms": 306.74019997240975,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "lateral_clearance",
+            "longitudinal_clearance",
+            "uncontrolled_priority",
+            "unsafe_lane_change_gap"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "4:32"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.995127152857606,
+          "ms": 262.4451000010595,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "5:4"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 17.48522840731345,
+          "ms": 1021.5723000001162,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "5:8"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.847193599566282,
+          "ms": 175.62190000899136,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "5:12"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.667952830898045,
+          "ms": 147.18090003589168,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "5:16"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 18.2437551433716,
+          "ms": 748.5858000000007,
+          "residual": [
+            "cut_in",
+            "lane_keeping"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "5:20"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.712952125590853,
+          "ms": 299.52589998720214,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "5:24"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 18.061268297500995,
+          "ms": 584.0350000071339,
+          "residual": [
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "5:28"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 18.51654536824267,
+          "ms": 382.1894000284374,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "5:32"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.665289293187795,
+          "ms": 271.63000003201887,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:4"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.816653896172699,
+          "ms": 322.4517999915406,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:8"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.899034726398357,
+          "ms": 132.92810000712052,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "6:12"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 7.435913578493054,
+          "ms": 203.34000000730157,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:16"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 7.6444817915601915,
+          "ms": 335.74239996960387,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance"
+          ],
+          "error": null,
+          "window": "6:20"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 8.5443716282599,
+          "ms": 372.7599999983795,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:24"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 8.962870099089326,
+          "ms": 159.73710000980645,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:28"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.581897328446923,
+          "ms": 250.09670003782958,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:32"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 16.303933588062968,
+          "ms": 246.8957999954,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:4"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 18.069896006193485,
+          "ms": 187.22330004675314,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:8"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 19.172489693768455,
+          "ms": 259.1567999916151,
+          "residual": [
+            "lane_keeping",
+            "sidewalk_encroachment"
+          ],
+          "error": null,
+          "window": "7:12"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 19.792953416905107,
+          "ms": 176.99659999925643,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:16"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 21.095579579003868,
+          "ms": 1786.7937000119127,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "7:20"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 22.36877496339296,
+          "ms": 1422.477499989327,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "7:24"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 23.060987679092133,
+          "ms": 217.22570003475994,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:28"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 22.87834401295646,
+          "ms": 278.59279996482655,
+          "residual": [
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "7:32"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 4.93490846134805,
+          "ms": 3358.4366000141017,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance",
+            "sidewalk_encroachment"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "8:4"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 4.1990278316319065,
+          "ms": 6374.360299960244,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "longitudinal_clearance",
+            "sidewalk_encroachment"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "8:8"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 4.151502583829725,
+          "ms": 5610.2144999895245,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "8:12"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.147077691853472,
+          "ms": 166.13039997173473,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "8:16"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.005625450652108,
+          "ms": 315.9387999912724,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "8:20"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 13.741767928740089,
+          "ms": 314.5896999631077,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "8:24"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 15.319936284293144,
+          "ms": 487.6098000095226,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "8:28"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 17.54731964783484,
+          "ms": 141.50440000230446,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance",
+            "longitudinal_clearance",
+            "unsafe_lane_change_gap"
+          ],
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "window": "8:32"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 4,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 4.06259904839694,
+          "ms": 72.04559998353943,
+          "residual": [],
+          "error": null,
+          "window": "9:4"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 8,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.300410627550373,
+          "ms": 67.1287999721244,
+          "residual": [],
+          "error": null,
+          "window": "9:8"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.4641431044108257,
+          "ms": 863.4964000084437,
+          "residual": [
+            "cut_in"
+          ],
+          "error": null,
+          "window": "9:12"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.338382311932687,
+          "ms": 767.6281000021845,
+          "residual": [
+            "cut_in"
+          ],
+          "error": null,
+          "window": "9:16"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 20,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.4800527883339543,
+          "ms": 68.36579996161163,
+          "residual": [],
+          "error": null,
+          "window": "9:20"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 24,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 1.2123485062366202,
+          "ms": 74.76460002362728,
+          "residual": [],
+          "error": null,
+          "window": "9:24"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 28,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 1.4298858135062695,
+          "ms": 63.472900015767664,
+          "residual": [],
+          "error": null,
+          "window": "9:28"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 32,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.493868842707589,
+          "ms": 76.38250000309199,
+          "residual": [],
+          "error": null,
+          "window": "9:32"
+        }
+      ]
+    },
+    "qp": {
+      "n_windows": 80,
+      "n_scenes": 10,
+      "fixed_windows": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        5,
+        5,
+        5,
+        5,
+        5,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        6,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        7,
+        8,
+        8,
+        8,
+        8,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9,
+        9
+      ],
+      "fix_rate": 0.85,
+      "fix_rate_ci": {
+        "point": 0.85,
+        "lo": 0.7625,
+        "hi": 0.925,
+        "n": 80,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "fix_rate_cluster_ci": {
+        "point": 0.85,
+        "lo": 0.7375,
+        "hi": 0.95,
+        "n": 80,
+        "n_clusters": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "l2_mean": 9.053303638878091,
+      "l2_ci": {
+        "point": 9.053303638878091,
+        "lo": 7.7009031132206855,
+        "hi": 10.4916322824436,
+        "n": 80,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "l2_cluster_ci": {
+        "point": 9.053303638878091,
+        "lo": 5.611701009869978,
+        "hi": 12.896323374711288,
+        "n": 80,
+        "n_clusters": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "ms_mean": 587.5755749999371,
+      "ms_ci": {
+        "point": 587.5755749999371,
+        "lo": 337.6127311550772,
+        "hi": 900.8202000305207,
+        "n": 80,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "ms_cluster_ci": {
+        "point": 587.5755749999371,
+        "lo": 283.933314718397,
+        "hi": 1009.4888078151229,
+        "n": 80,
+        "n_clusters": 10,
+        "n_boot": 10000,
+        "alpha": 0.05
+      },
+      "rows": [
+        {
+          "scene_idx": 0,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.776031839623585,
+          "ms": 189.85510000493377,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "0:4"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 9.003749150786371,
+          "ms": 198.2057000277564,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "0:8"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 8.132360358533026,
+          "ms": 273.5840000095777,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "0:12"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.872615219748973,
+          "ms": 313.2674999651499,
+          "residual": [
+            "lane_keeping",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "0:16"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 6.183462951936214,
+          "ms": 7219.147199997678,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "0:20"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 5.4271420403815185,
+          "ms": 687.9093999741599,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "0:24"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 3.7106011512755157,
+          "ms": 201.12530002370477,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "0:28"
+        },
+        {
+          "scene_idx": 0,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 4.1547196569441,
+          "ms": 300.15790002653375,
+          "residual": [
+            "lane_keeping",
+            "sidewalk_encroachment"
+          ],
+          "error": null,
+          "window": "0:32"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.149931321913298,
+          "ms": 153.15989998634905,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:4"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.712565247575462,
+          "ms": 172.82959999283776,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:8"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 4.835242286152941,
+          "ms": 198.915799963288,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:12"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 3.354941262523588,
+          "ms": 194.02339996304363,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "window": "1:16"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 5.409309083553847,
+          "ms": 224.0367999766022,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "window": "1:20"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 7.8743347649936455,
+          "ms": 350.44100001687184,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:24"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 9.955689518453283,
+          "ms": 288.21699996478856,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:28"
+        },
+        {
+          "scene_idx": 1,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.868286511898294,
+          "ms": 241.25409999396652,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "1:32"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 4,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 3.212641797477431,
+          "ms": 80.960999999661,
+          "residual": [],
+          "error": null,
+          "window": "2:4"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.933795295947497,
+          "ms": 420.9897000109777,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "2:8"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 12,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.003918477424452,
+          "ms": 70.42639999417588,
+          "residual": [],
+          "error": null,
+          "window": "2:12"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 16,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.1213158426261014,
+          "ms": 81.85780001804233,
+          "residual": [],
+          "error": null,
+          "window": "2:16"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 20,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.1266609579348206,
+          "ms": 75.18589997198433,
+          "residual": [],
+          "error": null,
+          "window": "2:20"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.0179107843846684,
+          "ms": 323.6543999519199,
+          "residual": [
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "2:24"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 1.99590270967443,
+          "ms": 721.3737999554724,
+          "residual": [
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "2:28"
+        },
+        {
+          "scene_idx": 2,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.0612400072895714,
+          "ms": 746.9588000094518,
+          "residual": [
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "2:32"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.996187118262224,
+          "ms": 146.95429999846965,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:4"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.960907313482831,
+          "ms": 134.73350001731887,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:8"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.106193510385825,
+          "ms": 124.15089999558404,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:12"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.897788559986616,
+          "ms": 204.41559999017045,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:16"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 9.704840397104798,
+          "ms": 193.63829999929294,
+          "residual": [
+            "longitudinal_clearance",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:20"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 11.565419850947695,
+          "ms": 191.83949998114258,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:24"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.932020242430333,
+          "ms": 238.27450000680983,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "3:28"
+        },
+        {
+          "scene_idx": 3,
+          "sample_idx": 32,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 13.088144827991028,
+          "ms": 63.964499975554645,
+          "residual": [],
+          "error": null,
+          "window": "3:32"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 5.874803250212555,
+          "ms": 162.53080003662035,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "4:4"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 4.253625692044636,
+          "ms": 143.56619998579845,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "4:8"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 3.0082439529613945,
+          "ms": 684.8970000282861,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "4:12"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 3.3136932080987176,
+          "ms": 544.0889000310563,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "4:16"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 20,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.0541948573918987,
+          "ms": 50.62609998276457,
+          "residual": [],
+          "error": null,
+          "window": "4:20"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 24,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.0234274930763307,
+          "ms": 51.819799991790205,
+          "residual": [],
+          "error": null,
+          "window": "4:24"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 28,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 1.9575273221970666,
+          "ms": 59.899199986830354,
+          "residual": [],
+          "error": null,
+          "window": "4:28"
+        },
+        {
+          "scene_idx": 4,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 1.9805541450369901,
+          "ms": 492.6060000434518,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "lateral_clearance",
+            "longitudinal_clearance",
+            "uncontrolled_priority",
+            "unsafe_lane_change_gap"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "4:32"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.995127152857606,
+          "ms": 148.74229999259114,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "5:4"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 17.48522840731345,
+          "ms": 1288.1630000192672,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "5:8"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.847193599566282,
+          "ms": 166.11390002071857,
+          "residual": [
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "5:12"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.667952830898045,
+          "ms": 157.04130002995953,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "5:16"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 18.2437551433716,
+          "ms": 945.1062000007369,
+          "residual": [
+            "cut_in",
+            "lane_keeping"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "5:20"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 17.712952125590853,
+          "ms": 197.88500003051013,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "5:24"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 18.061268297500995,
+          "ms": 844.4360999856144,
+          "residual": [
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "5:28"
+        },
+        {
+          "scene_idx": 5,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 18.51654536824267,
+          "ms": 191.79030001396313,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "5:32"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.665289293187795,
+          "ms": 164.8194000008516,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:4"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.816653896172699,
+          "ms": 256.58829999156296,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:8"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.899034726398357,
+          "ms": 161.7728999699466,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "error": null,
+          "window": "6:12"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 7.435913578493054,
+          "ms": 128.30900005064905,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:16"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 7.6444817915601915,
+          "ms": 620.1892999815755,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance"
+          ],
+          "error": null,
+          "window": "6:20"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 8.5443716282599,
+          "ms": 202.6958999922499,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:24"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 8.962870099089326,
+          "ms": 136.91240001935512,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:28"
+        },
+        {
+          "scene_idx": 6,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 6.581897328446923,
+          "ms": 175.51720002666116,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "6:32"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 16.303933588062968,
+          "ms": 373.6566999577917,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:4"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 18.069896006193485,
+          "ms": 181.28770001931116,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:8"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 19.172489693768455,
+          "ms": 195.16609999118373,
+          "residual": [
+            "lane_keeping",
+            "sidewalk_encroachment"
+          ],
+          "error": null,
+          "window": "7:12"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 19.792953416905107,
+          "ms": 180.6226999615319,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:16"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 21.095579579003868,
+          "ms": 2097.397200006526,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "7:20"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 22.36877496339296,
+          "ms": 204.8435999895446,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "7:24"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 23.060987679092133,
+          "ms": 246.1702000000514,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "7:28"
+        },
+        {
+          "scene_idx": 7,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 22.87834401295646,
+          "ms": 282.3610000195913,
+          "residual": [
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "error": null,
+          "window": "7:32"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 4,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 4.93490846134805,
+          "ms": 3628.7800000282004,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance",
+            "sidewalk_encroachment"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "8:4"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 8,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 4.1990278316319065,
+          "ms": 6765.162799973041,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "longitudinal_clearance",
+            "sidewalk_encroachment"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "8:8"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 4.151502583829725,
+          "ms": 5837.472799990792,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "error": "Failed to correct trajectory after 100 iterations",
+          "window": "8:12"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 10.147077691853472,
+          "ms": 168.6033000005409,
+          "residual": [
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "8:16"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 20,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 12.005625450652108,
+          "ms": 626.7473000334576,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "8:20"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 24,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 13.741767928740089,
+          "ms": 246.55719997826964,
+          "residual": [
+            "lane_keeping",
+            "longitudinal_clearance"
+          ],
+          "error": null,
+          "window": "8:24"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 28,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 15.319936284293144,
+          "ms": 297.09340003319085,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "error": null,
+          "window": "8:28"
+        },
+        {
+          "scene_idx": 8,
+          "sample_idx": 32,
+          "pred_safe": false,
+          "fixed": false,
+          "l2": 17.54731964783484,
+          "ms": 155.72090004570782,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance",
+            "longitudinal_clearance",
+            "unsafe_lane_change_gap"
+          ],
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "window": "8:32"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 4,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 4.06259904839694,
+          "ms": 74.39560000784695,
+          "residual": [],
+          "error": null,
+          "window": "9:4"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 8,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.300410627550373,
+          "ms": 113.02240000804886,
+          "residual": [],
+          "error": null,
+          "window": "9:8"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 12,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.4641431044108257,
+          "ms": 1028.225400019437,
+          "residual": [
+            "cut_in"
+          ],
+          "error": null,
+          "window": "9:12"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 16,
+          "pred_safe": false,
+          "fixed": true,
+          "l2": 2.338382311932687,
+          "ms": 1015.4181999969296,
+          "residual": [
+            "cut_in"
+          ],
+          "error": null,
+          "window": "9:16"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 20,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.4800527883339543,
+          "ms": 72.52029998926446,
+          "residual": [],
+          "error": null,
+          "window": "9:20"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 24,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 1.2123485062366202,
+          "ms": 66.73570000566542,
+          "residual": [],
+          "error": null,
+          "window": "9:24"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 28,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 1.4298858135062695,
+          "ms": 82.00529997702688,
+          "residual": [],
+          "error": null,
+          "window": "9:28"
+        },
+        {
+          "scene_idx": 9,
+          "sample_idx": 32,
+          "pred_safe": true,
+          "fixed": true,
+          "l2": 2.493868842707589,
+          "ms": 64.4550999859348,
+          "residual": [],
+          "error": null,
+          "window": "9:32"
+        }
+      ]
+    }
+  },
+  "paired": {
+    "mcnemar": {
+      "b01": 1,
+      "b10": 0,
+      "n_discordant": 1,
+      "p_value": 1.0
+    },
+    "paired_diff": {
+      "point": -0.0125,
+      "lo": -0.0375,
+      "hi": 0.0,
+      "n": 80,
+      "n_clusters": 10,
+      "n_boot": 10000,
+      "alpha": 0.05,
+      "mean_a": 0.8375,
+      "mean_b": 0.85
+    }
+  }
+}

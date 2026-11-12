@@ -66,6 +66,9 @@ class LaneIndex:
         self.half = np.asarray(half, dtype=np.float64)
         self.width = np.asarray(width, dtype=np.float64)
         self.lane_ids = lane_ids
+        self.polylines: Dict[str, np.ndarray] = self._build_polylines(
+            lanes, widths
+        )
         self.key = self.content_key(map_data)
 
     @property
@@ -91,6 +94,114 @@ class LaneIndex:
                     except (KeyError, TypeError, ValueError):
                         digest.update(b"none")
         return digest.hexdigest()
+
+    @staticmethod
+    def _build_polylines(lanes: Dict, widths: Dict) -> Dict[str, np.ndarray]:
+        """Build ordered per-lane centerline polylines (S36)."""
+        polylines: Dict[str, np.ndarray] = {}
+        for lid, segments in lanes.items():
+            try:
+                float(widths[lid])
+            except (KeyError, TypeError, ValueError):
+                continue
+            points: List[Tuple[float, float]] = []
+            for seg in segments or []:
+                try:
+                    x1, y1 = float(seg["x1"]), float(seg["y1"])
+                    x2, y2 = float(seg["x2"]), float(seg["y2"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if not np.all(np.isfinite([x1, y1, x2, y2])):
+                    continue
+                if not points:
+                    points.append((x1, y1))
+                elif np.hypot(points[-1][0] - x1, points[-1][1] - y1) > 1e-3:
+                    points.append((x1, y1))
+                points.append((x2, y2))
+            if len(points) >= 2:
+                polylines[str(lid)] = np.asarray(points, dtype=np.float64)
+        return polylines
+
+    def polyline_for(self, lane_id: str) -> Optional[np.ndarray]:
+        """Return the ordered centerline polyline for a lane id."""
+        return self.polylines.get(str(lane_id))
+
+    def reference_polyline(self, point) -> Optional[Tuple[str, np.ndarray]]:
+        """Nearest lane at `point` and its ordered polyline."""
+        nearest = self.nearest_centerline_point(point)
+        if nearest is None:
+            return None
+        lane_id = nearest[4]
+        polyline = self.polyline_for(lane_id)
+        if polyline is None or len(polyline) < 2:
+            return None
+        return lane_id, polyline
+
+    @staticmethod
+    def cartesian_to_frenet(
+        points, polyline
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Project ego-frame points onto a polyline (s, d, tangent)."""
+        pts = np.asarray(points, dtype=np.float64)
+        line = np.asarray(polyline, dtype=np.float64)
+        if pts.ndim != 2 or pts.shape[1] != 2 or len(line) < 2:
+            raise ValueError("points must be (N, 2) and polyline (M>=2, 2)")
+        dx = line[1:, 0] - line[:-1, 0]
+        dy = line[1:, 1] - line[:-1, 1]
+        seg_len = np.hypot(dx, dy)
+        seg_len2 = seg_len * seg_len
+        safe = seg_len2 > 1e-12
+        cum = np.concatenate([[0.0], np.cumsum(seg_len)])
+        s_out = np.zeros(len(pts), dtype=np.float64)
+        d_out = np.zeros(len(pts), dtype=np.float64)
+        theta = np.zeros(len(pts), dtype=np.float64)
+        for k, (px, py) in enumerate(pts):
+            relx = px - line[:-1, 0]
+            rely = py - line[:-1, 1]
+            with np.errstate(invalid="ignore", divide="ignore"):
+                t = np.where(
+                    safe, (relx * dx + rely * dy) / np.where(safe, seg_len2, 1.0), 0.0
+                )
+            t = np.clip(t, 0.0, 1.0)
+            cx = line[:-1, 0] + t * dx
+            cy = line[:-1, 1] + t * dy
+            dist = np.hypot(px - cx, py - cy)
+            idx = int(np.argmin(dist))
+            s_out[k] = cum[idx] + t[idx] * seg_len[idx]
+            tx = dx[idx] / seg_len[idx] if safe[idx] else 1.0
+            ty = dy[idx] / seg_len[idx] if safe[idx] else 0.0
+            d_out[k] = tx * (py - cy[idx]) - ty * (px - cx[idx])
+            theta[k] = np.arctan2(ty, tx)
+        return s_out, d_out, theta
+
+    @staticmethod
+    def frenet_to_cartesian(s, d, polyline) -> np.ndarray:
+        """Map (s, d) coordinates back to ego-frame points."""
+        line = np.asarray(polyline, dtype=np.float64)
+        if len(line) < 2:
+            raise ValueError("polyline must have at least two points")
+        s_arr = np.atleast_1d(np.asarray(s, dtype=np.float64))
+        d_arr = np.atleast_1d(np.asarray(d, dtype=np.float64))
+        if s_arr.shape != d_arr.shape:
+            raise ValueError("s and d must have the same shape")
+        dx = line[1:, 0] - line[:-1, 0]
+        dy = line[1:, 1] - line[:-1, 1]
+        seg_len = np.hypot(dx, dy)
+        cum = np.concatenate([[0.0], np.cumsum(seg_len)])
+        total = cum[-1]
+        s_clip = np.clip(s_arr, 0.0, total)
+        out = np.zeros((len(s_clip), 2), dtype=np.float64)
+        for k, (sk, dk) in enumerate(zip(s_clip, d_arr)):
+            idx = int(np.searchsorted(cum, sk, side="right") - 1)
+            idx = min(max(idx, 0), len(seg_len) - 1)
+            denom = seg_len[idx] if seg_len[idx] > 1e-12 else 1.0
+            frac = (sk - cum[idx]) / denom
+            frac = min(max(frac, 0.0), 1.0)
+            tx = dx[idx] / denom
+            ty = dy[idx] / denom
+            out[k, 0] = line[idx, 0] + frac * dx[idx] - dk * ty
+            out[k, 1] = line[idx, 1] + frac * dy[idx] + dk * tx
+        return out
 
     def in_lane_facts(self, vehicle_id: str, trajectory) -> List[str]:
         """Return `in_lane_fact(vid,t,lid).` strings (loop semantics)."""
@@ -141,14 +252,23 @@ class LaneIndex:
         self, point
     ) -> Tuple[float, Optional[float]]:
         """Clamped point-to-segment distance and nearest lane width."""
-        if self.n_segments == 0:
+        nearest = self.nearest_centerline_point(point)
+        if nearest is None:
             return float("inf"), None
+        return nearest[2], nearest[3]
+
+    def nearest_centerline_point(
+        self, point
+    ) -> Optional[Tuple[float, float, float, float, str, float, float]]:
+        """Nearest centerline point, distance, width, lane id, tangent."""
+        if self.n_segments == 0:
+            return None
         try:
             px, py = float(point[0]), float(point[1])
         except (TypeError, ValueError, IndexError):
-            return float("inf"), None
+            return None
         if not (np.isfinite(px) and np.isfinite(py)):
-            return float("inf"), None
+            return None
         dx = self.x2 - self.x1
         dy = self.y2 - self.y1
         seg_len2 = dx * dx + dy * dy
@@ -165,4 +285,15 @@ class LaneIndex:
         cy = self.y1 + s * dy
         distances = np.hypot(px - cx, py - cy)
         idx = int(np.argmin(distances))
-        return float(distances[idx]), float(self.width[idx])
+        denom = float(seg_len2[idx]) if safe[idx] else 1.0
+        tx = float(dx[idx] / denom) if safe[idx] else 1.0
+        ty = float(dy[idx] / denom) if safe[idx] else 0.0
+        return (
+            float(cx[idx]),
+            float(cy[idx]),
+            float(distances[idx]),
+            float(self.width[idx]),
+            str(self.lane_ids[idx]),
+            tx,
+            ty,
+        )

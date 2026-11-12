@@ -1704,3 +1704,48 @@ New src/mode_selector.py (MultimodalShield):
   `--max-line-length=90` clean on `src tests experiments`.
 - No frozen artifact overwritten. New artifacts are `*_s35.*` plus the
   `warm_multimodal_s35.json` extraction.
+
+# S36 - Cache, Lane Abort, Frenet, and Strided Windows
+
+> Status: executed 2026-11-11 from `v1.1-s35` (`67b5e53`).
+> Phase 1 cache stays opt-in (neutral timing); Phase 2 lane abort
+> stays off (measured null); Phase 3 Frenet is default-on after the
+> 20-context parity gate; Phase 4 windows are a separate harness.
+
+## Phase 1 - ego-delta fact cache
+
+`fact_cache_enabled=False` by default. The split emits invariant
+map/agent/context facts through a content-keyed LRU and ego-delta
+facts per check. The 40-context fact-text/verdict/constraint parity is
+exact. `experiments/fact_cache_s36.json` measured build -2.0% and
+check +1.9%; the flag remains False.
+
+## Phase 2 - lane-change abort
+
+`lane_change_abort_enabled=False` by default. The strategy pulls the
+tail to the origin lane and the guarded ASP corridor emits
+`y_bounds`/`lane_center` plus `x/y_bounds_range`. Warm 4 is not
+rescued and checks rise; measured null in
+`experiments/lane_change_abort_s36.md`.
+
+## Phase 3 - Frenet repair
+
+`frenet_repair_enabled=True` by default; disabling reproduces S35.
+`LaneIndex` exposes ordered polylines and (s,d) transforms. Heuristic
+lane/longitudinal/collision steps and QP solved candidates project
+through the origin-lane corridor. Budget: 4 heuristic iterations
+(so Warm 7 falls back to Cartesian and keeps its fix), 2 QP rounds.
+Measured: fixed 11 -> 12, real checks 241 -> 116, mean ms
+1038 -> 509; A4 false-fix 1.00.
+
+## Phase 4 - strided windows
+
+`NuScenesLoader` window APIs + `cluster_bootstrap_ci`; 80 mini
+windows (8/scene, stride 4, 4-point/3 s). Heuristic fixed 0.838
+[0.750, 0.912] (cluster [0.725, 0.938]); QP 0.850 [0.762, 0.925]
+(cluster [0.738, 0.950]); L2 9.05 m. Artifacts under `*_s36.*`.
+
+## Verification
+
+181 pytest green; test_all 7/7; perf 2/2; flake8 clean; no frozen
+artifact overwritten.

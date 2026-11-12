@@ -13,8 +13,10 @@ from typing import List, Dict, Tuple, Optional
 # Import TrajectoryChecker
 try:
     from checker import TrajectoryChecker, SOLVER_TIMEOUT_RULE
+    from lane_index import LaneIndex
 except ImportError:
     from src.checker import TrajectoryChecker, SOLVER_TIMEOUT_RULE
+    from src.lane_index import LaneIndex
 
 
 class SolverTimeoutError(RuntimeError):
@@ -45,11 +47,6 @@ try:
     from constraint_optimizer import ConstraintOptimizer
 except ImportError:
     from src.constraint_optimizer import ConstraintOptimizer
-
-try:
-    from lane_index import LaneIndex
-except ImportError:
-    from src.lane_index import LaneIndex
 
 # S34 Phase 1 early-gate constants.
 _GATE_GROUPS = frozenset({"collision", "lane", "follow"})
@@ -919,6 +916,7 @@ class TrajectoryCorrector:
         # invariant across one correct() call by contract.
         memo: Dict[bytes, tuple] = {}
         self._memo_hits = 0
+        self._frenet_disabled = False
         self._damping_stats = {
             "joint_steps": 0,
             "conflict_damped": 0,
@@ -1078,6 +1076,11 @@ class TrajectoryCorrector:
             )
             if stalled:
                 break
+            frenet_budget = int(
+                self.params.get("frenet_max_iterations", 8)
+            )
+            if iteration >= frenet_budget:
+                self._frenet_disabled = True
 
             hist_start = len(step_history)
             trace_groups: Optional[List[Dict]] = [] if entry is not None else None
@@ -1445,6 +1448,15 @@ class TrajectoryCorrector:
         # late_signal, handled by the caller) so the fixpoint always
         # makes progress.
         group, method_name = strategy_for(rule)
+        if (
+            group == "unknown"
+            and self.params.get("lane_change_abort_enabled", False)
+            and rule in ("unsafe_lane_change_gap", "illegal_lane_change")
+        ):
+            group, method_name = (
+                "lane_change_abort",
+                "_correct_lane_change_abort",
+            )
 
         if group is None:
             # Advisory finding: report, do not touch the trajectory.
@@ -1556,6 +1568,13 @@ class TrajectoryCorrector:
             # Scale entire trajectory from the violation point onward
             base_x = trajectory[t - 1, 0]
             base_y = trajectory[t - 1, 1]
+            if self._frenet_active() and self.params.get(
+                "frenet_longitudinal_enabled", True
+            ):
+                if self._frenet_transform_tail(
+                    trajectory, t, kwargs, scale=scale
+                ):
+                    return trajectory, "frenet_velocity_scaled_to_limit"
             for t2 in range(t, len(trajectory)):
                 rel_x = trajectory[t2, 0] - base_x
                 rel_y = trajectory[t2, 1] - base_y
@@ -1576,8 +1595,121 @@ class TrajectoryCorrector:
         only the t-1 -> t entry segment changes.
         """
         shift = float(self.params["lateral_shift_m"])
+        if self._frenet_active() and self.params.get(
+            "frenet_collision_enabled", True
+        ):
+            if self._frenet_transform_tail(
+                trajectory, t, kwargs, d_shift=shift
+            ):
+                return trajectory, f"frenet_lateral_shift_{shift:g}m"
         trajectory[t:, 1] += shift
         return trajectory, f"lateral_shift_{shift:g}m"
+
+    def _frenet_reference(self, trajectory: np.ndarray, kwargs: Dict):
+        """Return the origin-lane polyline for Frenet repair (S36)."""
+        indexer = getattr(self.checker, "lane_index_for", None)
+        if not callable(indexer):
+            return None
+        try:
+            index = indexer(kwargs.get("map_data"))
+        except Exception:
+            return None
+        if index is None:
+            return None
+        try:
+            reference = index.reference_polyline(trajectory[0])
+        except (AttributeError, TypeError, ValueError):
+            return None
+        if reference is None:
+            return None
+        return reference[1]
+
+    def _frenet_active(self) -> bool:
+        """True while the opt-in Frenet budget is active (S36)."""
+        return bool(self.params.get("frenet_repair_enabled", False)) and not getattr(
+            self, "_frenet_disabled", False
+        )
+
+    def _frenet_transform_tail(
+        self,
+        trajectory: np.ndarray,
+        t: int,
+        kwargs: Dict,
+        scale: Optional[float] = None,
+        d_shift: Optional[float] = None,
+        project_d: bool = False,
+    ) -> bool:
+        """Apply a curvilinear tail transform; False when unavailable."""
+        polyline = self._frenet_reference(trajectory, kwargs)
+        if polyline is None:
+            return False
+        if t <= 0:
+            if project_d:
+                s, d0, _ = LaneIndex.cartesian_to_frenet(
+                    trajectory[0:1], polyline
+                )
+                damp = float(
+                    self.params.get("frenet_lane_damping", 1.0)
+                )
+                trajectory[0] = LaneIndex.frenet_to_cartesian(
+                    s, d0 * (1.0 - damp), polyline
+                )[0]
+                return True
+            return False
+        pts = trajectory[t:].copy()
+        s, d, _ = LaneIndex.cartesian_to_frenet(pts, polyline)
+        if scale is not None:
+            base_s, _, _ = LaneIndex.cartesian_to_frenet(
+                trajectory[t - 1:t], polyline
+            )
+            s = base_s[0] + (s - base_s[0]) * float(scale)
+        if d_shift is not None:
+            d = d + float(d_shift)
+        if project_d:
+            damp = float(self.params.get("frenet_lane_damping", 1.0))
+            d = d * (1.0 - damp)
+        trajectory[t:] = LaneIndex.frenet_to_cartesian(s, d, polyline)
+        return True
+
+    def _correct_lane_change_abort(
+        self, trajectory: np.ndarray, t: int, **kwargs
+    ) -> Tuple[np.ndarray, str]:
+        """Abort a lane change back toward the origin lane (S36).
+
+        The origin lane is the lane nearest ego at T=0. The whole tail
+        is shifted along the dominant lateral axis so the violation
+        timestep lands back on that centerline. Curved-lane handling is
+        Phase 3 (`frenet_repair_enabled`); this is the Cartesian
+        fallback used by the Phase 2 strategy.
+        """
+        if t <= 0:
+            return trajectory, "no_change"
+        map_data = kwargs.get("map_data") or {}
+        target = None
+        tangent = (1.0, 0.0)
+        indexer = getattr(self.checker, "lane_index_for", None)
+        if callable(indexer):
+            try:
+                index = indexer(map_data)
+            except Exception:
+                index = None
+            if index is not None:
+                nearest = index.nearest_centerline_point(trajectory[0])
+                if nearest is not None:
+                    target = (nearest[0], nearest[1])
+                    tangent = (nearest[5], nearest[6])
+        if target is None:
+            target = (
+                float(trajectory[0, 0]),
+                self._resolve_lane_center(trajectory, 0, **kwargs),
+            )
+        dx = float(target[0]) - float(trajectory[t, 0])
+        dy = float(target[1]) - float(trajectory[t, 1])
+        tx, ty = tangent
+        lateral = dx * (-ty) + dy * tx
+        trajectory[t:, 0] += lateral * (-ty)
+        trajectory[t:, 1] += lateral * tx
+        return trajectory, "abort_lane_change_to_origin_lane"
 
     def _correct_lane_keeping(
         self, trajectory: np.ndarray, t: int, **kwargs
@@ -1594,6 +1726,13 @@ class TrajectoryCorrector:
         Returns:
             Tuple of (corrected_trajectory, correction_type)
         """
+        if self._frenet_active() and self.params.get(
+            "frenet_lane_enabled", True
+        ):
+            if self._frenet_transform_tail(
+                trajectory, t, kwargs, project_d=True
+            ):
+                return trajectory, "frenet_project_to_lane_center"
         lane_center = self._resolve_lane_center(trajectory, t, **kwargs)
         if t == 0:
             # T=0 is the anchored ego pose; do not shift the whole plan
@@ -1623,6 +1762,13 @@ class TrajectoryCorrector:
             return trajectory, "no_change"
 
         scale = float(self.params["follow_scale"])
+        if self._frenet_active() and self.params.get(
+            "frenet_longitudinal_enabled", True
+        ):
+            if self._frenet_transform_tail(
+                trajectory, t, kwargs, scale=scale
+            ):
+                return trajectory, "frenet_velocity_reduction_30pct"
         base_x = trajectory[t - 1, 0]
         base_y = trajectory[t - 1, 1]
         for t2 in range(t, len(trajectory)):
@@ -1754,6 +1900,9 @@ class CorrectorQP:
         off_road_ratio: float = 1.0,
         boxed_in_tol_cm: float = 1.0,
         heuristic_params: Optional[Dict] = None,
+        frenet_repair_enabled: bool = True,
+        frenet_lane_damping: float = 1.0,
+        frenet_max_rounds: int = 2,
     ):
         """Initialize the QP corrector.
 
@@ -1798,6 +1947,11 @@ class CorrectorQP:
             heuristic_params: S35: params forwarded to the heuristic
                 fallback (e.g. convergence damping). Defaults to the
                 built-in TrajectoryCorrector defaults.
+            frenet_repair_enabled: S36: post-project solved candidates
+                onto the origin-lane Frenet corridor for the first
+                `frenet_max_rounds` rounds. Defaults off.
+            frenet_lane_damping: fraction of d removed (1.0 = center).
+            frenet_max_rounds: rounds that apply the Frenet projection.
 
         Raises:
             TypeError: If checker is not checker-like.
@@ -1827,6 +1981,11 @@ class CorrectorQP:
             "boxed_in_tol_cm": float(boxed_in_tol_cm),
         }
         self.heuristic_params = dict(heuristic_params or {})
+        self.frenet_repair_enabled = bool(frenet_repair_enabled) and bool(
+            revalidate
+        )
+        self.frenet_lane_damping = float(frenet_lane_damping)
+        self.frenet_max_rounds = max(1, int(frenet_max_rounds))
 
     @staticmethod
     def _filter_bounds(constraints: Dict[str, list], bounds: str) -> Dict[str, list]:
@@ -1849,6 +2008,32 @@ class CorrectorQP:
             },
         }[bounds]
         return {k: (v if k in keep else []) for k, v in constraints.items()}
+
+    def _frenet_project_candidate(self, trajectory, origin, kwargs):
+        """Project solved points to the origin-lane corridor (S36)."""
+        if not self.frenet_repair_enabled:
+            return trajectory
+        indexer = getattr(self.checker, "lane_index_for", None)
+        if not callable(indexer):
+            return trajectory
+        try:
+            index = indexer(kwargs.get("map_data"))
+        except Exception:
+            return trajectory
+        if index is None:
+            return trajectory
+        try:
+            reference = index.reference_polyline(origin[0])
+        except (AttributeError, TypeError, ValueError):
+            return trajectory
+        if reference is None:
+            return trajectory
+        polyline = reference[1]
+        corrected = np.array(trajectory, dtype=float, copy=True)
+        s, d, _ = LaneIndex.cartesian_to_frenet(corrected[1:], polyline)
+        d = d * (1.0 - self.frenet_lane_damping)
+        corrected[1:] = LaneIndex.frenet_to_cartesian(s, d, polyline)
+        return corrected
 
     def correct(
         self, trajectory: np.ndarray, **kwargs
@@ -1936,6 +2121,10 @@ class CorrectorQP:
                 if self.record_trace
                 else 0.0
             )
+            if rounds <= self.frenet_max_rounds:
+                solved = self._frenet_project_candidate(
+                    solved, orig, kwargs
+                )
             last_info = info
             if not self.revalidate:
                 self._trace_qp_round(rounds, solve_ms, info, accum, 0.0, None)

@@ -9,8 +9,10 @@ import numpy as np  # noqa: E402
 from evaluation import (  # noqa: E402
     MetricsCalculator,
     bootstrap_ci,
+    cluster_bootstrap_ci,
     mcnemar_test,
     paired_bootstrap_diff,
+    paired_cluster_bootstrap_diff,
 )
 
 
@@ -263,6 +265,34 @@ def test_stats_length_mismatch_raises():
         except ValueError:
             pass
     print("  [PASS] Paired helpers validate lengths")
+
+
+def test_cluster_bootstrap_ci():
+    """S36: cluster bootstrap is deterministic, bounded, and paired."""
+    values = [1, 0, 1, 1, 0, 0, 1, 1]
+    clusters = ["a", "a", "b", "b", "c", "c", "d", "d"]
+    first = cluster_bootstrap_ci(values, clusters, n_boot=200, seed=7)
+    second = cluster_bootstrap_ci(values, clusters, n_boot=200, seed=7)
+    assert first == second
+    assert first["n"] == len(values)
+    assert first["n_clusters"] == 4
+    assert first["lo"] <= first["point"] <= first["hi"]
+    empty = cluster_bootstrap_ci([], [])
+    assert empty["point"] == 0.0 and empty["n_clusters"] == 0
+    one = cluster_bootstrap_ci([1], ["a"], n_boot=50)
+    assert one["lo"] == one["point"] == one["hi"] == 1.0
+    paired = paired_cluster_bootstrap_diff(
+        [1, 1, 0, 1], [1, 0, 0, 1], ["a", "a", "b", "b"], n_boot=200
+    )
+    assert paired["mean_a"] == 0.75
+    assert paired["mean_b"] == 0.5
+    try:
+        cluster_bootstrap_ci([1, 2], ["a"])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("expected cluster length mismatch")
+    print("  [PASS] cluster bootstrap CI and paired diff")
 
 
 if __name__ == "__main__":

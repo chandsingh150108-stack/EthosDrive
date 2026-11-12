@@ -515,6 +515,87 @@ def test_checker_profile_records_breakdown():
     print("  [PASS] Checker profile records breakdown only when enabled")
 
 
+def test_fact_cache_parity_and_invalidation():
+    """S36: split invariant+ego-delta facts are verdict-exact."""
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    map_data = {
+        "lanes": {"l1": [{"x1": -20.0, "y1": 0.0, "x2": 120.0, "y2": 0.0}]},
+        "lane_width": {"l1": 4.0},
+        "lane_direction": {"l1": [1.0, 0.0]},
+        "intersections": {"i1": {"x": 30.0, "y": 0.0, "radius": 3.0}},
+    }
+    lights = {
+        "i1": {
+            "color": "red",
+            "times": list(range(6)),
+            "x": 30.0,
+            "y": 0.0,
+            "radius": 3.0,
+        }
+    }
+    weather = {
+        "road_condition": {t: "wet" for t in range(6)},
+        "wet_speed_factor": 80,
+    }
+    agent = np.array(
+        [[25.0, 1.0 + 0.2 * t] for t in range(6)], dtype=np.float32
+    )
+
+    def canon(result):
+        ok, violations = result[0], result[1]
+        constraints = result[2] if len(result) > 2 else {}
+        return (
+            bool(ok),
+            sorted(
+                tuple(sorted((str(k), str(v)) for k, v in item.items()))
+                for item in violations
+            ),
+            {
+                key: sorted(str(value) for value in values)
+                for key, values in constraints.items()
+            },
+        )
+
+    legacy = _checker()
+    cached = _checker(fact_cache_enabled=True)
+    contexts = [
+        {"map_data": map_data},
+        {"map_data": map_data, "other_vehicles": [agent]},
+        {"map_data": map_data, "traffic_lights": lights},
+        {"map_data": map_data, "weather": weather},
+    ]
+    for kwargs in contexts:
+        left = legacy.check(
+            fast, include_constraints=True, include_internal=True, **kwargs
+        )
+        right = cached.check(
+            fast, include_constraints=True, include_internal=True, **kwargs
+        )
+        assert canon(left) == canon(right), kwargs
+
+    # In-place agent mutation must invalidate the cached context.
+    agent[0, 1] = 6.0
+    left = legacy.check(
+        fast,
+        include_constraints=True,
+        include_internal=True,
+        map_data=map_data,
+        other_vehicles=[agent],
+    )
+    right = cached.check(
+        fast,
+        include_constraints=True,
+        include_internal=True,
+        map_data=map_data,
+        other_vehicles=[agent],
+    )
+    assert canon(left) == canon(right)
+    print("  [PASS] Fact-cache parity and invalidation")
+
+
 if __name__ == "__main__":
     test_shape_validation()
     test_malformed_agents_skipped()

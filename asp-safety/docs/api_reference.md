@@ -53,7 +53,7 @@ Clears instance banks/queues (cold state).
 
 ## TrajectoryChecker (`src/checker.py`)
 
-### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0, timeout_s: Optional[float] = None, profile: bool = False)
+### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0, timeout_s: Optional[float] = None, profile: bool = False, fact_cache_enabled: bool = False, fact_cache_entries: int = 4, lane_change_abort_enabled: bool = False)
 Pre-concatenates the catalog blob once. Raises `FileNotFoundError`
 / `RuntimeError` for bad/empty rules dir. `timeout_s` bounds
 `solve()` only (not `ground()`); on timeout the verdict is unsafe with
@@ -365,3 +365,46 @@ from `run()` (pinned).
   matched-scene mean difference CI; raises on length mismatch.
 - `mcnemar_test(a, b) -> {b01, b10, n_discordant, p_value}` — exact
   two-sided McNemar for paired binary outcomes.
+
+---
+
+## S36 additions
+
+### TrajectoryChecker
+`__init__(..., fact_cache_enabled=False, fact_cache_entries=4,
+lane_change_abort_enabled=False)`. The fact cache is content-keyed and
+off by default; `lane_change_abort_enabled` emits the ASP flag that
+activates the origin-lane abort corridor. `last_fact_cache_hit` records
+the last lookup.
+
+### LaneIndex
+`polyline_for(lane_id)`, `reference_polyline(point)`,
+`nearest_centerline_point(point) -> (cx, cy, dist, width, lane_id,
+tx, ty)`, `cartesian_to_frenet(points, polyline) -> (s, d, theta)`,
+`frenet_to_cartesian(s, d, polyline)`. Points beyond the polyline ends
+clamp to the endpoint; callers should reject large round-trip errors.
+
+### TrajectoryCorrector / CorrectorQP
+- `lane_change_abort_enabled` (default False) routes
+  `unsafe_lane_change_gap` / `illegal_lane_change` to the origin-lane
+  abort strategy.
+- `frenet_repair_enabled` (corrector default True; QP constructor
+  default True but forced off when `revalidate=False`),
+  `frenet_lane_enabled`, `frenet_longitudinal_enabled`,
+  `frenet_collision_enabled`, `frenet_lane_damping`,
+  `frenet_max_iterations` (heuristic 4). QP `frenet_max_rounds`
+  defaults to 2. False restores S35 Cartesian behavior.
+
+### NuScenesLoader
+`get_scene_tokens(scene_idx)`, `get_sample_at(scene_idx, sample_idx)`,
+`get_scene_frames_at(..., n_past=4)`,
+`get_trajectory_window(..., horizon_steps=4)`,
+`get_tracked_agents_window(..., horizon_steps=4)`,
+`get_map_data_at(scene_idx, sample_idx)`,
+`get_scene_windows(..., sample_stride=4, n_past=4, horizon_steps=4,
+max_windows=None)`, `get_window_context(...)`.
+
+### evaluation.py
+`cluster_bootstrap_ci(values, clusters, n_boot=10000, alpha=0.05,
+seed=0)` and `paired_cluster_bootstrap_diff(a, b, clusters, ...)`
+resample whole scene clusters; values and clusters must align.

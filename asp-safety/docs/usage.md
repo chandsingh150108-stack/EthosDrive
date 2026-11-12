@@ -275,3 +275,25 @@ If you get grounding errors in ASP rules:
 ---
 
 *Last Updated: November 1, 2026*
+
+## S36 strided windows (canonical entrypoints)
+
+The 10-scene default path remains `run_calibration.py` /
+`replay_eval.py` with their existing flags. Strided sub-scene
+evaluation intentionally uses two dedicated harnesses instead of
+overloading those CLIs (whose `--resume`, `--shard`, and
+`--dump-contexts` semantics do not map cleanly to window ids):
+
+```bash
+# One warm GPU extraction pass (80 anchors: 8/scene, stride 4, 3 s)
+python experiments/extract_windows_s36.py --stride 4
+
+# CPU-only heuristic/QP evaluation, window + scene-clustered CIs
+python experiments/windowed_eval_s36.py
+```
+
+`--max-windows-per-scene N` caps the extraction; `--out` overrides the
+defaults. Outputs are `warm_windows_s36.json`,
+`replay_warm_windowed_s36.json`, and `windowed_eval_s36.md`. This is
+the canonical strided-window path; the default 10-scene harnesses are
+byte-identical to S35.

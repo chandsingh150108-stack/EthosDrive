@@ -1767,3 +1767,61 @@ Baseline `v1.0-s34` (commit `42400f6`). Plan and locked decisions:
   `multimodal_shielding_s35_k18.json`, `multimodal_shielding_s35.md`.
 - Remaining backlog: P-26 only. No commit/tag was cut (S35 plan §4
   requires review first).
+
+## S36. Fact cache, lane-change abort, Frenet repair, strided windows (2026-11-11)
+
+Baseline `v1.1-s35` (`67b5e53`). Phase 0 aborted the stale
+`origin/main` merge; the 175-test S35 tree was restored intact.
+
+### Phase 1 ? ego-delta fact cache (opt-in)
+
+- `TrajectoryChecker(fact_cache_enabled=True)` splits invariant
+  map/agent/context facts from ego-delta facts, with a content-keyed
+  LRU and vectorized proximity. The 40-context digest/verdict parity
+  is exact (fact text, violations, constraints).
+- `experiments/fact_cache_s36.json`: build -5.0%, check -3.2% ? a
+  measured neutral; default stays False. `fact_cache_s36.md` records
+  the empirical result.
+
+### Phase 2 ? lane-change abort (measured null)
+
+- `lane_change_abort_enabled` maps `unsafe_lane_change_gap` /
+  `illegal_lane_change` to an origin-lane abort strategy and gates the
+  ASP origin-corridor emission (including range atoms).
+- `experiments/lane_change_abort_s36.json`: fixed 11 -> 11 on 20
+  contexts; Warm 4 remains unfixed; mean heuristic checks 12.1 -> 15.2.
+  Default stays False; `lane_change_abort_s36.md` is the ledger.
+
+### Phase 3 ? Frenet repair (default ON)
+
+- `LaneIndex` gains ordered per-lane polylines,
+  `nearest_centerline_point`, `cartesian_to_frenet`, and
+  `frenet_to_cartesian`. Heuristic longitudinal/lane/collision
+  strategies and QP solved candidates project through the origin-lane
+  corridor; the heuristic budget is 4 iterations, so Warm 7 falls back
+  to Cartesian and keeps its fix.
+- `experiments/frenet_repair_s36.json`: fixed 11 -> 12 (Warm 0
+  gained), total real checks 241 -> 116, mean ms 1038 -> 509; QP fixed
+  11 -> 12, mean 1184 -> 645; A4 8/8 returned, false-fix 1.00.
+  `frenet_repair_enabled=False` reproduces S35 exactly.
+
+### Phase 4 ? strided windows
+
+- `NuScenesLoader` gains token/sample/frame/window APIs at arbitrary
+  anchors; 8 anchors per mini scene (stride 4, 4-point/3 s) = 80
+  windows. One warm GPU extraction produced `warm_windows_s36.json`.
+- `src/evaluation.py` gains cluster bootstrap and paired cluster diff.
+- `experiments/windowed_eval_s36.py`: heuristic fixed 0.838
+  [0.750, 0.912] (cluster [0.725, 0.938]), QP 0.850 [0.762, 0.925]
+  (cluster [0.738, 0.950]); L2 9.05 m; paired McNemar p=1.0.
+  Artifacts `replay_warm_windowed_s36.json`, `windowed_eval_s36.md`.
+  Canonical entrypoints: `experiments/extract_windows_s36.py` +
+  `experiments/windowed_eval_s36.py`; the default `run_calibration.py`
+  / `replay_eval.py` 10-scene path is intentionally untouched.
+
+### Verification
+
+- 181 tests green (175 + 6 S36 tests); CI-fast 161; `test_all.py`
+  7/7; `test_performance.py` 2/2; repo-wide flake8 clean; paper
+  12 pages with no undefined references. No frozen S29-S35 artifact
+  was overwritten.

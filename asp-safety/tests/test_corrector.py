@@ -942,6 +942,32 @@ if __name__ == "__main__":
     test_early_gate_qp_skips_rounds()
 
 
+def test_lane_change_abort_strategy():
+    """S36: the abort strategy pulls the tail toward the origin lane."""
+    checker = TrajectoryChecker(_RULES_DIR)
+    corrector = TrajectoryCorrector(
+        checker,
+        params={"lane_change_abort_enabled": True, "frenet_repair_enabled": False},
+    )
+    map_data = {
+        "lanes": {
+            "l1": [{"x1": -20.0, "y1": 0.0, "x2": 60.0, "y2": 0.0}],
+            "l2": [{"x1": -20.0, "y1": 4.0, "x2": 60.0, "y2": 4.0}],
+        },
+        "lane_width": {"l1": 4.0, "l2": 4.0},
+    }
+    trajectory = np.array(
+        [[0, 0], [5, 0], [10, 3], [15, 4], [20, 4], [25, 4]],
+        dtype=np.float32,
+    )
+    corrected, kind = corrector._correct_lane_change_abort(
+        trajectory.copy(), 2, map_data=map_data
+    )
+    assert kind == "abort_lane_change_to_origin_lane"
+    assert abs(float(corrected[2, 1])) < abs(float(trajectory[2, 1]))
+    print("  [PASS] lane-change abort strategy")
+
+
 class _DampingChecker:
     """Fake checker whose y=0 verdict alternates long -> lane (S35)."""
 

@@ -1,0 +1,673 @@
+{
+  "cases": 20,
+  "engines": {
+    "heuristic": {
+      "off": {
+        "summary": {
+          "fixed_cases": [
+            "frozen:3",
+            "frozen:4",
+            "frozen:7",
+            "frozen:8",
+            "frozen:9",
+            "warm:2",
+            "warm:3",
+            "warm:6",
+            "warm:7",
+            "warm:8",
+            "warm:9"
+          ],
+          "fixed_count": 11,
+          "total_real_checks": 241,
+          "mean_ms": 1092.113329996937,
+          "frozen_fixed_unsafe_rate": 0.5,
+          "warm_fixed_rate": 0.6
+        },
+        "rows": [
+          {
+            "case": "frozen:0",
+            "fixed": false,
+            "real_checks": 21,
+            "rounds": 0,
+            "ms": 1712.5305000226945
+          },
+          {
+            "case": "frozen:1",
+            "fixed": false,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 115.70229998324066
+          },
+          {
+            "case": "frozen:2",
+            "fixed": false,
+            "real_checks": 9,
+            "rounds": 0,
+            "ms": 843.8635999918915
+          },
+          {
+            "case": "frozen:3",
+            "fixed": true,
+            "real_checks": 4,
+            "rounds": 0,
+            "ms": 281.2647999962792
+          },
+          {
+            "case": "frozen:4",
+            "fixed": true,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 128.56290000490844
+          },
+          {
+            "case": "frozen:5",
+            "fixed": false,
+            "real_checks": 12,
+            "rounds": 0,
+            "ms": 857.3140000225976
+          },
+          {
+            "case": "frozen:6",
+            "fixed": false,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 72.56210001651198
+          },
+          {
+            "case": "frozen:7",
+            "fixed": true,
+            "real_checks": 9,
+            "rounds": 0,
+            "ms": 693.7513999873772
+          },
+          {
+            "case": "frozen:8",
+            "fixed": true,
+            "real_checks": 10,
+            "rounds": 0,
+            "ms": 716.6547999950126
+          },
+          {
+            "case": "frozen:9",
+            "fixed": true,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 189.47889999253675
+          },
+          {
+            "case": "warm:0",
+            "fixed": false,
+            "real_checks": 81,
+            "rounds": 0,
+            "ms": 8074.731100001372
+          },
+          {
+            "case": "warm:1",
+            "fixed": false,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 135.5162999825552
+          },
+          {
+            "case": "warm:2",
+            "fixed": true,
+            "real_checks": 3,
+            "rounds": 0,
+            "ms": 454.7929999534972
+          },
+          {
+            "case": "warm:3",
+            "fixed": true,
+            "real_checks": 4,
+            "rounds": 0,
+            "ms": 356.44719999982044
+          },
+          {
+            "case": "warm:4",
+            "fixed": false,
+            "real_checks": 6,
+            "rounds": 0,
+            "ms": 470.3601999790408
+          },
+          {
+            "case": "warm:5",
+            "fixed": false,
+            "real_checks": 10,
+            "rounds": 0,
+            "ms": 801.4847000013106
+          },
+          {
+            "case": "warm:6",
+            "fixed": true,
+            "real_checks": 33,
+            "rounds": 0,
+            "ms": 2468.819200003054
+          },
+          {
+            "case": "warm:7",
+            "fixed": true,
+            "real_checks": 22,
+            "rounds": 0,
+            "ms": 2120.306700002402
+          },
+          {
+            "case": "warm:8",
+            "fixed": true,
+            "real_checks": 6,
+            "rounds": 0,
+            "ms": 631.0856000054628
+          },
+          {
+            "case": "warm:9",
+            "fixed": true,
+            "real_checks": 6,
+            "rounds": 0,
+            "ms": 717.0372999971732
+          }
+        ]
+      },
+      "on": {
+        "summary": {
+          "fixed_cases": [
+            "frozen:3",
+            "frozen:4",
+            "frozen:7",
+            "frozen:8",
+            "frozen:9",
+            "warm:0",
+            "warm:2",
+            "warm:3",
+            "warm:6",
+            "warm:7",
+            "warm:8",
+            "warm:9"
+          ],
+          "fixed_count": 12,
+          "total_real_checks": 116,
+          "mean_ms": 533.5157450084807,
+          "frozen_fixed_unsafe_rate": 0.5,
+          "warm_fixed_rate": 0.7
+        },
+        "rows": [
+          {
+            "case": "frozen:0",
+            "fixed": false,
+            "real_checks": 20,
+            "rounds": 0,
+            "ms": 1435.4757000110112
+          },
+          {
+            "case": "frozen:1",
+            "fixed": false,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 93.73209998011589
+          },
+          {
+            "case": "frozen:2",
+            "fixed": false,
+            "real_checks": 9,
+            "rounds": 0,
+            "ms": 841.0352999926545
+          },
+          {
+            "case": "frozen:3",
+            "fixed": true,
+            "real_checks": 4,
+            "rounds": 0,
+            "ms": 262.3040000326
+          },
+          {
+            "case": "frozen:4",
+            "fixed": true,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 136.05119998101145
+          },
+          {
+            "case": "frozen:5",
+            "fixed": false,
+            "real_checks": 11,
+            "rounds": 0,
+            "ms": 727.7906000381336
+          },
+          {
+            "case": "frozen:6",
+            "fixed": false,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 76.26709999749437
+          },
+          {
+            "case": "frozen:7",
+            "fixed": true,
+            "real_checks": 2,
+            "rounds": 0,
+            "ms": 229.11700000986457
+          },
+          {
+            "case": "frozen:8",
+            "fixed": true,
+            "real_checks": 3,
+            "rounds": 0,
+            "ms": 265.1243000291288
+          },
+          {
+            "case": "frozen:9",
+            "fixed": true,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 173.6580000142567
+          },
+          {
+            "case": "warm:0",
+            "fixed": true,
+            "real_checks": 4,
+            "rounds": 0,
+            "ms": 517.7014000364579
+          },
+          {
+            "case": "warm:1",
+            "fixed": false,
+            "real_checks": 1,
+            "rounds": 0,
+            "ms": 118.97200002567843
+          },
+          {
+            "case": "warm:2",
+            "fixed": true,
+            "real_checks": 3,
+            "rounds": 0,
+            "ms": 456.0387000092305
+          },
+          {
+            "case": "warm:3",
+            "fixed": true,
+            "real_checks": 4,
+            "rounds": 0,
+            "ms": 350.81309999804944
+          },
+          {
+            "case": "warm:4",
+            "fixed": false,
+            "real_checks": 6,
+            "rounds": 0,
+            "ms": 483.7011999916285
+          },
+          {
+            "case": "warm:5",
+            "fixed": false,
+            "real_checks": 8,
+            "rounds": 0,
+            "ms": 620.0364999822341
+          },
+          {
+            "case": "warm:6",
+            "fixed": true,
+            "real_checks": 4,
+            "rounds": 0,
+            "ms": 387.1525000431575
+          },
+          {
+            "case": "warm:7",
+            "fixed": true,
+            "real_checks": 22,
+            "rounds": 0,
+            "ms": 2174.898099969141
+          },
+          {
+            "case": "warm:8",
+            "fixed": true,
+            "real_checks": 3,
+            "rounds": 0,
+            "ms": 392.8221000242047
+          },
+          {
+            "case": "warm:9",
+            "fixed": true,
+            "real_checks": 8,
+            "rounds": 0,
+            "ms": 927.6240000035614
+          }
+        ]
+      }
+    },
+    "qp": {
+      "off": {
+        "summary": {
+          "fixed_cases": [
+            "frozen:3",
+            "frozen:4",
+            "frozen:7",
+            "frozen:8",
+            "frozen:9",
+            "warm:2",
+            "warm:3",
+            "warm:6",
+            "warm:7",
+            "warm:8",
+            "warm:9"
+          ],
+          "fixed_count": 11,
+          "total_real_checks": 0,
+          "mean_ms": 1253.1797349947738,
+          "frozen_fixed_unsafe_rate": 0.5,
+          "warm_fixed_rate": 0.6
+        },
+        "rows": [
+          {
+            "case": "frozen:0",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1794.395400036592
+          },
+          {
+            "case": "frozen:1",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 98.25769998133183
+          },
+          {
+            "case": "frozen:2",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1167.2120000002906
+          },
+          {
+            "case": "frozen:3",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 516.5517999557778
+          },
+          {
+            "case": "frozen:4",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 126.94629997713491
+          },
+          {
+            "case": "frozen:5",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1059.7411000053398
+          },
+          {
+            "case": "frozen:6",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 72.32459995429963
+          },
+          {
+            "case": "frozen:7",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 353.3510999986902
+          },
+          {
+            "case": "frozen:8",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 964.12409999175
+          },
+          {
+            "case": "frozen:9",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 163.95750001538545
+          },
+          {
+            "case": "warm:0",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 8322.791900020093
+          },
+          {
+            "case": "warm:1",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 125.681999954395
+          },
+          {
+            "case": "warm:2",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 579.1865999926813
+          },
+          {
+            "case": "warm:3",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 614.4113999907859
+          },
+          {
+            "case": "warm:4",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 714.2023000051267
+          },
+          {
+            "case": "warm:5",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1178.5036000073887
+          },
+          {
+            "case": "warm:6",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 3041.8965999851935
+          },
+          {
+            "case": "warm:7",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 2407.01490000356
+          },
+          {
+            "case": "warm:8",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 1009.2061000177637
+          },
+          {
+            "case": "warm:9",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 753.8377000018954
+          }
+        ]
+      },
+      "on": {
+        "summary": {
+          "fixed_cases": [
+            "frozen:3",
+            "frozen:4",
+            "frozen:7",
+            "frozen:8",
+            "frozen:9",
+            "warm:0",
+            "warm:2",
+            "warm:3",
+            "warm:6",
+            "warm:7",
+            "warm:8",
+            "warm:9"
+          ],
+          "fixed_count": 12,
+          "total_real_checks": 0,
+          "mean_ms": 671.4708399958909,
+          "frozen_fixed_unsafe_rate": 0.5,
+          "warm_fixed_rate": 0.7
+        },
+        "rows": [
+          {
+            "case": "frozen:0",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1693.9951999811456
+          },
+          {
+            "case": "frozen:1",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 104.66849996009842
+          },
+          {
+            "case": "frozen:2",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1207.2930000140332
+          },
+          {
+            "case": "frozen:3",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 508.12089996179566
+          },
+          {
+            "case": "frozen:4",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 117.04020004253834
+          },
+          {
+            "case": "frozen:5",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1040.1104999473318
+          },
+          {
+            "case": "frozen:6",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 67.80789996264502
+          },
+          {
+            "case": "frozen:7",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 1,
+            "ms": 214.40830000210553
+          },
+          {
+            "case": "frozen:8",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 1,
+            "ms": 191.4546000189148
+          },
+          {
+            "case": "frozen:9",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 158.52969995466992
+          },
+          {
+            "case": "warm:0",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 925.8184999926016
+          },
+          {
+            "case": "warm:1",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 114.7985000279732
+          },
+          {
+            "case": "warm:2",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 1,
+            "ms": 349.88009999506176
+          },
+          {
+            "case": "warm:3",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 1,
+            "ms": 222.18840004643425
+          },
+          {
+            "case": "warm:4",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 676.3422999647446
+          },
+          {
+            "case": "warm:5",
+            "fixed": false,
+            "real_checks": 0,
+            "rounds": 0,
+            "ms": 1029.2063999804668
+          },
+          {
+            "case": "warm:6",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 617.9800999816507
+          },
+          {
+            "case": "warm:7",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 2424.9873000080697
+          },
+          {
+            "case": "warm:8",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 668.1956000393257
+          },
+          {
+            "case": "warm:9",
+            "fixed": true,
+            "real_checks": 0,
+            "rounds": 3,
+            "ms": 1096.5908000362106
+          }
+        ]
+      }
+    }
+  },
+  "a4": {
+    "unsafe": 8,
+    "returned": 8,
+    "safe": 0,
+    "false_fix_rate": 1.0
+  }
+}

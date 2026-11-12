@@ -33,6 +33,7 @@ _CONSTRAINT_HEADS = {
     "constraint_a_max",
     "constraint_lane_center",
     "constraint_y_bounds_range",
+    "constraint_x_bounds_range",
 }
 
 
@@ -355,6 +356,39 @@ def test_exemptions_documented():
     print("  [PASS] Exemptions documented in 7 rule files")
 
 
+def test_constraint_lane_change_abort():
+    """S36: unsafe_lane_change_gap emits the origin-lane abort corridor."""
+    map_data = {
+        "lanes": {
+            "l1": [{"x1": -20.0, "y1": 0.0, "x2": 60.0, "y2": 0.0}],
+            "l2": [{"x1": -20.0, "y1": 4.0, "x2": 60.0, "y2": 4.0}],
+        },
+        "lane_width": {"l1": 4.0, "l2": 4.0},
+        "lane_direction": {"l1": [1.0, 0.0], "l2": [1.0, 0.0]},
+    }
+    ego = np.array(
+        [[0, 0], [5, 0], [10, 3], [15, 4], [20, 4], [25, 4]],
+        dtype=np.float32,
+    )
+    agent = np.array(
+        [[0, 0], [5, 0], [12, 3], [17, 4], [22, 4], [27, 4]],
+        dtype=np.float32,
+    )
+    off = _checker()
+    on = _checker(lane_change_abort_enabled=True)
+    _, v_off, c_off = off.check(
+        ego, map_data=map_data, other_vehicles=[agent], include_constraints=True
+    )
+    _, v_on, c_on = on.check(
+        ego, map_data=map_data, other_vehicles=[agent], include_constraints=True
+    )
+    assert any(x["rule"] == "unsafe_lane_change_gap" for x in v_on)
+    assert (1, 2, -200, 200) not in c_off["y_bounds_range"]
+    assert (1, 2, -200, 200) in c_on["y_bounds_range"]
+    assert any(entry[1] == 500 for entry in c_on["v_max"])
+    print("  [PASS] lane-change abort corridor emission")
+
+
 if __name__ == "__main__":
     test_include_constraints_contract()
     test_constraint_speed()
@@ -368,4 +402,5 @@ if __name__ == "__main__":
     test_constraint_onesided_bounds()
     test_constraint_coverage()
     test_exemptions_documented()
+    test_constraint_lane_change_abort()
     print("Constraint emission battery complete!")

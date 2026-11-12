@@ -4,14 +4,16 @@ Generated 2026-09-26 from `experiments/coverage_probe.py` (73/73),
 refreshed 2026-10-21 (S13-S17 suites), 2026-10-28 (P-23
 regression tests), 2026-11-02 (S33 memo/subsetting/inference),
 2026-11-09 (S34 Phase 0 profiling/trace + Phase 1 LaneIndex/gate), and
-2026-11-11 (S35 damping + multimodal).
+2026-11-11 (S35 damping + multimodal; S36 cache/Frenet/windows).
 The P-9 registry test (`test_rule_registry`) fails the suite if any
 catalog `violation/`/`hazard`/`warning` head lacks a quoted firing
 assertion under `tests/`.
 
 ## Headline
 
-- **175 tests green (collected 2026-11-11)**: S34's 162 plus 4
+- **181 tests green (collected 2026-11-11)**: S35's 175 plus 6 S36
+  tests (fact-cache parity, lane-change corridor/strategy, Frenet
+  round-trip, cluster bootstrap, strided windows). S34's 162 plus 4
   damping (`test_convergence_damping_default_and_disable_path`,
   `test_triangle_damping_terminates_oscillation`,
   `test_noop_guard_breaks_unknown_group_churn`,
@@ -81,7 +83,7 @@ assertion under `tests/`.
 | R14 environment | wet, headlights, visibility (+weather variants) | caps via weather dict |
 | R15 complex | platoon x2, merge, wave, multiway | merge order is a labeled heuristic |
 | Checker | shape/cull/warnings/times/determinism/aliasing/duplicates/conflict-cull/static-cache invalidation | edges file |
-| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation/drift, lane tail, safe-following tail, solver-timeout fail-safe + terminal contracts, `last_stats`, S35 damping triangle/no-op/accel/disable parity | 29 tests |
+| Corrector | converge/no-op/raise/advisory/idempotent/min-boost/brake/cap/tail/dual-id/stagnation/drift, lane tail, safe-following tail, solver-timeout fail-safe + terminal contracts, `last_stats`, S35 damping triangle/no-op/accel/disable parity, S36 lane abort/Frenet fallback | 30 tests |
 | Constraints | contract, head-coverage self-check, R1-R5/R6.5/R12/R13 firing+emission, exemption pin | emission file (S13) |
 | QP corrector | exact v_max/a_max/box/spring projections, fail-loud, safe passthrough, speed+red re-validation, bounds families (full/caps/boxes), one-sided hold-back, joint-feasibility cycle, range corridor, disjoint/wide range, t-1 accel lookup, boxes-range filter | test_qp_feasibility.py (S14-S17 + P-23 + S28) |
 | Loader | placeholder schema/determinism/hostile-9/reachable-red | real path via calibration |
@@ -152,3 +154,20 @@ remain silent (no `speed_limit`/`road_type` facts unless supplied).
 - Pipeline: K=6 placeholder selection + invalid `top_k` guard
   (`tests/test_pipeline.py`). K=6/K=18 measured null:
   `experiments/multimodal_shielding_s35.md`.
+
+## S36 cache, Frenet, windows (2026-11-11)
+
+- Fact cache: 40-context fact-text/verdict/constraint parity and
+  in-place invalidation (`test_fact_cache_parity_and_invalidation`).
+- Lane abort: origin-corridor emission with the guarded flag
+  (`test_constraint_lane_change_abort`) and tail pull-back
+  (`test_lane_change_abort_strategy`).
+- Frenet: `(s,d)` round-trip and reference-lane selection
+  (`test_lane_index_frenet_round_trip`).
+- Windows: anchor selection at stride 4 and placeholder window APIs
+  (`test_window_anchor_selection_and_placeholder`); cluster CIs and
+  paired diff (`test_cluster_bootstrap_ci`).
+- CI-fast: 161 passed (the 181 total minus GPU/pipeline/torch
+  suites). Measured ledgers: `fact_cache_s36.md`,
+  `lane_change_abort_s36.md`, `frenet_repair_s36.md`,
+  `windowed_eval_s36.md`.
