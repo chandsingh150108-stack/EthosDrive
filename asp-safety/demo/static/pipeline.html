@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASP Safety Shield — Pipeline &amp; Coverage</title>
+    <link rel="stylesheet" href="pipeline.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="dashboard.html">
+        <span class="badge">ASP</span>
+        <span>
+          <strong>Neuro-symbolic pipeline</strong>
+          <small>SparseDrive proposes · ASP disposes</small>
+        </span>
+      </a>
+      <nav>
+        <a href="index.html">Home</a>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="slides.html">Slides</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <h1>SparseDrive proposes. ASP disposes.</h1>
+        <p>
+          Six cameras feed a neural planner; 67 traffic rules (72 finding
+          heads) audit the plan in integer centimetres and repair violations
+          before execution.
+        </p>
+        <div class="chips">
+          <span>6 cameras</span>
+          <span>67 rules</span>
+          <span>72 finding heads</span>
+          <span>integer-cm ASP</span>
+          <span>CPU-only replay</span>
+        </div>
+      </section>
+
+      <section class="grid">
+        <article class="card span2">
+          <h2>1 · Camera input</h2>
+          <img id="cameras" alt="Six nuScenes camera frames" />
+          <p class="note">
+            Real nuScenes-mini scene 6 sample. The same six-camera tensor
+            <code>(6, 3, 256, 704)</code> is the planner input.
+          </p>
+        </article>
+
+        <article class="card">
+          <h2>2 · Neural proposal &amp; repair</h2>
+          <img id="plan" alt="Raw plan versus ASP repair" />
+          <p class="note">
+            Red = SparseDrive plan; green = ASP repair; dashed = logged GT.
+            Rings mark raw violation timesteps.
+          </p>
+        </article>
+
+        <article class="card">
+          <h2>3 · Scene-6 audit</h2>
+          <div id="repair" class="repair"></div>
+        </article>
+
+        <article class="card span2">
+          <h2>4 · Rule coverage (10 saved scenes)</h2>
+          <div class="coverage-head">
+            <span id="coverage-summary" class="note"></span>
+            <span class="legend-note">
+              <i class="sw h0"></i>0 <i class="sw h1"></i>1
+              <i class="sw h2"></i>2+
+            </span>
+          </div>
+          <div id="heatmap" class="heat-wrap"></div>
+          <p class="note">
+            Family-level aggregation of the 72 finding heads on the saved raw
+            plans. A zero cell means the family did not fire on that plan; the
+            checker still evaluated it.
+          </p>
+        </article>
+
+        <article class="card span2">
+          <h2>5 · Finding-head coverage</h2>
+          <div id="heads" class="heads"></div>
+          <p id="heads-note" class="note"></p>
+        </article>
+
+        <article class="card span2">
+          <h2>6 · Why some rules are silent on nuScenes</h2>
+          <div class="n1">
+            <div>
+              <h3>Active on N-1</h3>
+              <p id="n1-active" class="rules"></p>
+            </div>
+            <div>
+              <h3>Permanently silent</h3>
+              <p id="n1-silent" class="rules"></p>
+            </div>
+            <div>
+              <h3>Context-gated</h3>
+              <p id="n1-gated" class="rules"></p>
+            </div>
+          </div>
+          <p class="note">
+            Source: <code>docs/test_coverage.md</code>. nuScenes-mini has no
+            posted speed limits or road types, no signal phases, and no
+            intent/maneuver facts, so those rules are honestly silent rather
+            than guessed. The defaults stay silent by design.
+          </p>
+        </article>
+      </section>
+    </main>
+
+    <footer>
+      <span>ASP Safety Layer · S37 Gate A artifacts</span>
+      <span><a href="dashboard.html">Replay dashboard</a> · <a href="slides.html">Slides</a></span>
+    </footer>
+
+    <script src="ml_data.js"></script>
+    <script src="pipeline.js"></script>
+  </body>
+</html>

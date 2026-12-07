@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASP Safety Shield — A rulebook that checks the AI driver</title>
+    <meta
+      name="description"
+      content="A neuro-symbolic safety layer that checks a neural planner's 3-second path against 67 traffic laws and repairs violations before the car moves."
+    />
+    <link rel="stylesheet" href="landing.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <a class="brand" href="index.html" aria-label="ASP Safety Shield home">
+        <svg
+          class="brand-mark"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3 19 6v5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6l7-3Z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
+        <span class="brand-name">ASP Safety Shield</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="pipeline.html">Pipeline &amp; coverage</a>
+        <a href="slides.html">Slides</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Neuro-symbolic driving safety</p>
+          <h1>A rulebook that checks the AI driver before it moves.</h1>
+          <p class="lede">
+            SparseDrive proposes a 3-second path. A safety layer tests it against
+            67 real traffic rules in exact centimetres, repairs anything that
+            breaks them, and only then lets the car act.
+          </p>
+          <div class="hero-actions">
+            <a class="btn primary" href="dashboard.html">See it live</a>
+            <a class="btn secondary" href="dashboard.html?mode=playground"
+              >Draw a path</a
+            >
+          </div>
+          <ul class="facts" aria-label="At a glance">
+            <li><b>67</b> rules</li>
+            <li><b>15</b> families</li>
+            <li><b>3&nbsp;s</b> horizon</li>
+            <li><b>CPU</b> replay</li>
+          </ul>
+        </div>
+
+        <figure class="hero-visual">
+          <div class="clip">
+            <video
+              src="assets/opening_s3.mp4"
+              poster="assets/opening_s3_poster.png"
+              autoplay
+              muted
+              loop
+              playsinline
+              controls
+              aria-label="Split-screen cut-in replay: the unshielded car collides, the shielded car holds"
+            ></video>
+          </div>
+          <figcaption>
+            <span><i class="dot red" aria-hidden="true"></i>No shield: collides at 10.15 s</span>
+            <span><i class="dot green" aria-hidden="true"></i>Shielded: holds behind the cut-in</span>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="problem">
+        <p class="section-label">
+          <span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          The problem
+        </p>
+        <div class="problem-grid">
+          <h2>Good on average is not the same as legal.</h2>
+          <div class="problem-body">
+            <p>
+              Self-driving models learn by imitation. They are good on average,
+              but a plan can still speed through a school zone, follow too
+              closely, or roll a red light. A low tracking error does not catch
+              any of that.
+            </p>
+            <p>
+              This project puts a declarative rulebook between the model and the
+              road. Every planned move becomes plain numbers and is tested
+              against 67 traffic laws before the car can act, so a violation can
+              be named, explained, and repaired.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="how">
+        <p class="section-label">
+          <span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          How it works
+        </p>
+        <ol class="steps">
+          <li>
+            <svg
+              class="step-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 8.5 5.5 6.5h3l1.2-1.5h4.6L15.5 6.5h3L20 8.5V18H4Z" />
+              <circle cx="12" cy="12.5" r="3.2" />
+            </svg>
+            <span class="step-n">01</span>
+            <h3>The model proposes</h3>
+            <p>
+              Six cameras feed SparseDrive, a neural planner. It proposes a
+              3-second path: six waypoints, half a second apart.
+            </p>
+          </li>
+          <li>
+            <svg
+              class="step-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M8 4h8a2 2 0 0 1 2 2v14H6V6a2 2 0 0 1 2-2Z" />
+              <path d="m9 9 1.5 1.5L13 8" />
+              <path d="m9 15 1.5 1.5L13 14" />
+            </svg>
+            <span class="step-n">02</span>
+            <h3>The rulebook checks</h3>
+            <p>
+              The path becomes exact facts in centimetres. 67 rules across 15
+              families test it: speed, lanes, following, signals, right-of-way,
+              and more.
+            </p>
+          </li>
+          <li>
+            <svg
+              class="step-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3 19 6v5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6l7-3Z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+            <span class="step-n">03</span>
+            <h3>The plan gets repaired</h3>
+            <p>
+              If a rule breaks, the layer moves, slows, or holds the path, then
+              re-checks it. Only a clean plan reaches the car.
+            </p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="results">
+        <p class="section-label">
+          <span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          Does it work?
+        </p>
+        <div class="results-grid">
+          <div class="result-main">
+            <p class="result-kicker">On 10 real nuScenes-mini scenes</p>
+            <p class="figure">
+              <span class="figure-num">3</span><span class="figure-den">/ 8</span>
+            </p>
+            <p class="figure-cap">unsafe plans repaired by the shield</p>
+            <dl class="metrics">
+              <div><dt>Frame L2</dt><dd>5.62 m <span>raw 8.74 m</span></dd></div>
+              <div><dt>Safe after shielding</dt><dd>5 / 10</dd></div>
+              <div><dt>Heuristic vs QP</dt><dd>parity</dd></div>
+              <div><dt>Start-state uncorrectable</dt><dd>2</dd></div>
+            </dl>
+          </div>
+          <div class="result-side">
+            <p class="result-kicker">In the CARLA simulator</p>
+            <p class="figure small">
+              <span class="figure-num accent">0</span
+              ><span class="figure-den">/ 15</span>
+            </p>
+            <p class="figure-cap">shielded runs with a collision, across 45 runs</p>
+            <p class="side-note">Unshielded 6 / 15 · heuristic 2 / 15</p>
+          </div>
+        </div>
+        <p class="caveat">
+          Two limits stay visible. Three of eight unsafe plans and two start
+          states cannot be repaired locally; that boundary is documented, not
+          hidden. The CARLA numbers use a lane-plan engine (the neural plan is
+          out of distribution on CARLA imagery) and kinematic scripted actors, so
+          a wall-cap run means the car survived the scripted hazard, not that it
+          finished the route.
+        </p>
+        <p class="provenance">
+          Sources: experiments/gate_a_s37.json · experiments/carla_metrics_multiseed.json
+        </p>
+      </section>
+
+      <section class="explore">
+        <p class="section-label">
+          <span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          Explore
+        </p>
+        <div class="explore-grid">
+          <a class="explore-card" href="dashboard.html">
+            <h3>Live dashboard</h3>
+            <p>
+              Replay each scene with the raw plan and the repair side by side,
+              switch engines, scrub the 3-second horizon, or draw your own path.
+            </p>
+            <span class="go">Open dashboard</span>
+          </a>
+          <a class="explore-card" href="pipeline.html">
+            <h3>Pipeline &amp; coverage</h3>
+            <p>
+              See the six-camera input, the raw-versus-repaired plan, and which
+              of the 72 rule checks fired on each saved scene.
+            </p>
+            <span class="go">Open pipeline</span>
+          </a>
+          <a class="explore-card" href="slides.html">
+            <h3>Slides</h3>
+            <p>
+              The eight-minute story in seven slides: the problem, the idea, the
+              demo, and the honest results.
+            </p>
+            <span class="go">Open slides</span>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>ASP Safety Shield · course project</span>
+      <span>S37 Gate A artifacts · runs on a laptop, no GPU</span>
+    </footer>
+  </body>
+</html>
