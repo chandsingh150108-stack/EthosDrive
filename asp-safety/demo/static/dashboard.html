@@ -3,24 +3,35 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ASP Safety Shield — Live Replay</title>
+    <title>Ethos Drive</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
     <header class="topbar">
       <div class="brand">
-        <div class="badge">ASP</div>
+        <svg
+          class="mark"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 3 19 6v5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6l7-3Z" />
+          <path d="m9 12 2 2 4-4" />
+        </svg>
         <div>
-          <h1>Neural Plan Audited by 67 Traffic Rules</h1>
-          <p class="sub">SparseDrive proposes · ASP disposes · the shield repairs</p>
+          <h1>ASP Safety Shield</h1>
         </div>
       </div>
-      <nav class="topnav">
+      <nav class="topnav" aria-label="Primary">
         <a href="index.html">Home</a>
-        <a href="pipeline.html">Pipeline &amp; coverage</a>
-        <a href="slides.html">Slides</a>
+        <a href="dashboard.html" aria-current="page">Dashboard</a>
+        <a href="pipeline.html">Pipeline</a>
+        <a href="baselines.html">Baselines</a>
       </nav>
-      <div class="baseline" id="baseline"></div>
     </header>
 
     <main>
@@ -31,45 +42,19 @@
         </section>
 
         <section>
-          <h2>Replay / Playground</h2>
-          <div class="seg" id="mode-seg">
-            <button data-mode="replay" class="active">Replay</button>
-            <button data-mode="playground">Playground</button>
-          </div>
-          <div id="replay-controls" class="controls" style="margin-top: 10px">
-            <div class="seg" id="engine-seg">
-              <button data-engine="heuristic" class="active">Heuristic</button>
-              <button data-engine="qp">CorrectorQP</button>
-            </div>
+          <h2>Route</h2>
+          <select id="method-select" class="select" aria-label="Route"></select>
+          <div class="controls">
             <div class="row">
-              <button class="btn" id="play">Play</button>
-              <button class="btn" id="compare">Compare</button>
+              <button class="btn primary" id="play">Play</button>
               <input type="range" id="timestep" min="0" max="3" step="0.05" value="3" />
               <span id="t-label" class="note">3.00 s</span>
             </div>
-            <div class="note">
-              Drag the timeline or click the path to scrub; Compare cycles
-              both → raw → shielded.
-            </div>
             <div class="toggles">
-              <label><input type="checkbox" id="show-raw" checked /> Raw plan</label>
-              <label><input type="checkbox" id="show-shielded" checked /> Shielded</label>
               <label><input type="checkbox" id="show-gt" checked /> Ground truth</label>
               <label><input type="checkbox" id="show-agents" checked /> Agents</label>
               <label><input type="checkbox" id="show-map" checked /> Map</label>
             </div>
-          </div>
-          <div id="playground-controls" class="controls hidden" style="margin-top: 10px">
-            <div class="note" id="playground-hint">
-              Click up to 5 waypoints; drag any point to move it. ASP re-checks
-              the drawn path on release against the selected scene.
-            </div>
-            <div class="row">
-              <button class="btn" id="play-clear">Clear</button>
-              <button class="btn" id="play-undo">Undo</button>
-              <span class="note" id="play-count">0 / 5 points</span>
-            </div>
-            <div class="note" id="play-status"></div>
           </div>
         </section>
 
@@ -87,25 +72,14 @@
       <section class="stage">
         <div class="stage-head">
           <div class="scene-title" id="scene-title"></div>
-          <div class="legend">
-            <span><i style="background:#ff5c5c"></i>Raw plan</span>
-            <span><i style="background:#3ddc97"></i>Shielded</span>
-            <span><i style="background:#8b95a7"></i>Ground truth</span>
-            <span><i style="background:#ffb454"></i>Residual</span>
-          </div>
+          <div class="legend" id="legend"></div>
         </div>
         <div class="canvas-wrap">
           <canvas id="scene"></canvas>
           <div id="tooltip" class="tooltip hidden"></div>
-          <div class="hud" id="hud"></div>
         </div>
       </section>
     </main>
-
-    <footer>
-      <span id="footer-source"></span>
-      <span>Keyboard: ← / → step · Space play/pause</span>
-    </footer>
 
     <script src="cache.js"></script>
     <script src="app.js"></script>

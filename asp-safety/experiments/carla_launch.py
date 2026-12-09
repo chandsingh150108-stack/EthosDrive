@@ -64,6 +64,7 @@ def launch_server(
     quality: str = "Low",
     windowed: bool = False,
     stream_pool: int | None = None,
+    graphics_adapter: int | None = None,
 ) -> bool:
     """Start the server unless one already answers on :2000.
 
@@ -80,6 +81,8 @@ def launch_server(
         print("server already responding on :2000; reusing", flush=True)
         return True
     args = [EXE, f"-quality-level={quality}"]
+    if graphics_adapter is not None:
+        args.append(f"-graphicsadapter={graphics_adapter}")
     if stream_pool is not None:
         args.append(f'-ExecCmds="r.Streaming.PoolSize {stream_pool}"')
     if windowed:
@@ -124,13 +127,23 @@ if __name__ == "__main__":
         default=None,
         help="UE4 r.Streaming.PoolSize in MB (VRAM trim knob)",
     )
+    p.add_argument(
+        "--graphics-adapter",
+        type=int,
+        default=None,
+        help="UE4 -graphicsadapter index (0/1); use to avoid the iGPU",
+    )
     a = p.parse_args()
     if a.kill:
         sys.exit(0 if kill_stale_servers() else 1)
     sys.exit(
         0
         if launch_server(
-            a.map, quality=a.quality, windowed=a.windowed, stream_pool=a.stream_pool
+            a.map,
+            quality=a.quality,
+            windowed=a.windowed,
+            stream_pool=a.stream_pool,
+            graphics_adapter=a.graphics_adapter,
         )
         else 1
     )

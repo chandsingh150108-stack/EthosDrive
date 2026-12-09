@@ -1235,7 +1235,7 @@ Rules are numbered `R<category>.<index>` for cross-referencing in "Dependency" f
 | 13. Predictive Safety | 4 | 4 | 0 | 0 | 0 |
 | 14. Environmental Context | 4 | 0 | 2 | 1 | 1 |
 | 15. Complex Interactions | 4 | 1 | 1 | 2 | 0 |
-| **Total** | **63** | **32** | **20** | **9** | **6** |
+| **Total** | **67** | **32** | **20** | **9** | **6** |
 
 ## Implementation Notes
 
@@ -1269,7 +1269,7 @@ Rules are numbered `R<category>.<index>` for cross-referencing in "Dependency" f
 | `rules/vru_safety.lp` | R9.1–R9.5 | Crosswalks, school zones, bike lanes, blind spots, sidewalks |
 | `rules/intersection_behavior.lp` | R10.1–R10.4 | Queue position, box blocking, protected left, right-turn yield |
 
-### Phase 3: Advanced Rules (16 rules)
+### Phase 3: Advanced Rules (20 rules)
 
 | File | Rules | Description |
 |------|-------|-------------|

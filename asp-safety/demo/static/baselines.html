@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ASP Safety Shield &mdash; S38 Baselines</title>
+  <meta
+    name="description"
+    content="Measured S38 baselines for the ASP safety shield: STL, SMT, MICP, the neutral oracle, and the 45-run CARLA proxy."
+  />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="baselines.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="ASP Safety Shield home">
+        <span class="badge">ASP</span>
+        <span class="brand-text">
+          <strong>S38 Baselines</strong>
+          <small>STL &middot; SMT &middot; MICP &middot; neutral oracle</small>
+        </span>
+      </a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="index.html">Home</a>
+        <a href="dashboard.html">Dashboard</a>
+        <a href="pipeline.html">Pipeline</a>
+        <a class="active" href="baselines.html" aria-current="page">Baselines</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="page-head">
+        <p class="eyebrow">S38 &middot; measured</p>
+        <h1>The shield, the baselines, and what the numbers actually show.</h1>
+        <p class="lede">
+          The ASP layer is scored on the same traffic rules it repairs, so its
+          own success rate is circular. This page puts the rule-only baselines,
+          a fixed neutral oracle, and the frozen 45-run CARLA proxy in one
+          place. Small samples stay labeled; the unrun 75-run matrix stays
+          unclaimed.
+        </p>
+        <div class="stat-row" id="headline-stats" aria-label="Headline numbers"></div>
+      </section>
+
+      <div class="banner" role="note">
+        <strong>Read this first.</strong> ASP optimizes the same 67 rules used by
+        its success metric. The neutral oracle is the cross-method comparator,
+        but it is a weighted rubric, not a safety certificate. A raw plan can
+        score high on progress while colliding, so read the oracle beside the
+        collision and lane residuals.
+      </div>
+
+      <div id="app-error" class="banner error" role="alert" hidden></div>
+
+      <section class="section" id="open-loop">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Open loop</p>
+            <h2>Baselines across three sets</h2>
+          </div>
+          <p class="section-copy">
+            One row per method. The ASP score is the shield's own metric; the
+            neutral oracle is fixed across methods. Switch the ranking lens to
+            see how the order changes.
+          </p>
+        </div>
+
+        <div class="tabs" id="set-tabs" role="group" aria-label="Dataset"></div>
+        <p class="set-note" id="set-note"></p>
+
+        <div class="controls">
+          <label class="control">
+            <span>Rank by</span>
+            <select id="sort-select">
+              <option value="asp">ASP fix rate (circular)</option>
+              <option value="oracle">Neutral oracle</option>
+              <option value="safe">Safe after shielding</option>
+              <option value="latency">p50 latency (fastest first)</option>
+            </select>
+          </label>
+          <span class="control-hint" id="sort-hint"></span>
+        </div>
+
+        <div class="table-wrap">
+          <table id="method-table">
+            <thead>
+              <tr>
+                <th scope="col">Method</th>
+                <th scope="col" class="num">Safe</th>
+                <th scope="col" class="num">Fixed / unsafe</th>
+                <th scope="col" class="num">Collision residual</th>
+                <th scope="col" class="num">Neutral oracle</th>
+                <th scope="col" class="num">Progress</th>
+                <th scope="col" class="num">Mean L2</th>
+                <th scope="col" class="num">p50</th>
+                <th scope="col" class="num">p95</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="legend" id="method-legend"></p>
+      </section>
+
+      <section class="section" id="oracle-components">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Neutral oracle</p>
+            <h2>What the fixed rubric sees</h2>
+          </div>
+          <p class="section-copy">
+            Same set and ranking as above. Lower violation rates are better;
+            higher legality, clearance, progress and safety are better.
+          </p>
+        </div>
+        <div class="table-wrap">
+          <table id="oracle-table">
+            <thead>
+              <tr>
+                <th scope="col">Method</th>
+                <th scope="col" class="num">Collision</th>
+                <th scope="col" class="num">Lane</th>
+                <th scope="col" class="num">Speed</th>
+                <th scope="col" class="num">Comfort</th>
+                <th scope="col" class="num">Legality</th>
+                <th scope="col" class="num">Min clearance</th>
+                <th scope="col" class="num">Progress</th>
+                <th scope="col" class="num">Safety</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="legend">
+          Legality and safety are 0-100 scores. Collision, lane, speed and
+          comfort are scene-level violation rates. Clearance and progress are
+          metres. The oracle is a weighted combination, so it is shown beside
+          the components, never instead of them.
+        </p>
+      </section>
+
+      <section class="section" id="closed-loop">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">Closed loop</p>
+            <h2>Frozen 45-run CARLA proxy</h2>
+          </div>
+          <p class="section-copy">
+            Five scenarios, three seeds, three engines. The lane-plan engine and
+            scripted kinematic actors make this a wall-cap survival proxy, not a
+            route-completion claim.
+          </p>
+        </div>
+
+        <div class="banner warn" id="protocol75" role="note"></div>
+
+        <div class="split">
+          <div>
+            <h3>45-run matrix</h3>
+            <div class="table-wrap">
+              <table id="closed-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Engine</th>
+                    <th scope="col" class="num">Collisions</th>
+                    <th scope="col" class="num">Completed</th>
+                    <th scope="col" class="num">DS proxy</th>
+                    <th scope="col" class="num">SR</th>
+                    <th scope="col" class="num">HM proxy</th>
+                    <th scope="col" class="num">Mean sim km</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3>Paired comparisons</h3>
+            <div class="table-wrap">
+              <table id="closed-paired-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Pair (A vs B)</th>
+                    <th scope="col" class="num">b01</th>
+                    <th scope="col" class="num">b10</th>
+                    <th scope="col" class="num">McNemar p</th>
+                    <th scope="col" class="num">Delta sim km [95% CI]</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <p class="note" id="closed-note"></p>
+        <p class="note" id="closed-formula"></p>
+      </section>
+
+      <p class="provenance" id="provenance"></p>
+    </main>
+
+    <footer>
+      <span>ASP Safety Shield &middot; S38 baseline report</span>
+      <span>CPU-side frozen artifacts &middot; no 75-run CARLA claim</span>
+    </footer>
+
+    <script src="baselines_data.js"></script>
+    <script src="baselines.js"></script>
+  </body>
+</html>

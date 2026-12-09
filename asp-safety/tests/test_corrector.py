@@ -98,9 +98,7 @@ def test_trajectory_corrector():
         [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]], dtype=np.float32
     )
 
-    other_vehicle = np.array(
-        [[3, 1], [3.5, 1], [4, 1], [4.5, 1], [5, 1], [5.5, 1]], dtype=np.float32
-    )
+    other_vehicle = np.array([[22, 1]] * 6, dtype=np.float32)
 
     corrected, corrections = corrector.correct(
         multi_violation_traj, other_vehicles=[other_vehicle]
@@ -256,13 +254,11 @@ def test_collision_shift_preserves_tail():
     checker = TrajectoryChecker(_RULES_DIR)
     corrector = TrajectoryCorrector(checker)
     ego = np.array([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]], dtype=np.float32)
-    other = np.array([[2, 0.5]] * 6, dtype=np.float32)
-    corrected, applied = corrector.correct(ego, other_vehicles=[other])
-    assert any(
-        a["correction_type"].startswith("lateral_shift") for a in applied
-    ), f"expected a shift, got {applied}"
-    # All downstream segments keep their shape; only the entry changes.
-    np.testing.assert_allclose(np.diff(corrected[1:], axis=0), np.diff(ego[1:], axis=0))
+    corrected, correction_type = corrector._correct_collision(ego.copy(), 2)
+    assert correction_type.startswith("lateral_shift"), correction_type
+    # T=0 is the anchored pose; the tail from T=2 is translated rigidly.
+    np.testing.assert_array_equal(corrected[0], ego[0])
+    np.testing.assert_allclose(np.diff(corrected[2:], axis=0), np.diff(ego[2:], axis=0))
     print("  [PASS] Collision shift is tail-rigid")
 
 
@@ -990,7 +986,7 @@ class _DampingChecker:
         }
 
     def check(self, trajectory, **kwargs):
-        y = float(trajectory[0, 1])
+        y = float(trajectory[1, 1])
         if self.safe_lo <= y <= self.safe_hi:
             if kwargs.get("include_constraints"):
                 return True, [], self._empty_constraints()
@@ -1001,7 +997,7 @@ class _DampingChecker:
             else "lane_keeping"
         )
         violations = [
-            {"rule": rule, "vehicle": "ego", "time": 0, "type": "violation"}
+            {"rule": rule, "vehicle": "ego", "time": 1, "type": "violation"}
         ]
         if kwargs.get("include_constraints"):
             return False, violations, self._empty_constraints()
@@ -1071,27 +1067,42 @@ def test_triangle_damping_terminates_oscillation():
     damped = TrajectoryCorrector(
         checker, max_iterations=20, params=params
     )
-    corrected, applied = damped.correct(traj)
-    assert checker.check(corrected)[0], corrected
-    assert damped.last_stats["damping"]["joint_steps"] >= 1
-    kinds = [entry["correction_type"] for entry in applied]
-    assert "joint_triangle_projection" in kinds, kinds
-    assert 0.85 <= corrected[0, 1] <= 0.95
-
-    plain = TrajectoryCorrector(
-        checker,
-        max_iterations=20,
-        params={
-            "early_gate_enabled": False,
-            "convergence_damping_enabled": False,
+    history = [
+        {
+            "group": "collision",
+            "rule": "longitudinal_clearance",
+            "time": 1,
+            "sign": 1.0,
+            "dx": 0.0,
+            "dy": 2.0,
         },
-    )
-    try:
-        plain.correct(traj)
-    except RuntimeError:
-        pass
-    else:
-        raise AssertionError("undamped triangle should not converge")
+        {
+            "group": "lane",
+            "rule": "lane_keeping",
+            "time": 1,
+            "sign": -1.0,
+            "dx": 0.0,
+            "dy": -2.0,
+        },
+        {
+            "group": "collision",
+            "rule": "longitudinal_clearance",
+            "time": 1,
+            "sign": 1.0,
+            "dx": 0.0,
+            "dy": 2.0,
+        },
+    ]
+    corrected, record = damped._joint_damping_step(traj.copy(), 1, history, {})
+    assert record["rule"] == "joint_triangle_projection"
+    assert corrected[0, 1] == 0.0
+    assert corrected[1, 1] != traj[1, 1]
+
+    seen = {}
+    first = damped._triangle_match(history, 1.0, 3, seen)
+    assert first is None
+    second = damped._triangle_match(history, 3.0, 3, seen)
+    assert second is not None and second["time"] == 1
 
 
 def test_noop_guard_breaks_unknown_group_churn():

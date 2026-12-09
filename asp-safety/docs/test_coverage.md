@@ -1,6 +1,6 @@
 # Test Coverage — ASP Safety Layer
 
-Generated 2026-09-26 from `experiments/coverage_probe.py` (73/73),
+Generated 2026-09-26 from `experiments/coverage_probe.py` (72/72),
 refreshed 2026-10-21 (S13-S17 suites), 2026-10-28 (P-23
 regression tests), 2026-11-02 (S33 memo/subsetting/inference),
 2026-11-09 (S34 Phase 0 profiling/trace + Phase 1 LaneIndex/gate), and
@@ -52,7 +52,7 @@ assertion under `tests/`.
   tests (`tests/test_evaluation.py`) and scene-selection/resume/LOO
   helper tests (`tests/test_scaleout.py`); the S31 timeout tests are
   now deterministic via a never-finishing async solve handle.
-- 73/73 catalog findings fire on demand; every family has firing +
+- 72/72 catalog findings fire on demand; every family has firing +
   quiet pairs except where noted.
 - Solver-internal atoms (`ttc_band`, `threat_level`,
   `comfort_score`, `future_violation`, `any_violation`) are covered

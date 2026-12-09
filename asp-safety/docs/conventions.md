@@ -18,6 +18,17 @@ schema is superseded by this + `asp_traffic_rules.md`.
 - Trajectories are ego-frame `(T, 2)`, x = forward, y = left.
   Map layers are global in nuScenes data and converted to ego frame
   by the loader (`_map_to_ego_frame`) before checking.
+- S37 frame contract: SparseDrive emits cumulative waypoints in the
+  LIDAR_TOP frame. `frames.LidarEgoTransform` applies the per-sample
+  `ego_T_lidar` calibration once at the planner boundary (predictions,
+  detections, velocities, and multimodal modes). The checker, map,
+  agents, and GT remain ego-frame. A plan that already carries a T=0
+  anchor keeps `trajectory[0] == [0, 0]`; only `t > 0` is transformed.
+- S37 anchor contract: T=0 is the current ego pose and is never moved
+  by a correction. A T=0 finding that depends on the `0 -> 1` segment
+  (heading / swept clearance) may be repaired by editing T=1; a purely
+  positional T=0 finding is reported `start_state_uncorrectable`.
+  `TrajectoryCorrector.last_stats['anchor']` records the evidence.
 - Clingo integers are 32-bit: keep every product below ~2e9
   (decimeter units, sign-split abs forms, banded lookups).
 

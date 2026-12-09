@@ -395,6 +395,7 @@ class NuScenesLoader:
             "extrinsics": extrinsics,
             "ego2global": ego2global,
             "timestamp": timestamp,
+            "ego_T_lidar": np.eye(4, dtype=np.float32),
         }
 
     def _load_nuscenes_sample(self, scene_idx: int) -> Dict[str, np.ndarray]:
@@ -749,6 +750,7 @@ class NuScenesLoader:
             "extrinsics": np.stack(extrinsics).astype(np.float32),
             "ego2global": ego2global,
             "timestamp": timestamp,
+            "ego_T_lidar": ego_T_lidar.astype(np.float32),
         }
 
     def get_trajectory(self, scene_idx: int = 0) -> np.ndarray:

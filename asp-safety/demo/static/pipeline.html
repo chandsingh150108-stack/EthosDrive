@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ASP Safety Shield — Pipeline &amp; Coverage</title>
+    <title>ASP Safety Shield — Pipeline</title>
     <link rel="stylesheet" href="pipeline.css" />
   </head>
   <body>
@@ -18,7 +18,7 @@
       <nav>
         <a href="index.html">Home</a>
         <a href="dashboard.html">Dashboard</a>
-        <a href="slides.html">Slides</a>
+        <a href="baselines.html">Baselines</a>
       </nav>
     </header>
 
@@ -62,59 +62,12 @@
           <h2>3 · Scene-6 audit</h2>
           <div id="repair" class="repair"></div>
         </article>
-
-        <article class="card span2">
-          <h2>4 · Rule coverage (10 saved scenes)</h2>
-          <div class="coverage-head">
-            <span id="coverage-summary" class="note"></span>
-            <span class="legend-note">
-              <i class="sw h0"></i>0 <i class="sw h1"></i>1
-              <i class="sw h2"></i>2+
-            </span>
-          </div>
-          <div id="heatmap" class="heat-wrap"></div>
-          <p class="note">
-            Family-level aggregation of the 72 finding heads on the saved raw
-            plans. A zero cell means the family did not fire on that plan; the
-            checker still evaluated it.
-          </p>
-        </article>
-
-        <article class="card span2">
-          <h2>5 · Finding-head coverage</h2>
-          <div id="heads" class="heads"></div>
-          <p id="heads-note" class="note"></p>
-        </article>
-
-        <article class="card span2">
-          <h2>6 · Why some rules are silent on nuScenes</h2>
-          <div class="n1">
-            <div>
-              <h3>Active on N-1</h3>
-              <p id="n1-active" class="rules"></p>
-            </div>
-            <div>
-              <h3>Permanently silent</h3>
-              <p id="n1-silent" class="rules"></p>
-            </div>
-            <div>
-              <h3>Context-gated</h3>
-              <p id="n1-gated" class="rules"></p>
-            </div>
-          </div>
-          <p class="note">
-            Source: <code>docs/test_coverage.md</code>. nuScenes-mini has no
-            posted speed limits or road types, no signal phases, and no
-            intent/maneuver facts, so those rules are honestly silent rather
-            than guessed. The defaults stay silent by design.
-          </p>
-        </article>
       </section>
     </main>
 
     <footer>
       <span>ASP Safety Layer · S37 Gate A artifacts</span>
-      <span><a href="dashboard.html">Replay dashboard</a> · <a href="slides.html">Slides</a></span>
+        <span><a href="dashboard.html">Replay dashboard</a></span>
     </footer>
 
     <script src="ml_data.js"></script>

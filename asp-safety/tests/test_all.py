@@ -113,7 +113,7 @@ def run_all_tests():
     except Exception as e:
         results["Pipeline"] = f"FAIL: {e}"
 
-    # Test 7: ASP Rules (full 63-rule catalog via basic.lp)
+    # Test 7: ASP Rules (full 67-rule catalog via basic.lp)
     print("\n[7/7] Testing ASP Rules...")
     try:
         import clingo

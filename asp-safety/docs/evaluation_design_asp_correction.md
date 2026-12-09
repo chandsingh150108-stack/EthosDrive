@@ -49,7 +49,7 @@
 | **B3: Oracle constrained corrector (upper bound)** | Hand-crafted optimal constraints from GT trajectory (same optimizer) | **DECLINED** — D1 tracked replay is the GT benchmark; an oracle bound would not test the deployed shield |
 
 All baselines share:
-- Same `TrajectoryChecker` (63 rules)
+- Same `TrajectoryChecker` (67 rules)
 - Same `NuScenesLoader` with tracked annotations (184 agents, 10 mini scenes)
 - Same resampling: pred 6×0.5 s → T=0 anchor + pred[1,3,5] as T=1,2,3 (horizon_s=3)
 - Same agent trajectories from planner detections (score≥0.5, cap 20, checker-culled)
@@ -62,7 +62,7 @@ All baselines share:
 
 | Ablation | Modification | Hypothesis Tested |
 |----------|--------------|-------------------|
-| **A1: Full constraint set** | All 63 rules emit constraint atoms (`x_bounds`, `y_bounds`, `v_max`, `a_max`, `lane_center`) | Complete ASP→QP→ASP loop |
+| **A1: Full constraint set** | All 67 rules emit constraint atoms (`x_bounds`, `y_bounds`, `v_max`, `a_max`, `lane_center`) | Complete ASP→QP→ASP loop |
 | **A2: Speed + lane only** | Only R1.x, R2.x emit constraints; others use heuristic fallback | Are speed/lane constraints sufficient for most gains? |
 | **A3: Collision + following only** | Only R3.x, R4.x emit constraints | Are agent-interaction constraints the differentiator? |
 | **A4: No re-validation** | Skip final `checker.check()` after QP step | Is symbolic re-validation necessary for safety? |
@@ -100,7 +100,7 @@ All baselines share:
 | **Critical rule residual** | `# scenes with any Critical-priority violation after correction / total` | B2 = 0 |
 | **False-positive proxy (GT safe rate)** | `# scenes where GT has 0 violations / total` | Context — should stay ~0.3 (known map gaps) |
 
-**Per-rule breakdown**: Report counts for each of the 63 rules (violation/hazard/warning) pre- and post-correction for both B1 and B2.
+**Per-rule breakdown**: Report counts for each of the 67 rules (violation/hazard/warning) pre- and post-correction for both B1 and B2.
 
 ---
 
@@ -175,7 +175,7 @@ Produce a **failure ledger** (JSON) per scene for paper appendix.
 - ✅ Pred safe rate: **0.00** (replay), **0.20** (calibration warm)
 - ✅ Planner L2: **11.54 m** (replay cold), **10.18 m** (calibration warm)
 - ✅ Checker latency: **180 ms** (replay), **60 ms** (calibration)
-- ✅ 63-rule catalog coverage: **73/73 findings fire** (`test_rule_registry`)
+- ✅ 67-rule catalog coverage: **72/72 findings fire** (`test_rule_registry`)
 - ✅ 20-agent synthetic checker: **37 ms** (`test_performance`)
 
 ### Experiment Status

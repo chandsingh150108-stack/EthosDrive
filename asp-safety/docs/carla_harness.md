@@ -339,3 +339,24 @@ behavioral evidence, not a deployment claim.
 - Live demo pair written to `experiments/runs/_view_demo/` (outside the
   frozen matrix glob): S3 off collided at sim 10.15 s; S3 heuristic
   wall_cap at 0.025 km, collided=False, give_up 0.0.
+
+## S38 execution attempt — 75-run matrix blocked (2026-12-08)
+
+- The seeds-1-5, 75-run matrix was **not executed**; no 75-run results
+  are claimed. The ready protocol is `experiments/midsize_closed_loop.py`.
+- Diagnostics: the UE crash contexts report
+  `PrimaryGPUBrand: AMD Radeon(TM) Graphics`; CARLA was binding to the
+  integrated GPU and crashing during map load. Added
+  `--graphics-adapter` to `experiments/carla_launch.py` and set the
+  Windows per-app preference (`HKCU\Software\Microsoft\DirectX\UserGpuPreferences`,
+  `GpuPreference=2`) for both `CarlaUE4.exe` and
+  `CarlaUE4-Win64-Shipping.exe`. CARLA then used the RTX 4050
+  (3.5 GB used), but a windowed run froze the host (CARLA + VS Code);
+  the server was killed and the GPU returned to 0 MiB.
+- Substitute evidence: `experiments/carla_paired_s38.{json,md}` computes
+  paired McNemar/bootstrap on the frozen S30 45-run matrix (seeds 1-3):
+  off 6/15 collisions, heuristic 2/15, QP 0/15; QP vs off McNemar
+  p=0.031 (6 discordant, QP better), heuristic vs off p=0.125 (4 -> 0).
+- Re-entry: close GPU-heavy apps, prefer offscreen with the NVIDIA
+  preference, or run on a >=8 GB GPU / Linux; do not repeat the
+  windowed run on this 6 GB laptop while VS Code is open.

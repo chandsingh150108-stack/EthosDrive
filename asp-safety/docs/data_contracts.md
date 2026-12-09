@@ -8,6 +8,7 @@
 | sample | loader | pipeline | `intrinsics` | f32 | (6,3,3) | fx=fy=400,cx=352,cy=128 | eye-based |
 | sample | loader | pipeline | `extrinsics` | f32 | (6,4,4) | cam-to-vehicle | eye |
 | sample | loader | pipeline | `ego2global` | f32 | (4,4) | vehicle→global, x=idx*10 | eye |
+| sample | loader | planner | `ego_T_lidar` | f32 | (4,4) | LIDAR_TOP→ego (S37 frame contract) | per-sample calibrated_sensor |
 | sample | loader | pipeline | `timestamp` | float | — | unix | 1234567890+idx*.5 |
 | context | `get_map_data` | `checker` | `map_data` | dict | — | real lanes/widths/dirs + intersections + tiled crossings/walkways, ego-frame; NO road_type/limits (unknown) | N-1 |
 | context | `get_traffic_lights` | `checker` | `traffic_lights` | dict | — | int_0 red times 0..5 (placeholder); {} on real data | honest no-knowledge |

@@ -969,10 +969,14 @@ def test_rule_registry():
     for lp in _TESTS_DIR.parent.glob("rules/*.lp"):
         src = lp.read_text()
         for m in re.finditer(
-            r"(?:violation|hazard|warning)\(\s*([a-z][a-z_0-9]*)", src
+            r"\b(?:violation|hazard|warning)\(\s*([a-z][a-z_0-9]*)", src
         ):
             catalog.add(m.group(1))
     catalog.discard("emergency_brake")  # insufficient/4 payload, not a rule
+    # The word boundary excludes any_violation(ego) / future_violation(ego),
+    # which previously contributed a false "ego" head.
+    assert "ego" not in catalog, f"registry false positive: {sorted(catalog)}"
+    assert len(catalog) == 72, f"expected 72 finding heads, got {len(catalog)}"
     asserted = set()
     for tf in _TESTS_DIR.glob("test_*.py"):
         for m in re.finditer(r"['\"]([a-z_]+)['\"]", tf.read_text()):

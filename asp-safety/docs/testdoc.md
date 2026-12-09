@@ -25,7 +25,7 @@ python tests/test_all.py
 
 **What we are doing:** One pass over every component: planner predict shape,
 checker slow=safe, corrector fast→safe, loader sample shape, `l2 == 1/3`,
-pipeline `run` keys, full 63-rule catalog grounding via `basic.lp`.
+pipeline `run` keys, full 67-rule catalog grounding via `basic.lp`.
 
 **What it demonstrates:** The pipeline is plumbed end to end
 (predict → check → correct → batch → ground). A pass here does not prove
@@ -195,7 +195,7 @@ priority with corrected-safe check, correction shape+safety.
 **What it demonstrates:** Core families fire on demand; the full
 battery (turning, overtaking, predictive, intersection, comfort,
 flags) lives in `test_t2_coverage.py` (§11) with the P-9 registry
-(73/73 findings asserted) as the tripwire.
+(72/72 findings asserted) as the tripwire.
 
 ---
 
@@ -259,7 +259,7 @@ semantics (weak — unverified mapping).
 | test_sparse_drive.py | no (golden only) | no | interface shapes + STEP_DT + N-2 API/status |
 | test_pipeline.py | yes | no | proposal→veto→fix loop |
 | test_rules.py | yes | n/a | per-category firing |
-| test_t2_coverage.py | yes | n/a | full battery firing+quiet + registry 73/73 |
+| test_t2_coverage.py | yes | n/a | full battery firing+quiet + registry 72/72 |
 | test_constraint_emission.py | yes | no | rules emit ASP bound atoms |
 | test_qp_feasibility.py | yes (re-validate) | no | QP projections, ranges, disjoint/wide, bounds families, hold-back |
 | run_evaluation.py | yes (via pipeline) | no | batch reporting |
@@ -279,7 +279,7 @@ R9.1/R9.3-R9.5, R10.1/R10.3/R10.4, R11.4, R12.1-R12.3, R13.1-R13.4
 (+R12.4 score via `include_internal`), R14.2/R14.3, plus
 `test_rule_registry` (every catalog head asserted somewhere).
 
-**What it demonstrates:** 73/73 catalog findings fire on demand.
+**What it demonstrates:** 72/72 catalog findings fire on demand.
 Rule-design fixes proven here: R3.4/R15.4 int32 overflows,
 R6.2 roundabout conflict zone, pedestrian obstacles, R2.1
 transitions, targeted min-boost (corrector).

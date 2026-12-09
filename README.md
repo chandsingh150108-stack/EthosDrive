@@ -68,7 +68,7 @@ asp-safety/
 ├── configs/                 # Configuration files
 │   ├── default.yaml         # reference schema (no loader)
 │   └── correction_strategies.yaml  # corrector tuning params
-├── rules/                   # ASP traffic rules (63-rule catalog, R1-R15)
+├── rules/                   # ASP traffic rules (67-rule catalog, R1-R15)
 │   ├── helpers.lp           # shared predicates (in_lane, speed, arrival, ...)
 │   ├── speed_regulation.lp  # R1.1-R1.5
 │   ├── lane_discipline.lp   # R2.1-R2.5
@@ -125,7 +125,7 @@ asp-safety/
 │   ├── carla_metrics.py     # frozen-matrix aggregator (P25-C)
 │   ├── sign_test.py         # steering sign harness
 │   └── coverage_probe.py    # registry tripwire helper
-├── tests/                   # Unit tests (181 green)
+├── tests/                   # Unit tests (189 green)
 │   ├── test_all.py
 │   ├── test_checker.py
 │   ├── test_checker_edges.py
@@ -160,6 +160,15 @@ asp-safety/
 ```
 
 ## Status
+
+> **S37 Gate A (2026-11-12):** frame + anchor remediation landed. The
+> legacy open-loop rates below (0.50 / 0.60 / 0.838) are S34/S36
+> artifacts and are **superseded for comparison** by
+> `asp-safety/experiments/gate_a_s37.md`: 4-point checker-grid,
+> frame-corrected, anchor-locked, with explicit denominators and
+> provenance. Frame migration: raw L2 8.74 → 5.62 m mean (10 warm
+> contexts); anchor-valid new repairs 3/8 = 0.375 (heuristic and QP).
+> Tests: 189 green.
 
 CARLA multi-seed matrix complete (2026-10-31, S30): 45 runs
 (seeds 1-3 x S1-S5 x off/heuristic/qp) at
@@ -212,8 +221,8 @@ Frenet repair (warm fixed 0.600 -> 0.700; 20-context real checks
 (warm fixed 0.838 [0.750, 0.912], scene-clustered [0.725, 0.938];
 canonical entrypoints `experiments/extract_windows_s36.py` +
 `experiments/windowed_eval_s36.py`).
-181 tests green, 63-rule
-catalog with 73/73 firing coverage, warm calibration baseline (L2 10.18
+189 tests green, 67-rule
+catalog with 72/72 firing coverage, warm calibration baseline (L2 10.18
 m vs 11.54 m cold; GT 0.3 / pred 0.2 / fixed 0.5). Details:
 `whatodo.md`, `session.md`, `futuretodoist.md`. Targets below are design
 goals, not claims — measured values live in `experiments/` verdicts and
@@ -221,7 +230,7 @@ JSONs.
 
 ## Timeline
 
-Done: environment + SparseDrive integration, 63-rule catalog,
+Done: environment + SparseDrive integration, 67-rule catalog,
 checker/corrector/pipeline, real-data calibration, coverage battery,
 ASP-constrained QP correction track (S13-S17), CARLA closed-loop
 pilot (S19-S22), P-23 horizon-joint increments 1-3 (S25-S27),
@@ -265,4 +274,4 @@ This project is for educational purposes (course project).
 
 ---
 
-*Last Updated: November 11, 2026*
+*Last Updated: November 20, 2026*

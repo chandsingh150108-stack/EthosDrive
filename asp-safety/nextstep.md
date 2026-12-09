@@ -320,3 +320,264 @@ Budget: ~2 weeks of calendar at 3–4 h/day inside the approved 3-week envelope,
 ---
 
 *Plan authored and approved 2026-10-21 (session S18 closure follow-up); execution owner: P-25 workstream. This file is the frozen contract; deviations go to `docs/carla_harness.md` Deviations + ledger, not here.*
+
+---
+
+# nextstep.md — Course-Project Presentation Build Plan (CPU-only visual deliverable)
+
+**Status**: PLANNED (not started). This section is appended below the frozen P-25 plan; it does not modify or supersede anything above.
+**Context**: The research paper with the key findings is already written. The remaining goal is a *course-project presentation*. The audience (course teacher + an external reviewer) responds to a working website / ML demo / something visually compelling. Success = the neuro-symbolic contribution (neural planner + 67-rule ASP safety shield) is made *visible and interactive*, not just described in slides.
+**Decisions locked (user, this session)**: (1) 2+ weeks of build time; (2) **CPU-only / web-only** — no CARLA, no GPU, no live SparseDrive at presentation time (everything runs off saved artifacts + pre-recorded video); (3) the plan below is the blueprint; implementation starts only after this is reviewed.
+**Core idea**: "The network proposes, formal logic disposes." Show a neural planner's trajectory getting audited and repaired by 67 declarative traffic laws, live and interactively, with an honest results panel (S37 Gate A numbers).
+
+---
+
+## P0. Deliverables (what is shown)
+
+1. **Opening video (30–45 s, pre-recorded, plays first)** — split-screen CARLA: same scripted scenario, engine `off` (collides) vs `heuristic` (survives), with the ASP violations flashing on-screen. Sources: `experiments/runs/_view_demo/` (S3 cut-in: off collides at sim 10.15 s, heuristic survives), or a one-time re-run of `experiments/run_closed_loop.py --view`. This is the "wow" hook and carries zero live-demo risk (it is a video).
+2. **Interactive web dashboard (centerpiece)** — replays saved runs CPU-only off your context dumps; teacher can watch the shield fire and repair in real time, toggle raw vs shielded, switch heuristic vs QP, step through timesteps. This is the "website" box ticked.
+3. **Draw-a-trajectory playground (interactive finale)** — the presenter/teacher drags 4–6 waypoints on a lane; the same backend instantly reports which of the 67 laws were broken and animates the corrected safe path. Audience-participation closer.
+4. **Backup screen-capture** — one full recorded walkthrough of the dashboard + playground (MP4/GIF per demo) so a crash cannot end the talk.
+
+---
+
+## P1. Data sources (all already on disk; no GPU)
+
+| Source | Contents | Use |
+|---|---|---|
+| `experiments/warm_contexts_s37.json` (or `_s34`) | per-scene `(pred_traj, gt_traj, agents, map_data)` + inference flags | CPU replay contexts; no CUDA needed (`data_loader.context_from_dump`) |
+| `experiments/trajs.json` | frozen 10-scene dump (GT + pred_1s + map + boxes) | fallback replay source |
+| `experiments/gate_a_s37.md` / `gate_a_s37.json` | current frame-corrected baseline (L2 5.62 m, 3/8 = 0.375 new repairs, heuristic = QP, 2 start-state uncorrectable) | the ONLY numbers quoted in the results panel |
+| `experiments/runs/`, `experiments/runs_multiseed/`, `experiments/runs/_view_demo/` | CARLA run JSONs (off/heuristic/qp) | video evidence + optional run-replay tile |
+| `experiments/carla_metrics_multiseed.json` | 45-run aggregate (QP 0/15 collisions; lane-engine/kinematic/seed caveats) | results panel demographics, quoted WITH caveats |
+
+**Do NOT quote the legacy pre-S37 rates** (0.50 / 0.60 / 0.700 / 0.838 / 0.850) as current — they are superseded for comparison by Gate A. If shown at all, label "pre-S37, not comparison-valid."
+
+---
+
+## P2. Web dashboard — architecture
+
+```
+Browser (single page: canvas/deck.gl + controls)
+        │  fetch JSON over HTTP
+        ▼
+FastAPI (or Flask) backend  ── imports existing src/ only, no edits
+        │
+        ├─ data_loader.context_from_dump(entry)   → pred, gt, other_vehicles, map_data
+        ├─ TrajectoryChecker.check(traj, ..., include_constraints=True)
+        ├─ checker.get_safe_trajectory(...)  OR  CorrectorQP(...).correct(...)
+        └─ evaluation.py metrics (L2, fix-rate)
+```
+
+- **Backend endpoints (minimal):**
+  - `GET /scenes` → list of available scene ids + metadata (from context dump).
+  - `GET /scene/{id}` → static geometry: lanes, widths, intersections, crosswalks/sidewalks, agent series, pred + gt trajectories (all ego-frame; convert cm→m for display if the dump stores cm).
+  - `POST /check` → body `{scene_id, timestep_range, include_correction, engine}`; returns `{violations:[{rule,time,vehicle}], constraints, corrected_traj, l2_before, l2_after, is_safe_before, is_safe_after}`.
+  - `POST /playground` → body `{lane_id, waypoints_m:[...]}`; returns `{violations, corrected_traj, is_safe}` (used by the draw toy).
+- **Frontend:**
+  - Canvas or deck.gl scene: ego path (raw = red, corrected = green), agent boxes/trails, lane geometry, intersection/crosswalk tiles.
+  - Violation layer: markers at `(rule, timestep)`; side panel lists fired rules with human-readable names and the matched timestep.
+  - Controls: timestep slider; **Raw ↔ Shielded** toggle (the signature interaction — path visibly snaps from unsafe to safe); **heuristic ↔ QP** switch; rule-family toggles; scene picker.
+  - Result badges: `is_safe`, L2 before/after, "N violations → M residual," engine label.
+- **Stack choice:** prototype in **Gradio or Streamlit** (≈1 day) to de-risk, then port the polished version to **FastAPI + plain HTML/JS canvas** (a real site reads as more impressive than a Streamlit page). Avoid heavy JS frameworks; canvas is enough and lowest risk. All Python imports are read-only against `src/`; no changes to `src/`, `rules/`, or `tests/`.
+
+---
+
+## P3. "Make the ML explicit" panel
+
+The teacher asked for ML; show SparseDrive, don't hide it:
+- A panel showing **6-camera input** → **neural trajectory** → **what ASP changed**. Precompute a few demo frames: nuScenes from `get_scene_sample` (6,3,256,704), or CARLA frames from the recorded runs; store as PNGs next to the context dump so the panel is static and CPU-only.
+- A **coverage heatmap**: 67 rules × scenes, cells = fired / silent, sourced from `check(include_internal=False)` over the context dump. Communicates rigor and explains why some rules are silent on nuScenes (N-1 map-limits honesty, per `docs/test_coverage.md`).
+- One-line framing on the slide: "Neural networks are excellent average-case proposers; formal logic supplies the interpretable, auditable tail guarantee."
+
+---
+
+## P4. Draw-a-trajectory playground
+
+- Canvas over one nuScenes lane (geometry from `GET /scene/{id}`).
+- User clicks/drags 4–6 waypoints (T=0 anchored at ego pose, per the S37 anchor contract — never move T=0; a purely positional T=0 finding is reported "start-state uncorrectable").
+- POST `/playground` → backend builds a `(T,2)` ego trajectory, calls `check()` + corrector, returns fired rules + corrected path; frontend animates the fix.
+- Optional scoreboard: "You broke N laws; here's the safe version." Great closer.
+- Reuses the P2 backend entirely (≈1 extra day).
+
+---
+
+## P5. Presentation story arc (≈8 minutes, 5 beats)
+
+1. **Problem** — end-to-end planners are great on average, unsafe in the tail (speeding, red-light running); L2 improvement does not measure legality.
+2. **Idea** — wrap the neural plan in a declarative, interpretable ASP safety layer: "the network proposes, formal logic disposes." 67 integer-cm rules over 15 families; constraints + re-validation.
+3. **Demo** — opening video (Tier 1) then the live website: flip raw→shielded on one frame, violations light up, path repairs.
+4. **Honest results** — S37 Gate A: frame-corrected L2 5.62 m (raw 8.74), 3/8 = 0.375 new repairs, heuristic = QP, 2 start-state uncorrectable; CARLA multi-seed QP 0/15 shielded collisions — **state the caveats verbatim** (single rule version, lane-engine ego, kinematic scripted actors, wall-cap = hazard survival not route completion, seed n=45 still small). Honest framing is what earns marks.
+5. **Why it matters** — interpretability, formal guarantees, an auditable rulebook: what pure ML cannot provide.
+
+Slide deck is secondary to the demo; keep slides to these 5 + a backup appendix with the rule table and the numbers' provenance (each number cites a `_s37` JSON).
+
+---
+
+## P6. 14-day schedule (2+ weeks)
+
+| Day | Work | Exit criterion |
+|---|---|---|
+| 1–2 | Record the CARLA split-screen clip (GPU box, one time); freeze exact Gate A numbers; write the 5-slide arc | Video file + numeric cheat-sheet |
+| 3–6 | Gradio/Streamlit dashboard prototype on `warm_contexts_s37.json` (scene render + raw/shielded toggle) | Prototype reacts to `/check` and renders repaired path |
+| 7–10 | Port to FastAPI + canvas; add rule list, engine switch, timestep slider, results badges | Polished site runs CPU-only from a clean start |
+| 11–12 | Draw-a-trajectory playground on the same backend | Waypoint toy checks + repairs interactively |
+| 13 | Backup: export every demo to MP4/GIF; record full screen-capture walkthrough | Fallback media for every live element |
+| 14 | Rehearse the 8-min arc end-to-end on the presentation laptop (offline, no GPU/CARLA) | Full run with no network/GPU dependency |
+
+---
+
+## P7. Risks & mitigations
+
+| Risk | Trigger | Mitigation |
+|---|---|---|
+| Live demo crash / machine differs | laptop lacks env or a process dies | Everything CPU-only + offline; MP4/GIF fallback per demo (Day 13) |
+| "Is this real ML?" | reviewer skepticism | Lead with SparseDrive 6-cam inputs → plan → ASP edit panel (P3) |
+| Visual time sink | canvas polish spirals | Canvas + existing map data is sufficient; no 3D engine; prototype-first in Gradio/Streamlit |
+| Wrong numbers quoted | stale legacy rates | Only Gate A `_s37` numbers; legacy rates labeled pre-S37 if shown |
+| Overclaiming | pressure to say "reduces collisions X%" | Use the ledgered caveats; report `newly_fixed_of_unsafe` and anchor-valid denominators |
+| Context dump format mismatch | field units (cm vs m) differ | Normalize once in the backend serializer; assert shape against `(T,2)` and `context_from_dump` contract |
+
+---
+
+## P8. File plan (new files only; zero edits to `src/`, `rules/`, `tests/`)
+
+Suggested new files (names are proposals):
+- `demo/server.py` — FastAPI app + endpoints (`/scenes`, `/scene/{id}`, `/check`, `/playground`).
+- `demo/static/index.html`, `demo/static/app.js`, `demo/static/style.css` — single-page canvas frontend.
+- `demo/prototype_streamlit.py` — throwaway Gradio/Streamlit prototype (Days 3–6).
+- `demo/assets/` — precomputed camera frames, coverage heatmap JSON, recorded MP4/GIF fallbacks.
+- `demo/README.md` — how to run (`uvicorn demo.server:app`) and what each endpoint returns.
+
+Rules of engagement (same as P-25 conventions): no `TODO` comments; deviations go in `demo/README.md` or this file's ledger line, not in `docs/rule_divergences.md`; do not overwrite any frozen `experiments/*.json`; `pytest` must remain green (the demo imports `src/` read-only and adds no tests to the existing suite — optional `demo/` smoke tests only).
+
+---
+
+## P9. Verification / acceptance
+
+- Dashboard runs from a clean checkout with only Python deps (no CUDA, no CARLA, no network) and renders ≥1 scene with a working raw↔shielded toggle.
+- Every number displayed matches a `_s37` artifact; no legacy rate appears unlabeled.
+- Playground repairs a hand-drawn violation through real `TrajectoryChecker`.
+- All live elements have a recorded fallback that plays with zero setup.
+- 8-minute rehearsal completed on the presentation laptop offline.
+
+---
+
+*Presentation plan appended 2026-12-03; author/owner: course-project presentation workstream. The frozen P-25 plan above is untouched. Implementation will begin only after this blueprint is reviewed.*
+
+## P0 build status (2026-12-03)
+
+- **Deliverable 2 — interactive web dashboard: BUILT and visually verified.**
+  - `demo/build_cache.py` precomputes all 10 frame-corrected warm contexts with
+    the real `TrajectoryChecker` (`interstep_check=True`) and both correctors
+    (`heuristic`, `CorrectorQP`, `on_failure='brake'`). It writes
+    `demo/cache/scenes.json` (≈285 KiB) and `demo/static/cache.js` (the
+    `file://` fallback).
+  - `demo/server.py` is Flask, not the planned FastAPI (Flask is already
+    installed in the `asp-safety` environment; no new dependency). Routes:
+    `/`, `/api/cache`, `/api/health`, `/cache.js`, `/app.js`, `/style.css`;
+    `--host/--port` supported. Endpoints verified 200.
+  - `demo/static/` holds the canvas dashboard: scene grid with status chips
+    (`FIXED`, `SAFE`, `GATED`, `START-STATE`, `RESIDUAL`), raw/shielded paths,
+    violation rings with hover tooltips, ground truth, agents, lanes,
+    intersections, crosswalks, sidewalks, heuristic/QP switch, timestep
+    slider, play/pause, layer toggles, and query deep links
+    (`?scene=6&engine=qp&t=2`).
+  - Payload includes per-engine corrected trajectory, residual findings,
+    applied correction groups/types, latency, L2 before/after, correction
+    displacement, repair type, and the S37 Gate A baseline strip. Give-ups are
+    shown honestly (stop/hold or residual), not hidden.
+  - Default scene is chosen as the fixed scene with a moving repair (scene 6);
+    scenes 2/3 are stop/hold fixes and scenes 0/1/4/5/9 are give-ups.
+  - Verification: `node --check demo/static/app.js` OK; `py_compile` OK;
+    flake8 `--max-line-length=90` clean via the `asp-safety` env; all Flask
+    routes 200; headless-Chrome screenshot of scene 6 rendered correctly.
+  - No changes to `src/`, `rules/`, or `tests/`; the existing pytest suite is
+    unaffected.
+- **Deliverable 1 — opening split-screen video: BUILT CPU-only.**
+  `demo/render_video.py` renders the frozen S3 cut-in pair (`_view_demo`
+  off/heuristic) into `demo/assets/opening_s3.mp4` (12 s), `.gif`, and
+  `opening_s3_poster.png`: left = no shield (collides at 10.15 s), right =
+  heuristic shield (holds behind the cut-in, 96 corrections, no collision).
+  No GPU or CARLA is needed.
+- **Deliverable 3 — draw-a-trajectory playground: BUILT and verified.**
+  `POST /api/playground` validates 1-5 waypoints, prepends the `(0,0)` anchor
+  (6 points total, the `T <= 6` checker limit), runs the real checker +
+  heuristic corrector on the selected scene context, and returns violations,
+  the corrected path, residuals, applied groups, and timing. The UI has a
+  Replay/Playground switch, **up to 5 draggable waypoints**, Undo/Clear, live
+  re-check on pointer release, violation rings, a verdict panel, and deep
+  links (`?scene=6&mode=playground&points=4,-2,7,-3,10,-2,13,-1,16,0`).
+  Endpoint check (5 points): 1 `lane_keeping` finding -> safe, 2 corrections,
+  ~353 ms (checker 92 ms, corrector 197 ms).
+- **Deliverable 4 — backup walkthrough: BUILT.**
+  `demo/render_walkthrough.py` starts its own server, captures six states with
+  headless Chrome (replay, raw-only, shield-only, QP scene, give-up scene,
+  playground), and writes `demo/assets/dashboard_walkthrough.mp4` + `.gif`
+  (frames in `walk_states/`).
+- **P1 data sources / P2 dashboard architecture: COMPLETE.** Replay is CPU-only
+  from `warm_contexts_s34_frame_s37.json` + `gate_a_s37.json`; the Flask app,
+  canvas UI, cache, `file://` fallback, and live playground all run without
+  GPU, CARLA, or network.
+
+Verification: `node --check demo/static/app.js`; flake8 clean on all demo
+Python files (90 cols, `asp-safety` env); Flask routes 200; playground
+endpoint exercised; replay, playground, video poster, and six walkthrough
+states rendered and visually inspected. No changes to `src/`, `rules/`, or
+`tests/`.
+
+## P3-P9 completion status (2026-12-03)
+
+- **P3 — ML panel + coverage: BUILT.** `demo/build_ml_assets.py` (asp-safety
+  env) writes a real nuScenes-mini scene-6 6-camera sheet
+  (`assets/cameras_scene6.png`), a raw-vs-repair plan plot
+  (`assets/plan_scene6.png`), and `static/ml_data.js`: a 15-family x 10-scene
+  finding heatmap, a 72-head coverage strip (8 fired / 64 silent on the saved
+  raw plans), the scene-6 audit, and the N-1 active/silent/gated table.
+  `static/pipeline.html` (+ `pipeline.css`, `pipeline.js`) presents it; linked
+  from the dashboard topbar and the slides.
+- **P4 — playground: BUILT** (see the P0 status above; live
+  `/api/playground`, 5 draggable waypoints, Undo/Clear, re-check on release).
+  The replay also gained a continuous 0.05 s scrub slider, smooth playback,
+  interpolated visual sub-nodes, and a one-click raw -> shielded -> both
+  Compare cycle.
+- **P5 — slide deck: BUILT.** `static/slides.html`: 7 slides (5-beat story +
+  appendix), keyboard navigation (`←`/`→`, Space, Home/End, `F` fullscreen),
+  hash links, embedded opening video, dashboard screenshot, Gate A and CARLA
+  tables with caveats, and live links. A 7-page print fallback is at
+  `assets/slides.pdf` (video replaced by its poster).
+- **P6 — schedule/run of show: BUILT.** `demo/PRESENTATION_RUNBOOK.md` contains
+  the T-30 pre-flight, the 8-minute timing table, exact dashboard/playground
+  actions, and the P9 checklist.
+- **P7 — risks/fallbacks: BUILT.** Same runbook: fallback table (MP4/GIF/
+  screenshots/file:// pages), risk table (server/port/video/codec/overclaim),
+  and the numbers cheat sheet.
+- **P8 — file plan: ACTUAL.** `build_cache.py`, `build_ml_assets.py`,
+  `server.py`, `render_video.py`, `render_walkthrough.py`, `static/index.html`
+  + `app.js` + `style.css`, `static/pipeline.html` + `.css` + `.js`,
+  `static/slides.html`, `static/ml_data.js`, `static/cache.js`,
+  `cache/scenes.json`, `assets/*`, `README.md`, `PRESENTATION_RUNBOOK.md`.
+  Deviations from the original plan: Flask instead of FastAPI (already
+  installed); the Gradio/Streamlit prototype was skipped (the Flask prototype
+  was built directly); the opening video is rendered from the frozen S3 run
+  JSONs instead of a new CARLA capture (CPU-only, deterministic).
+- **P9 — verification: TECHNICAL CHECKS DONE; HUMAN REHEARSAL PENDING.**
+  - Dashboard runs CPU-only; raw <-> shielded toggle, heuristic/QP switch,
+    replay/playground modes, and deep links verified.
+  - Numbers displayed match `gate_a_s37.json`; legacy pre-S37 rates are not
+    shown unlabeled.
+  - Playground endpoint exercised with 5 waypoints (`lane_keeping` -> safe,
+    ~0.4 s); the UI renders the repair, violations, and verdict; dragging,
+    Undo, and the continuous replay scrub/smooth/Compare controls were visually
+    verified.
+  - Slides and pipeline render over HTTP and `file://`; videos/GIFs/screenshots
+    exist for every live element. `assets/slides.pdf` renders 7 pages with text
+    and the video poster fallback.
+  - `node --check` on `app.js` and `pipeline.js`; `py_compile` and flake8
+    (90 cols, `asp-safety` env) clean on all demo Python files; all Flask routes
+    200; visual QA via headless Chrome.
+  - Remaining: the presenter must run the 8-minute rehearsal on the
+    presentation laptop (runbook table). No code or asset is blocking it.
+
+Next: only the human rehearsal (and an optional PDF export of the slides).
+

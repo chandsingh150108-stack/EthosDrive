@@ -74,7 +74,7 @@
 - **Year:** 2025
 - **Published in:** Proceedings of the IEEE
 - **Relevance:** Tutorial framing traffic rules as central, explicit guardrails; covers formalization of rules, fail-safe planning, reachability analysis, trajectory repair, robustness, runtime verification, and temporal logic.
-- **Use in this project:** Conceptual backbone for the 63-rule catalog: rules as explicit central specifications plus a repair stage for violating trajectories.
+- **Use in this project:** Conceptual backbone for the 67-rule catalog: rules as explicit central specifications plus a repair stage for violating trajectories.
 - **Limitation:** Tutorial scope; rule encodings are formalism-agnostic rather than ASP-specific.
 
 ### [7] Traffic-Rule-Compliant Trajectory Repair via Satisfiability Modulo Theories and Reachability Analysis
@@ -136,7 +136,7 @@
 - **Year:** 2019
 - **Published in:** Theory and Practice of Logic Programming, Cambridge University Press, Volume 19, Issue 1, pp. 27–82
 - **Relevance:** Definitive reference for clingo's grounding-plus-solving paradigm, multi-shot operational semantics, and Python API control capacities — the exact machinery (`Control`, `add`, `ground`, `solve`, `on_model`) the project's `TrajectoryChecker` invokes.
-- **Use in this project:** Solver foundation for all 63 rules; explains per-check grounding cost and why the project uses a fresh `Control` with a pre-concatenated program blob.
+- **Use in this project:** Solver foundation for all 67 rules; explains per-check grounding cost and why the project uses a fresh `Control` with a pre-concatenated program blob.
 - **Limitation:** General ASP systems paper; driving-specific encodings (integer-cm, squared speeds, horizon bounds) are the project's own contribution.
 
 ---

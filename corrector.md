@@ -1749,3 +1749,129 @@ windows (8/scene, stride 4, 4-point/3 s). Heuristic fixed 0.838
 
 181 pytest green; test_all 7/7; perf 2/2; flake8 clean; no frozen
 artifact overwritten.
+
+# S37 — Research Paper Enrichment (Locked Decisions, 2026-11-12)
+
+Status: LOCKED. Scope: `paper/report.tex` claims, S37 evaluation
+artifacts, and this ledger. No frozen artifact is overwritten; new
+files use `_s37`.
+
+## D1. Rule count (verified from `rules/`)
+
+- 67 distinct rule IDs across the 15 families (R1 5, R2 5, R3 4, R4 5,
+  R5 5, R6 5, R7 5, R8 4, R9 5, R10 4, R11 4, R12 4, R13 4, R14 4,
+  R15 4).
+- 68 `violation` heads + 3 `hazard` + 1 `warning` = 72 finding heads;
+  one `insufficient` payload (`emergency_brake`); 8 constraint heads
+  (including `x_bounds_range`/`y_bounds_range`).
+- Paper changes: "63-rule" -> "67-rule" (7 occurrences); Table 1 total
+  row 63 -> 67; "73/73" -> "72 finding heads"; "14 rules" -> "12 hard
+  rule IDs (18 including advisory/internal)".
+- The legacy "63" strings in `rules/basic.lp`, `rules/helpers.lp`,
+  `asp_traffic_rules.md`, `README.md`, and the current docs were
+  corrected to 67 on 2026-11-20. The registry regex false-matched
+  `any_violation(ego)`; the word-boundary fix now reports 72/72.
+
+## D2. Current baseline = S37 Gate A
+
+- Use `experiments/gate_a_s37.json`/`.md` as the current open-loop
+  baseline: raw vs frame, 10 warm 4-point contexts,
+  `interstep_check=True`, zero anchor moves.
+- Frame: L2 5.623 m [3.240, 8.320] (raw 8.737 [5.073, 12.900]);
+  initial safe 2/10; newly fixed 3/8 = 0.375 [0.125, 0.750];
+  anchor-valid 3/8 = 0.375; final safe 5/10; start-state
+  uncorrectable 2; heuristic = QP.
+- Raw: L2 8.737; initial safe 0/10; newly fixed 3/10 = 0.300
+  [0.000, 0.600]; anchor-valid 3/10 = 0.300; final safe 3/10;
+  start-state uncorrectable 4.
+- 80 windows: frame L2 6.175 (raw 9.053; improved 59/80, worsened 21).
+- Legacy rates 0.50 / 0.60 / 0.700 / 0.838 / 0.850 are pre-S37 and must
+  be labeled "pre-S37, not comparison-valid" (README already says this).
+
+## D3. Run post-S37 replay/window evaluations first
+
+- Window (CPU-only): evaluate
+  `experiments/warm_windows_s36_frame_s37.json` with
+  `interstep_check=True`, anchor stats, newly-fixed-of-unsafe, and
+  agent-bearing denominators; write
+  `replay_warm_windowed_s37.json` + `windowed_eval_s37.md`.
+- Replay (GPU): extend `replay_eval.py` with `--interstep` and S37
+  summary fields (initial safe, newly fixed/unsafe, anchor-valid,
+  start-state uncorrectable); match GT/pred horizons; run warm
+  heuristic + QP on tracked annotations; write
+  `replay_warm_{heuristic,qp}_s37.json` (+ optional context dump).
+- GPU (RTX 4050) is available for the replay runs.
+- Do not overwrite any S29-S36 artifact.
+
+## D4. Paper audit fixes (approved)
+
+- QP naming: `ConstraintOptimizer` is proximal gradient + alternating
+  projections, not a true quadratic program. Keep `CorrectorQP` as the
+  code identifier but define the engine once as
+  "constrained-projection corrector (code name `CorrectorQP`)"; remove
+  "Quadratic-Program" as a claim.
+- Constraint heads: eight (add the two range families); fix Method's
+  "six".
+- Exemptions: 12 hard rule IDs (18 including advisory/internal), not 14.
+- Registry: 72 finding heads, not 73/73.
+- Bound-family table: use `experiments/qp_ablation_s34.json` (latest):
+  heuristic 0.375 / 490.9 ms; QP full 0.375 / 589.9 ms;
+  caps 0.000 / 71.7 ms; boxes 0.000 / 182.4 ms.
+  Scene 7: heuristic 609.6 ms vs QP 290.0 ms (2.1x), L2 19.96 vs
+  20.40 m (+0.43 m). Re-derive fallback attribution from the JSON rows
+  before writing.
+  (The requested "1b_albation_s34.json" is read as
+  `qp_ablation_s34.json`; no file with the former name exists.)
+
+## D5. Paper edit map
+
+- `report.tex`: date; abstract; related work (67/72, QP naming);
+  Method (eight heads; S37 frame/anchor/interstep paragraph);
+  Experiments (S37 gate table; post-S37 replay/window tables; latest
+  bound table; relabel pre-S37 tables); Analysis; Limitations;
+  Conclusion.
+- Keep CARLA 45-run and P-23 frozen-dump results; clarify that the
+  S37 warm-gate 0.375 and the frozen-dump 0.375 are different
+  denominators.
+- Add the derived frame L2 CI 5.62 [3.24, 8.32] (bootstrap, 10,000
+  resamples, seed 0), labeled as derived from
+  `frame_migration_s37.json`.
+
+## D6. Verification
+
+- `pdflatex` twice; no undefined citations/references.
+- Every new number cites a `_s37` JSON/MD; no claim beyond artifacts.
+- Replay/window rates report `newly_fixed_of_unsafe` and
+  `anchor_valid_fixed_of_unsafe`; if anchor-valid is lower, report it.
+- No frozen artifact overwritten. Repo-wide 63/73 -> 67/72 doc/test
+  sync completed 2026-11-20 (D7).
+
+## D7. Execution closeout (2026-11-20)
+
+- **Window** (`windowed_eval_s37.py`, CPU-only; frame-corrected
+  contexts, `interstep_check=True`, anchor stats):
+  80 windows, 36/80 initially safe; 28/44 = 0.636 [0.500, 0.773]
+  newly fixed (cluster [0.421, 0.792]); 28/44 anchor-valid;
+  6 start-state uncorrectable; L2 6.18 m. Agent-bearing 38:
+  11/38 initially safe; 11/27 = 0.407 [0.222, 0.593]
+  (cluster [0.214, 0.625]); 11/27 anchor-valid; L2 6.51 m.
+  Heuristic = `CorrectorQP` (McNemar p=1.0). Artifacts:
+  `replay_warm_windowed_s37.json`, `windowed_eval_s37.md`.
+- **Replay** (GPU, warm 5-frame walk, 184 tracked agents,
+  `interstep_check=True`): 10 scenes, 2/10 initially safe;
+  3/8 = 0.375 [0.125, 0.750] newly fixed; 3/8 anchor-valid;
+  2 start-state uncorrectable; L2 6.51 m [3.73, 9.65]; GT-safe
+  4-point 0.30; pred-safe 0.20; final-safe 5/10. Heuristic =
+  `CorrectorQP` scene by scene; corrector 1363/1450 ms. Artifacts:
+  `replay_warm_heuristic_s37.json`, `replay_warm_qp_s37.json`,
+  `replay_warm_contexts_s37.json`.
+- **Paper** (`paper/report.tex`): 67 rule IDs / 72 finding heads,
+  eight bound heads, S37 gate/replay/window tables, latest
+  `qp_ablation_s34.json` bound numbers, and the audit wording fixes.
+  `pdflatex` twice: 13 pages, no undefined references.
+- **Repo sync complete (2026-11-20):** current docs (`rules/basic.lp`,
+  `rules/helpers.lp`, `asp_traffic_rules.md`, `README.md`, docs,
+  source/test comments, and `paper/literature.md`) now use 67 rules /
+  72 heads; `tests/test_t2_coverage.py::test_rule_registry` uses a
+  word-boundary regex and asserts 72 heads with no `ego` false
+  positive. No frozen S29-S36 artifact was overwritten.

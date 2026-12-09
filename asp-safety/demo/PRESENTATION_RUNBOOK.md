@@ -1,19 +1,19 @@
 # Presentation Runbook — ASP Safety Shield
 
-Course-project demo: slides, live dashboard, live playground, opening video,
-backup walkthrough. Everything runs on CPU; no GPU, CARLA, or network is
-needed at presentation time (the playground needs the local server).
+Course-project demo: live dashboard with ASP and baseline routes, opening
+video, backup walkthrough. Everything runs on CPU; no GPU, CARLA, or network is
+needed at presentation time.
 
 ## Status
 
 | Plan | Item | Status |
 |---|---|---|
-| P0 | Opening video, dashboard, playground, backup walkthrough | done |
+| P0 | Opening video, dashboard, baseline routes, backup walkthrough | done |
 | P1 | CPU-only data sources (`warm_contexts_s34_frame_s37.json`, `gate_a_s37.json`) | done |
 | P2 | Web dashboard architecture (Flask + canvas + cache) | done |
-| P3 | ML panel + coverage heatmap (`pipeline.html`) | done |
-| P4 | Draw-a-trajectory playground | done |
-| P5 | 5-beat slide deck (`slides.html`) | done |
+| P3 | ML panel + scene audit (`pipeline.html`) | done |
+| P4 | Route comparison (ASP, STL, SMT, MICP, CommonRoad) | done |
+| S38 | Baselines, neutral oracle (`baselines.html`) | done |
 | P6 | 14-day schedule / run of show | done (this file) |
 | P7 | Risks + fallbacks | done (this file) |
 | P8 | File plan | done (actual files below) |
@@ -27,67 +27,75 @@ From `asp-safety/`:
 # 1. Replay cache (only if missing or rules changed)
 python demo/build_cache.py
 
-# 2. ML/coverage assets (needs the asp-safety env: nuscenes + matplotlib)
+# 2. Add the five CommonRoad scenarios (uses the cr-route venv)
+python demo/build_commonroad_cache.py
+
+# 3. S38 baselines cache (no planner, no CARLA)
+python demo/build_s38_cache.py
+
+# 3. ML assets (needs the asp-safety env: nuscenes + matplotlib)
 & "$env:USERPROFILE\anaconda3\envs\asp-safety\python.exe" demo/build_ml_assets.py
 
-# 3. Optional: regenerate media (assets already committed in the working tree)
+# 4. Optional: regenerate media (assets already committed in the working tree)
 python demo/render_video.py
 python demo/render_walkthrough.py
 
-# 4. Serve everything
+# 5. Serve everything
 python demo/server.py
 ```
 
 Open these tabs (all on `http://127.0.0.1:5000`):
 
-1. `slides.html` — the deck (start here).
-2. `/` — landing page.
-3. `dashboard.html` — replay dashboard (scene 6 is the default).
-4. `dashboard.html?scene=6&mode=playground` — playground.
-5. `pipeline.html` — ML + coverage panel.
+1. `/` — landing page.
+2. `dashboard.html` — replay dashboard (scene 6 is the default).
+3. `dashboard.html?scene=6&method=all` — all routes overlaid.
+4. `pipeline.html` — ML + scene audit panel.
+5. `baselines.html` — S38 baselines and neutral oracle.
 
 If port 5000 is busy: `python demo/server.py --port 5050` and use that port.
 
-Offline fallback (no server): open `demo/static/slides.html`,
-`demo/static/index.html` (landing), `demo/static/dashboard.html`, and
-`demo/static/pipeline.html` directly. Videos and screenshots are local. The
-playground needs the server.
+Offline fallback (no server): open `demo/static/index.html` (landing),
+`demo/static/dashboard.html`, `demo/static/pipeline.html`, and
+`demo/static/baselines.html` directly.
+Videos, screenshots and the replay cache are local.
 
 ## Run of show (8 minutes)
 
 | Time | Beat | Action |
 |---|---|---|
-| 0:00 | Problem | Slide 2: L2 is not legality; tail events are the risk. |
-| 0:45 | Idea | Slide 3: cameras -> SparseDrive -> ASP 67 rules -> repair. |
-| 1:45 | Opening video | Slide 4: play `opening_s3.mp4` (off collides, shield holds). |
-| 3:00 | Dashboard | Scene 6: flip **Shielded** off/on; switch **CorrectorQP**; show scene 0 (honest hold). |
-| 5:00 | Playground | Click 3 waypoints; show findings -> repair (~0.4 s). |
-| 6:30 | Results | Slide 5: Gate A + CARLA 45-run; read the caveats. |
-| 7:30 | Close | Slide 6: interpretability + guarantees; appendix links. |
+| 0:00 | Problem | L2 is not legality; tail events are the risk. |
+| 0:45 | Idea | Cameras → SparseDrive → ASP 67 rules → repair; show `pipeline.html`. |
+| 1:45 | Opening video | Play `opening_s3.mp4` (off collides, shield holds). |
+| 3:00 | Dashboard | Scene 6: pick **ASP QP**, then show scene 0 (honest hold). |
+| 5:00 | All routes | Scene 6, **All methods**: raw, ASP heuristic/QP, STL, SMT, MICP overlaid. |
+| 6:30 | Results | `baselines.html`: Gate A + CARLA 45-run. |
+| 7:30 | Close | Interpretability + guarantees; questions. |
 
 ### Dashboard script
 
-- Default: scene 6, heuristic, both paths shown. Say: “red is the neural
-  plan; green is the ASP repair; rings are raw violation timesteps.”
-- Click **Compare** to cycle both → raw-only → shielded-only. The raw path
-  remains; the verdict still reflects the engine, and the layer-view note says
-  which overlay is hidden.
+- Default: scene 6, ASP heuristic, raw reference dashed red.
+- Pick a route in the **Route** selector; every choice redraws the verdict and
+  the scene-list chips. **All methods** overlays raw, ASP heuristic, ASP QP,
+  STL, SMT and MICP with a legend and a per-method table.
 - Drag the timeline or click the path to scrub continuously; **Play** animates
-  the ego smoothly with interpolated sub-nodes.
-- Click **CorrectorQP** to show engine parity.
-- Click **S0**: the banner reads `EMERGENCY HOLD (uncorrectable)`; this is the
-  documented P-23 maneuver boundary, not a hidden failure.
-- Optional: **S3** is a stop/hold repair; **S7/S8** are already safe.
+  the ego smoothly.
+- Pick **ASP QP** to show engine parity.
+- Click **Construction**: the banner reads `Emergency hold (uncorrectable)`;
+  this is the documented P-23 maneuver boundary, not a hidden failure.
+- Optional: **Jaywalker** is a stop/hold repair; **Night speed** and
+  **Wet night** are already safe.
+- Open a **CommonRoad** scene to show the official-route map and rule
+  residuals.
 
-### Playground script
+### Route comparison script
 
-- Switch to **Playground**; click up to 5 points across a lane/agent.
-- Drag a point to move it; the check re-runs on pointer release. Use **Undo**
-  / **Clear**.
-- The verdict panel shows initial findings, the repaired path, residual
-  findings, applied groups, and latency. A typical 5-point scene-6 path is
-  `lane_keeping -> safe` in ~0.4 s.
-- Clear and draw a second path if time allows.
+- Switch to **All methods** and name the lead route (green, ASP heuristic).
+- Point out that STL, SMT and MICP are scored by the same 67-rule checker and
+  were not tuned to it; the residual column is the honest signal.
+- Switch to **SMT (Z3)** or **MICP** alone to show its verdict, solver status
+  and residual rings.
+- Select a **CommonRoad** scene (lane change, junction merge, straight-through
+  junction, roundabout left, right turn) to show the official-route map.
 
 ## Fallbacks
 
@@ -96,10 +104,9 @@ playground needs the server.
 | Opening video | `demo/assets/opening_s3.mp4` (also `.gif`, poster) |
 | Dashboard | `demo/assets/dashboard_walkthrough.mp4` (also `.gif`) |
 | Dashboard stills | `demo/assets/walk_states/replay_scene6.png`, `raw_only.png`, `giveup_scene0.png` |
-| Playground | `demo/assets/walk_states/playground.png` (5-point demo) or the deep link above |
-| Slides | `demo/static/slides.html` from `file://` |
-| Slides PDF | `demo/assets/slides.pdf` (7 pages; video poster fallback) |
-| Coverage | `demo/static/pipeline.html` from `file://` |
+| All routes | `dashboard.html?scene=6&method=all` or `walk_states/replay_scene6.png` |
+| Pipeline | `demo/static/pipeline.html` from `file://` |
+| Baselines | `demo/static/baselines.html` from `file://` (`baselines_data.js`) |
 
 If the server dies, switch to the `file://` pages and the videos. If the video
 codec fails, use the GIF.
@@ -110,7 +117,7 @@ codec fails, use the GIF.
 |---|---|
 | Live server crash | `file://` pages + MP4/GIF fallbacks; no network dependency |
 | Port 5000 busy | `--port 5050` |
-| Playground slow on a hard path | Show the prefilled deep link; typical is ~0.4 s |
+| All-routes overlay slow | Use the single-route selector; the cache is precomputed |
 | Video autoplay blocked | Click play; the poster and GIF are available |
 | Quoting stale numbers | Use only the cheat sheet below; legacy pre-S37 rates are not shown |
 | Reviewer asks about CARLA/GPU | The demo is CPU-only; CARLA evidence is the frozen 45-run matrix |
@@ -148,17 +155,14 @@ pedestrians, weather, workers). Silence is documented in
 
 ## P9 acceptance checklist
 
-- [x] Dashboard runs from the repo CPU-only and renders a scene with a working
-  raw <-> shielded toggle and heuristic/QP switch.
+- [x] Dashboard runs from the repo CPU-only and renders the ASP heuristic/QP,
+  STL, SMT, MICP and all-methods routes over the nuScenes and CommonRoad scenes.
 - [x] Every displayed number matches a `_s37` artifact; no legacy rate is shown
   unlabeled.
-- [x] The playground repairs hand-drawn violations through the real
-  `TrajectoryChecker` with up to 5 draggable waypoints (verified: 5-point
-  `lane_keeping -> safe`, ~0.4 s).
+- [x] Each baseline route is the real STL/SMT/MICP repair baked into the cache,
+  and CommonRoad routes use the official route planner where available.
 - [x] Every live element has a recorded fallback (videos, GIFs, screenshots).
-- [x] Slides and pipeline page render from both HTTP and `file://`.
-- [x] `demo/assets/slides.pdf` renders 7 pages with text and the video poster
-  fallback.
+- [x] Pipeline page renders from both HTTP and `file://`.
 - [ ] 8-minute rehearsal on the presentation laptop (presenter; use the table
   above). This is the only open acceptance item.
 
@@ -166,16 +170,17 @@ pedestrians, weather, workers). Silence is documented in
 
 | File | Purpose |
 |---|---|
-| `demo/build_cache.py` | Replay cache from the S37 context dump |
-| `demo/build_ml_assets.py` | 6-camera sheet, plan plot, coverage data |
-| `demo/server.py` | Flask: replay, playground, pages, assets |
+| `demo/build_cache.py` | Replay cache from the S37 context dump (ASP + baselines) |
+| `demo/build_commonroad_cache.py` | Append the five CommonRoad scenarios |
+| `demo/_dump_commonroad.py` | CommonRoad loader for the compatible venv |
+| `demo/build_ml_assets.py` | 6-camera sheet, plan plot, scene audit data |
+| `demo/server.py` | Flask: caches, pages, assets, legacy playground endpoint |
 | `demo/render_video.py` | Opening split-screen S3 video |
 | `demo/render_walkthrough.py` | Backup dashboard walkthrough |
 | `demo/static/index.html` | Landing page |
-| `demo/static/dashboard.html` | Replay dashboard + playground UI |
-| `demo/static/pipeline.html` | ML + coverage page (P3) |
-| `demo/static/slides.html` | 5-beat deck + appendix (P5) |
-| `demo/static/ml_data.js` | Generated coverage/repair data |
+| `demo/static/dashboard.html` | Replay dashboard with route comparison |
+| `demo/static/pipeline.html` | ML + scene audit page (P3) |
+| `demo/static/ml_data.js` | Generated scene-audit data |
 | `demo/assets/*` | MP4/GIF/poster/state screenshots |
 
 Deviations from the original plan: Flask instead of FastAPI (already

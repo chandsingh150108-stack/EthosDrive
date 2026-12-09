@@ -1,8 +1,11 @@
 (function () {
   const data = window.__ML_DATA__;
   if (!data) {
-    document.getElementById("coverage-summary").textContent =
-      "ml_data.js missing — run `python demo/build_ml_assets.py`.";
+    const host = document.getElementById("repair");
+    if (host) {
+      host.textContent =
+        "ml_data.js missing — run `python demo/build_ml_assets.py`.";
+    }
     return;
   }
 
@@ -95,72 +98,5 @@
     );
   }
 
-  function renderHeatmap() {
-    const summary = document.getElementById("coverage-summary");
-    summary.textContent =
-      `${data.heads_total} finding heads · ${data.heads_fired.length} fired ` +
-      `across ${data.scenes.length} saved scenes · ${data.heads_silent_count} ` +
-      "silent on these plans";
-    const table = node("table", "heat");
-    const thead = node("thead");
-    const headerRow = node("tr");
-    headerRow.append(node("th", "family", "Family"));
-    for (const idx of data.scenes) headerRow.append(node("th", "", `S${idx}`));
-    headerRow.append(node("th", "", "Σ"));
-    thead.append(headerRow);
-    table.append(thead);
-
-    const tbody = node("tbody");
-    for (const family of data.families) {
-      const row = node("tr");
-      const label = node("td", "family", family.label);
-      label.append(node("small", "", String(family.heads.length)));
-      row.append(label);
-      let total = 0;
-      family.per_scene.forEach((count, index) => {
-        total += count;
-        const cell = node(
-          "td",
-          count === 0 ? "h0" : count === 1 ? "h1" : "h2",
-          count === 0 ? "" : String(count)
-        );
-        cell.title = `${family.label} · scene ${data.scenes[index]} · ${count} finding(s)`;
-        row.append(cell);
-      });
-      row.append(node("td", "total", String(total)));
-      tbody.append(row);
-    }
-    table.append(tbody);
-    const host = document.getElementById("heatmap");
-    host.textContent = "";
-    host.append(table);
-  }
-
-  function renderHeads() {
-    const host = document.getElementById("heads");
-    host.textContent = "";
-    for (const head of data.heads) {
-      const cell = node("span", head.fired ? "head fired" : "head");
-      cell.title = `${head.name} · ${head.family} · ${head.fired ? "fired" : "silent"}`;
-      host.append(cell);
-    }
-    document.getElementById("heads-note").textContent =
-      "Fired on at least one saved raw plan: " +
-      data.heads_fired.map(pretty).join(", ") +
-      ". The other heads are implemented and tested but did not fire on these " +
-      "nuScenes contexts because the required facts (posted limits, lights, " +
-      "intent, pedestrians, weather) are absent.";
-  }
-
-  function renderN1() {
-    for (const key of ["active", "silent", "gated"]) {
-      document.getElementById("n1-" + key).textContent =
-        data.n1[key].join(" · ");
-    }
-  }
-
   renderRepair();
-  renderHeatmap();
-  renderHeads();
-  renderN1();
 })();

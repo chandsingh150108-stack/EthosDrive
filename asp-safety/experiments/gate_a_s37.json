@@ -1,0 +1,864 @@
+{
+  "frame_contexts": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\warm_contexts_s34_frame_s37.json",
+  "interstep_check": true,
+  "kind": "gate_a_s37",
+  "provenance": {
+    "clingo": "5.8.2",
+    "generated_at": "2026-11-12T14:24:08.594184+00:00",
+    "git_sha": "7e1f209145bc50d422a3bc416b5a4357ab2f1b1b",
+    "numpy": "2.4.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python": "3.14.0"
+  },
+  "raw_contexts": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\warm_contexts_s34.json",
+  "runs": {
+    "frame_heuristic": {
+      "contexts": "frame",
+      "engine": "heuristic",
+      "rows": [
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance"
+          ],
+          "l2": 2.4624298704343865,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance"
+          ],
+          "scene_idx": 0,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping"
+          ],
+          "l2": 1.1590945466182192,
+          "newly_fixed": false,
+          "residual": [
+            "lane_keeping"
+          ],
+          "scene_idx": 1,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 2,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "l2": 2.8251937516619936,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 2,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 1,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "l2": 7.368484090507858,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 3,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "cut_in",
+            "uncontrolled_priority"
+          ],
+          "l2": 2.7351650754767287,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "uncontrolled_priority"
+          ],
+          "scene_idx": 4,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "unsafe_lane_change_gap"
+          ],
+          "l2": 12.003905595086021,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "unsafe_lane_change_gap"
+          ],
+          "scene_idx": 5,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 1,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping"
+          ],
+          "l2": 3.0573224599245346,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 6,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": true,
+          "initial_violations": [],
+          "l2": 13.460929568066536,
+          "newly_fixed": false,
+          "residual": [],
+          "scene_idx": 7,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": true,
+          "initial_violations": [],
+          "l2": 8.248506022863968,
+          "newly_fixed": false,
+          "residual": [],
+          "scene_idx": 8,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "cut_in",
+            "wrong_way"
+          ],
+          "l2": 2.909186769378473,
+          "newly_fixed": false,
+          "residual": [
+            "cut_in",
+            "wrong_way"
+          ],
+          "scene_idx": 9,
+          "start_state_uncorrectable": false
+        }
+      ],
+      "summary": {
+        "anchor_valid_fixed_of_unsafe": 0.375,
+        "fixed_of_unsafe": 0.375,
+        "l2_mean": 5.623021775001872,
+        "l2_median": 2.9832546146515035,
+        "n": 10,
+        "n_anchor_moved": 0,
+        "n_anchor_valid_fixed": 3,
+        "n_errors": 5,
+        "n_final_safe": 5,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 8,
+        "n_newly_fixed": 3,
+        "n_start_state_uncorrectable": 2
+      }
+    },
+    "frame_qp": {
+      "contexts": "frame",
+      "engine": "qp",
+      "rows": [
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance"
+          ],
+          "l2": 2.4624298704343865,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance"
+          ],
+          "scene_idx": 0,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping"
+          ],
+          "l2": 1.1590945466182192,
+          "newly_fixed": false,
+          "residual": [
+            "lane_keeping"
+          ],
+          "scene_idx": 1,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 3,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "l2": 2.8251937516619936,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 2,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 2,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping",
+            "uncontrolled_priority"
+          ],
+          "l2": 7.368484090507858,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 3,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "cut_in",
+            "uncontrolled_priority"
+          ],
+          "l2": 2.7351650754767287,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "uncontrolled_priority"
+          ],
+          "scene_idx": 4,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "unsafe_lane_change_gap"
+          ],
+          "l2": 12.003905595086021,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "unsafe_lane_change_gap"
+          ],
+          "scene_idx": 5,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 3,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping"
+          ],
+          "l2": 3.0573224599245346,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 6,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": true,
+          "initial_violations": [],
+          "l2": 13.460929568066536,
+          "newly_fixed": false,
+          "residual": [],
+          "scene_idx": 7,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": true,
+          "initial_violations": [],
+          "l2": 8.248506022863968,
+          "newly_fixed": false,
+          "residual": [],
+          "scene_idx": 8,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "cut_in",
+            "wrong_way"
+          ],
+          "l2": 2.909186769378473,
+          "newly_fixed": false,
+          "residual": [
+            "cut_in",
+            "wrong_way"
+          ],
+          "scene_idx": 9,
+          "start_state_uncorrectable": false
+        }
+      ],
+      "summary": {
+        "anchor_valid_fixed_of_unsafe": 0.375,
+        "fixed_of_unsafe": 0.375,
+        "l2_mean": 5.623021775001872,
+        "l2_median": 2.9832546146515035,
+        "n": 10,
+        "n_anchor_moved": 0,
+        "n_anchor_valid_fixed": 3,
+        "n_errors": 5,
+        "n_final_safe": 5,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 8,
+        "n_newly_fixed": 3,
+        "n_start_state_uncorrectable": 2
+      }
+    },
+    "raw_heuristic": {
+      "contexts": "raw",
+      "engine": "heuristic",
+      "rows": [
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "l2": 6.6081200008270855,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "scene_idx": 0,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "l2": 5.409309083553847,
+          "newly_fixed": false,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "scene_idx": 1,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 2,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "longitudinal_clearance"
+          ],
+          "l2": 2.1266609579348206,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 2,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 54,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "longitudinal_clearance",
+            "wrong_way"
+          ],
+          "l2": 9.704840397104798,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 3,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "uncontrolled_priority",
+            "unsafe_lane_change_gap"
+          ],
+          "l2": 2.0541948573918987,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "uncontrolled_priority",
+            "unsafe_lane_change_gap"
+          ],
+          "scene_idx": 4,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "cut_in",
+            "lane_keeping"
+          ],
+          "l2": 18.2437551433716,
+          "newly_fixed": false,
+          "residual": [
+            "cut_in",
+            "lane_keeping"
+          ],
+          "scene_idx": 5,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance"
+          ],
+          "l2": 7.6444817915601915,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance"
+          ],
+          "scene_idx": 6,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping",
+            "lateral_clearance",
+            "longitudinal_clearance"
+          ],
+          "l2": 21.095579579003868,
+          "newly_fixed": false,
+          "residual": [
+            "lane_keeping",
+            "lateral_clearance",
+            "longitudinal_clearance"
+          ],
+          "scene_idx": 7,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 2,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "l2": 12.005625450652108,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 8,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "cut_in"
+          ],
+          "l2": 2.4800527883339543,
+          "newly_fixed": false,
+          "residual": [
+            "cut_in"
+          ],
+          "scene_idx": 9,
+          "start_state_uncorrectable": true
+        }
+      ],
+      "summary": {
+        "anchor_valid_fixed_of_unsafe": 0.3,
+        "fixed_of_unsafe": 0.3,
+        "l2_mean": 8.737262004973417,
+        "l2_median": 7.126300896193639,
+        "n": 10,
+        "n_anchor_moved": 0,
+        "n_anchor_valid_fixed": 3,
+        "n_errors": 7,
+        "n_final_safe": 3,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 10,
+        "n_newly_fixed": 3,
+        "n_start_state_uncorrectable": 4
+      }
+    },
+    "raw_qp": {
+      "contexts": "raw",
+      "engine": "qp",
+      "rows": [
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "l2": 6.6081200008270855,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "sidewalk_encroachment",
+            "wrong_way"
+          ],
+          "scene_idx": 0,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "early gate: locally infeasible trajectory (reverse required, lateral closed, off-road start)",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "l2": 5.409309083553847,
+          "newly_fixed": false,
+          "residual": [
+            "lane_keeping",
+            "wrong_way"
+          ],
+          "scene_idx": 1,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 3,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "longitudinal_clearance"
+          ],
+          "l2": 2.1266609579348206,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 2,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 3,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "longitudinal_clearance",
+            "wrong_way"
+          ],
+          "l2": 9.704840397104798,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 3,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "uncontrolled_priority",
+            "unsafe_lane_change_gap"
+          ],
+          "l2": 2.0541948573918987,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "cut_in",
+            "longitudinal_clearance",
+            "uncontrolled_priority",
+            "unsafe_lane_change_gap"
+          ],
+          "scene_idx": 4,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "cut_in",
+            "lane_keeping"
+          ],
+          "l2": 18.2437551433716,
+          "newly_fixed": false,
+          "residual": [
+            "cut_in",
+            "lane_keeping"
+          ],
+          "scene_idx": 5,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance"
+          ],
+          "l2": 7.6444817915601915,
+          "newly_fixed": false,
+          "residual": [
+            "collision_avoidance",
+            "lane_keeping",
+            "lateral_clearance"
+          ],
+          "scene_idx": 6,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "lane_keeping",
+            "lateral_clearance",
+            "longitudinal_clearance"
+          ],
+          "l2": 21.095579579003868,
+          "newly_fixed": false,
+          "residual": [
+            "lane_keeping",
+            "lateral_clearance",
+            "longitudinal_clearance"
+          ],
+          "scene_idx": 7,
+          "start_state_uncorrectable": true
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 3,
+          "error": null,
+          "final_safe": true,
+          "initial_safe": false,
+          "initial_violations": [
+            "collision_avoidance",
+            "lane_keeping"
+          ],
+          "l2": 12.005625450652108,
+          "newly_fixed": true,
+          "residual": [],
+          "scene_idx": 8,
+          "start_state_uncorrectable": false
+        },
+        {
+          "anchor_moved_stat": false,
+          "anchor_valid": true,
+          "corrections": 0,
+          "error": "Failed to correct trajectory after 100 iterations",
+          "final_safe": false,
+          "initial_safe": false,
+          "initial_violations": [
+            "cut_in"
+          ],
+          "l2": 2.4800527883339543,
+          "newly_fixed": false,
+          "residual": [
+            "cut_in"
+          ],
+          "scene_idx": 9,
+          "start_state_uncorrectable": true
+        }
+      ],
+      "summary": {
+        "anchor_valid_fixed_of_unsafe": 0.3,
+        "fixed_of_unsafe": 0.3,
+        "l2_mean": 8.737262004973417,
+        "l2_median": 7.126300896193639,
+        "n": 10,
+        "n_anchor_moved": 0,
+        "n_anchor_valid_fixed": 3,
+        "n_errors": 7,
+        "n_final_safe": 3,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 10,
+        "n_newly_fixed": 3,
+        "n_start_state_uncorrectable": 4
+      }
+    }
+  }
+}

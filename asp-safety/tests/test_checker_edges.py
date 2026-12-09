@@ -26,6 +26,8 @@ def test_shape_validation():
         np.zeros((6, 3), dtype=np.float32),  # wrong width
         np.zeros((7, 2), dtype=np.float32),  # too many steps
         np.zeros((2, 2, 2), dtype=np.float32),  # wrong ndim
+        np.zeros((0, 2), dtype=np.float32),  # empty plan
+        np.array([[0.0, 0.0], [np.nan, 1.0]], dtype=np.float32),
     ]:
         try:
             c.check(bad)
@@ -33,6 +35,24 @@ def test_shape_validation():
             continue
         raise AssertionError(f"no ValueError for shape {bad.shape}")
     print("  [PASS] Shape validation rejects bad inputs")
+
+
+def test_interstep_collision_opt_in():
+    """S37: a crossing that clears between 1 s samples is caught."""
+    ego = np.array([[0.0, 0.0], [10.0, 0.0]], dtype=np.float32)
+    agent = np.array([[5.0, 10.0], [5.0, -10.0]], dtype=np.float32)
+    off = _checker()
+    safe_off, _ = off.check(ego, other_vehicles=[agent])
+    assert safe_off, "1 s grid alone should miss the crossing"
+    on = _checker(interstep_check=True)
+    safe_on, violations = on.check(ego, other_vehicles=[agent])
+    assert not safe_on
+    assert any(
+        v.get("rule") == "collision_avoidance"
+        and v.get("source") == "interstep"
+        for v in violations
+    ), violations
+    print("  [PASS] Inter-step collision opt-in")
 
 
 def test_malformed_agents_skipped():
@@ -598,6 +618,7 @@ def test_fact_cache_parity_and_invalidation():
 
 if __name__ == "__main__":
     test_shape_validation()
+    test_interstep_collision_opt_in()
     test_malformed_agents_skipped()
     test_cull_radius()
     test_warnings_never_unsafe()

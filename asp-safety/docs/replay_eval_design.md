@@ -107,7 +107,7 @@ Source of truth: `experiments/calibration_baseline.json` (warm,
 | Pred fixed rate (calibration) | 0.50 | calibration_s29_heuristic.json |
 | Planner / checker / corrector ms | ~13269 / ~83 / ~2407 | calibration_s29_heuristic.json |
 | 20-agent check (synthetic) | 37 ms min | test_performance |
-| Catalog coverage | 73/73 findings fire | test_rule_registry |
+| Catalog coverage | 72/72 findings fire | test_rule_registry |
 | Nav-command conditioning | weak (no mappable semantics) | cmd_sweep_results.md |
 | Horizon | 3 s verified shield, blind beyond | N-3(a); extrapolation dropped |
 | Corrector A/B (mini, unsafe=8) | heuristic 0.375 = QP 0.375 | qp_ablation.json |
@@ -117,7 +117,7 @@ Source of truth: `experiments/calibration_baseline.json` (warm,
 | Warm tracked-replay A/B | fixed 0.60 = 0.60 (fixed 2,3,6,7,8,9; 4 give-ups) | replay_warm_*_s29.json |
 | CARLA 45-run matrix | collision 17.8% (off 40.0%, heur 13.3%, QP 0/15); route 37.8% | carla_metrics_multiseed.json |
 
-`paper/report.tex` now reflects the 63-rule catalog and these measured
+`paper/report.tex` now reflects the 67-rule catalog and these measured
 numbers; the numbers are mini-split evidence, not a safety claim.
 
 ## D. Scale-out and resume (S34 Phase 2)

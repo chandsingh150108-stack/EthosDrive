@@ -46,6 +46,7 @@ class SafetyLayerPipeline:
         multimodal: bool = False,
         top_k: int = 1,
         max_repair_modes: int = 2,
+        interstep_check: bool = True,
     ):
         """Initialize the pipeline.
 
@@ -66,6 +67,8 @@ class SafetyLayerPipeline:
             top_k: Number of modes to screen (1..6; K=6 benchmark).
             max_repair_modes: Corrector attempts across gate-feasible
                 modes (default 2).
+            interstep_check: S37: check 0.5 s sub-samples between the
+                1 s grid points for swept collisions (default True).
         """
         if corrector_mode not in ("heuristic", "qp"):
             raise ValueError("corrector_mode must be 'heuristic' or 'qp'")
@@ -74,7 +77,9 @@ class SafetyLayerPipeline:
         if int(max_repair_modes) < 1:
             raise ValueError("max_repair_modes must be >= 1")
         self.planner = SparseDrivePlanner(planner_path, device)
-        self.checker = TrajectoryChecker(rules_dir)
+        self.checker = TrajectoryChecker(
+            rules_dir, interstep_check=bool(interstep_check)
+        )
         self.corrector_mode = corrector_mode
         self.multimodal = bool(multimodal)
         self.top_k = int(top_k)
@@ -99,6 +104,7 @@ class SafetyLayerPipeline:
         ego2global: np.ndarray,
         timestamp: float,
         nav_cmd: Optional[np.ndarray] = None,
+        ego_T_lidar: Optional[np.ndarray] = None,
         map_data: Optional[Dict] = None,
         traffic_lights: Optional[Dict] = None,
         zones: Optional[List[Dict]] = None,
@@ -150,6 +156,7 @@ class SafetyLayerPipeline:
                 ego2global,
                 timestamp,
                 nav_cmd=nav_cmd,
+                ego_T_lidar=ego_T_lidar,
             )
         else:
             planner_output = self.planner.predict(
@@ -159,6 +166,7 @@ class SafetyLayerPipeline:
                 ego2global,
                 timestamp,
                 nav_cmd=nav_cmd,
+                ego_T_lidar=ego_T_lidar,
             )
         original_trajectory = planner_output["trajectory"]
 
@@ -296,6 +304,7 @@ class SafetyLayerPipeline:
             },
             "boxes": planner_output.get("boxes", None),
             "scores": planner_output.get("scores", None),
+            "frame": planner_output.get("frame", "ego"),
         }
 
     @staticmethod
@@ -400,6 +409,7 @@ class SafetyLayerPipeline:
                     sample["ego2global"],
                     sample["timestamp"],
                     nav_cmd=_per_scene(nav_cmd, idx),
+                    ego_T_lidar=sample.get("ego_T_lidar"),
                     map_data=map_data,
                     traffic_lights=traffic_lights,
                     zones=_per_scene(zones, idx),

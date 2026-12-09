@@ -61,6 +61,14 @@ def _rate(count, total):
     return float(count) / total if total else 0.0
 
 
+def _anchor_stats(corrector):
+    stats = getattr(corrector, "last_stats", {}) or {}
+    anchor = stats.get("anchor")
+    if not anchor:
+        anchor = (stats.get("fallback") or {}).get("anchor", {})
+    return anchor or {}
+
+
 def _resample_native(native):
     return np.vstack(
         [
@@ -121,6 +129,7 @@ def run_replay(
     warm=True,
     corrector_mode="heuristic",
     group_cap=None,
+    interstep=False,
     infer_map=False,
     infer_lights=False,
     trace_out=None,
@@ -152,7 +161,11 @@ def run_replay(
     )
 
     planner = SparseDrivePlanner(model_path, device=device)
-    checker = TrajectoryChecker(rules_dir, profile=bool(trace_out))
+    checker = TrajectoryChecker(
+        rules_dir,
+        profile=bool(trace_out),
+        interstep_check=bool(interstep),
+    )
     if corrector_mode == "qp":
         corrector = CorrectorQP(checker, record_trace=bool(trace_out))
     elif corrector_mode == "heuristic":
@@ -176,12 +189,19 @@ def run_replay(
     pred_counts_moving = Counter()
     l2_errors = []
     t_plan, t_check, t_correct = [], [], []
-    n_gt_safe = n_pred_safe = n_pred_fixed = 0
+    n_gt_safe = n_gt4_safe = 0
+    n_pred_safe = n_pred_fixed = 0
+    n_pred_newly_fixed = 0
+    n_anchor_valid_fixed = 0
+    n_start_state_uncorrectable = 0
     n_parked = n_moving = 0
     per_scene = []
     traces = {}
     contexts = {}
-    gt_safe_values, pred_safe_values, pred_fixed_values = [], [], []
+    gt_safe_values, gt4_safe_values = [], []
+    pred_safe_values, pred_fixed_values = [], []
+    newly_fixed_values, anchor_valid_values = [], []
+    start_state_values = []
     selected = set(scenes)
     resumed = {
         sid: row
@@ -195,8 +215,23 @@ def run_replay(
         t_check.append(float(row.get("ms_checker", 0.0)))
         t_correct.append(float(row.get("ms_corrector", 0.0)))
         n_gt_safe += bool(row.get("gt_safe"))
+        n_gt4_safe += bool(
+            row.get("gt_safe_4pt", row.get("gt_safe", False))
+        )
         n_pred_safe += bool(row.get("pred_safe"))
         n_pred_fixed += bool(row.get("fixed"))
+        newly = bool(
+            row.get(
+                "newly_fixed",
+                (not row.get("pred_safe")) and row.get("fixed"),
+            )
+        )
+        anchor_ok = bool(row.get("anchor_valid", False))
+        n_pred_newly_fixed += newly
+        n_anchor_valid_fixed += bool(newly and anchor_ok)
+        n_start_state_uncorrectable += bool(
+            row.get("start_state_uncorrectable", False)
+        )
         n_moving += int(row.get("n_moving", 0))
         n_parked += int(row.get("n_parked", 0))
         gt_counts.update(row.get("gt_rules", {}))
@@ -204,8 +239,16 @@ def run_replay(
         pred_counts.update(row.get("pred_rules_counts", {}))
         pred_counts_moving.update(row.get("pred_rules_moving_counts", {}))
         gt_safe_values.append(bool(row.get("gt_safe")))
+        gt4_safe_values.append(
+            bool(row.get("gt_safe_4pt", row.get("gt_safe", False)))
+        )
         pred_safe_values.append(bool(row.get("pred_safe")))
         pred_fixed_values.append(bool(row.get("fixed")))
+        newly_fixed_values.append(newly)
+        anchor_valid_values.append(bool(newly and anchor_ok))
+        start_state_values.append(
+            bool(row.get("start_state_uncorrectable", False))
+        )
         per_scene.append(row)
 
     print(
@@ -268,6 +311,7 @@ def run_replay(
                         fr["ego2global"],
                         fr["timestamp"],
                         ego_status=status,
+                        ego_T_lidar=fr.get("ego_T_lidar"),
                     )
                 else:
                     out = planner.predict_frame(
@@ -277,6 +321,7 @@ def run_replay(
                         fr["ego2global"],
                         fr["timestamp"],
                         ego_status=status,
+                        ego_T_lidar=fr.get("ego_T_lidar"),
                     )
                 prev_g, prev_t = fr["ego2global"], fr["timestamp"]
             planner.end_sequence()
@@ -288,6 +333,7 @@ def run_replay(
                     sample["extrinsics"],
                     sample["ego2global"],
                     sample["timestamp"],
+                    ego_T_lidar=sample.get("ego_T_lidar"),
                 )
             else:
                 out = planner.predict(
@@ -296,6 +342,7 @@ def run_replay(
                     sample["extrinsics"],
                     sample["ego2global"],
                     sample["timestamp"],
+                    ego_T_lidar=sample.get("ego_T_lidar"),
                 )
         plan_ms = (time.perf_counter() - t0) * 1000.0
         t_plan.append(plan_ms)
@@ -320,8 +367,18 @@ def run_replay(
             other_vehicles=all_agents or None,
             traffic_lights=traffic_lights,
         )
-        check_ms_gt = (time.perf_counter() - t0) * 1000.0
+        t_gt6 = (time.perf_counter() - t0) * 1000.0
+        t0 = time.perf_counter()
+        ok_gt4, v_gt4 = checker.check(
+            gt[:4],
+            map_data=map_data,
+            other_vehicles=all_agents or None,
+            traffic_lights=traffic_lights,
+        )
+        t_gt4 = (time.perf_counter() - t0) * 1000.0
+        check_ms_gt = (t_gt6 + t_gt4) / 2.0
         n_gt_safe += ok_gt
+        n_gt4_safe += ok_gt4
         _count(v_gt, gt_counts)
         _, v_gtm = checker.check(
             gt,
@@ -397,25 +454,48 @@ def run_replay(
             except RuntimeError as e:
                 correct_ms = (time.perf_counter() - t0) * 1000.0
                 ok_f = False
+                fixed = pred_1s
                 print(f"    corrector gave up: {e}")
         t_correct.append(correct_ms)
         if trace_out:
             traces[str(idx)] = getattr(corrector, "last_trace", [])
+        anchor = _anchor_stats(corrector)
+        anchor_valid = bool(
+            fixed.shape == pred_1s.shape
+            and np.allclose(fixed[0], pred_1s[0], atol=1e-9)
+        )
+        start_state_uncorrectable = bool(
+            anchor.get("start_state_uncorrectable", False)
+        )
+        newly_fixed = bool((not bool(ok_p)) and bool(ok_f))
         n_pred_fixed += ok_f
+        n_pred_newly_fixed += newly_fixed
+        n_anchor_valid_fixed += bool(newly_fixed and anchor_valid)
+        n_start_state_uncorrectable += start_state_uncorrectable
         gt_safe_values.append(bool(ok_gt))
+        gt4_safe_values.append(bool(ok_gt4))
         pred_safe_values.append(bool(ok_p))
         pred_fixed_values.append(bool(ok_f))
+        newly_fixed_values.append(newly_fixed)
+        anchor_valid_values.append(bool(newly_fixed and anchor_valid))
+        start_state_values.append(start_state_uncorrectable)
         row = {
             "scene": int(idx),
             "l2": float(l2_errors[-1]),
             "gt_safe": bool(ok_gt),
+            "gt_safe_4pt": bool(ok_gt4),
             "pred_safe": bool(ok_p),
             "pred_rules": sorted({v["rule"] for v in v_p}),
             "pred_rules_counts": _rule_dict(v_p),
             "pred_rules_moving_counts": _rule_dict(v_pm),
             "gt_rules": _rule_dict(v_gt),
+            "gt_rules_4pt": _rule_dict(v_gt4),
             "gt_rules_moving": _rule_dict(v_gtm),
             "fixed": bool(ok_f),
+            "newly_fixed": newly_fixed,
+            "anchor_valid": anchor_valid,
+            "start_state_uncorrectable": start_state_uncorrectable,
+            "interstep_check": bool(interstep),
             "n_agents": len(all_agents),
             "n_moving": len(moving),
             "n_parked": len(parked),
@@ -458,6 +538,8 @@ def run_replay(
         "resume_file": None if resume is None else str(resume),
         "horizon_s": 3,
         "horizon_steps_pred": 4,
+        "gt_checked_points": [6, 4],
+        "interstep_check": bool(interstep),
         "agents": "tracked-annotations",
         "warm_predictions": bool(warm),
         "corrector_mode": corrector_mode,
@@ -474,11 +556,39 @@ def run_replay(
         "l2_ci95": bootstrap_ci(l2_errors),
         "l2_leave_one_out": leave_one_out(l2_errors),
         "gt_safe_rate": _rate(n_gt_safe, len(scenes)),
+        "gt_safe_rate_6pt": _rate(n_gt_safe, len(scenes)),
         "gt_safe_rate_ci95": bootstrap_ci(gt_safe_values),
+        "gt_safe_rate_4pt": _rate(n_gt4_safe, len(scenes)),
+        "gt_safe_rate_4pt_ci95": bootstrap_ci(gt4_safe_values),
         "pred_safe_rate": _rate(n_pred_safe, len(scenes)),
         "pred_safe_rate_ci95": bootstrap_ci(pred_safe_values),
         "pred_fixed_rate": _rate(n_pred_fixed, len(scenes)),
         "pred_fixed_rate_ci95": bootstrap_ci(pred_fixed_values),
+        "n_initial_safe": n_pred_safe,
+        "n_initial_unsafe": len(scenes) - n_pred_safe,
+        "n_final_safe": n_pred_fixed,
+        "n_newly_fixed": n_pred_newly_fixed,
+        "newly_fixed_of_unsafe": _rate(
+            n_pred_newly_fixed, len(scenes) - n_pred_safe
+        ),
+        "newly_fixed_of_unsafe_ci95": bootstrap_ci(
+            [v for v, s in zip(newly_fixed_values, pred_safe_values) if not s]
+        ),
+        "n_anchor_valid_fixed": n_anchor_valid_fixed,
+        "anchor_valid_fixed_of_unsafe": _rate(
+            n_anchor_valid_fixed, len(scenes) - n_pred_safe
+        ),
+        "anchor_valid_fixed_of_unsafe_ci95": bootstrap_ci(
+            [
+                v
+                for v, s in zip(anchor_valid_values, pred_safe_values)
+                if not s
+            ]
+        ),
+        "n_start_state_uncorrectable": n_start_state_uncorrectable,
+        "start_state_uncorrectable_rate_ci95": bootstrap_ci(
+            start_state_values
+        ),
         "group_cap": group_cap,
         "per_scene": per_scene,
         "gt_rule_counts": dict(gt_counts),
@@ -497,15 +607,28 @@ def run_replay(
     print(f"  L2 mean: {summary['l2_mean']:.2f} m "
           f"(95% CI {summary['l2_ci95']['lo']:.2f}-"
           f"{summary['l2_ci95']['hi']:.2f})")
-    print(f"  GT safe rate: {summary['gt_safe_rate']:.2f} "
+    print(f"  GT safe rate (6pt): {summary['gt_safe_rate_6pt']:.2f} "
           f"(95% CI {summary['gt_safe_rate_ci95']['lo']:.2f}-"
           f"{summary['gt_safe_rate_ci95']['hi']:.2f})")
+    print(f"  GT safe rate (4pt): {summary['gt_safe_rate_4pt']:.2f} "
+          f"(95% CI {summary['gt_safe_rate_4pt_ci95']['lo']:.2f}-"
+          f"{summary['gt_safe_rate_4pt_ci95']['hi']:.2f})")
     print(f"  pred safe rate: {summary['pred_safe_rate']:.2f} "
           f"(95% CI {summary['pred_safe_rate_ci95']['lo']:.2f}-"
           f"{summary['pred_safe_rate_ci95']['hi']:.2f})")
     print(f"  pred fixed rate: {summary['pred_fixed_rate']:.2f} "
           f"(95% CI {summary['pred_fixed_rate_ci95']['lo']:.2f}-"
           f"{summary['pred_fixed_rate_ci95']['hi']:.2f})")
+    print(
+        f"  newly fixed/unsafe: {summary['n_newly_fixed']}/"
+        f"{summary['n_initial_unsafe']} "
+        f"({summary['newly_fixed_of_unsafe']:.2f}); "
+        f"anchor-valid: {summary['n_anchor_valid_fixed']}/"
+        f"{summary['n_initial_unsafe']} "
+        f"({summary['anchor_valid_fixed_of_unsafe']:.2f}); "
+        f"start-state uncorrectable: "
+        f"{summary['n_start_state_uncorrectable']}"
+    )
     print("  GT rule hits:")
     for rule, cnt in gt_counts.most_common():
         print(f"    {rule}: {cnt}")
@@ -536,6 +659,7 @@ def run_replay(
                 "corrector_mode": corrector_mode,
                 "inferred_map_attributes": bool(infer_map),
                 "inferred_traffic_lights": bool(infer_lights),
+                "interstep_check": bool(interstep),
             },
             "scenes": contexts,
         }
@@ -570,6 +694,11 @@ if __name__ == "__main__":
         type=int,
         default=None,
         help="override per-group correction cap (default: 40)",
+    )
+    ap.add_argument(
+        "--interstep",
+        action="store_true",
+        help="S37: enable the 0.5 s inter-step swept-clearance check",
     )
     ap.add_argument(
         "--infer-map",
@@ -644,6 +773,7 @@ if __name__ == "__main__":
         warm=not args.cold,
         corrector_mode=args.corrector,
         group_cap=args.group_cap,
+        interstep=args.interstep,
         infer_map=args.infer_map,
         infer_lights=args.infer_lights,
         trace_out=args.trace_out,

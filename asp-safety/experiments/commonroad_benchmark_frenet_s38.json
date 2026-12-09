@@ -1,0 +1,2470 @@
+{
+  "benchmark": {
+    "directory": "experiments\\commonroad_fixture_s38",
+    "horizon_steps": 4,
+    "kind": "commonroad_directory",
+    "n_scenarios": 6,
+    "n_skipped": 0,
+    "note": "CommonRoad directory: official route-planner lanelet IDs where available, in-repo lanelet-route fallback otherwise; Frenet ego planner; recorded obstacle predictions where available; gt equals pred, so L2 is not meaningful.",
+    "official_route": {
+      "cr_fixture_00": {
+        "n_routes": 1,
+        "route_lanelets": [
+          1
+        ],
+        "status": "ok"
+      },
+      "cr_fixture_01": {
+        "n_routes": 1,
+        "route_lanelets": [
+          1
+        ],
+        "status": "ok"
+      },
+      "cr_fixture_02": {
+        "n_routes": 1,
+        "route_lanelets": [
+          1
+        ],
+        "status": "ok"
+      },
+      "cr_fixture_03": {
+        "n_routes": 1,
+        "route_lanelets": [
+          1
+        ],
+        "status": "ok"
+      },
+      "cr_fixture_04": {
+        "n_routes": 1,
+        "route_lanelets": [
+          1
+        ],
+        "status": "ok"
+      },
+      "cr_fixture_05": {
+        "n_routes": 1,
+        "route_lanelets": [
+          1
+        ],
+        "status": "ok"
+      }
+    },
+    "official_route_status": {
+      "ok": 6
+    },
+    "planner_counts": {
+      "official_frenet": 6
+    },
+    "planner_requested": "frenet",
+    "route_lanelets": {
+      "cr_fixture_00": [
+        1
+      ],
+      "cr_fixture_01": [
+        1
+      ],
+      "cr_fixture_02": [
+        1
+      ],
+      "cr_fixture_03": [
+        1
+      ],
+      "cr_fixture_04": [
+        1
+      ],
+      "cr_fixture_05": [
+        1
+      ]
+    },
+    "route_provider_python": "C:\\envs\\cr-route\\Scripts\\python.exe",
+    "route_provider_requested": "official",
+    "scenario_ids": [
+      "cr_fixture_00",
+      "cr_fixture_01",
+      "cr_fixture_02",
+      "cr_fixture_03",
+      "cr_fixture_04",
+      "cr_fixture_05"
+    ],
+    "scenario_paths": [
+      "experiments\\commonroad_fixture_s38\\fixture_00.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_01.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_02.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_03.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_04.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_05.xml"
+    ],
+    "skipped": []
+  },
+  "kind": "midsize_openloop_s38",
+  "latency": {
+    "asp_heuristic": {
+      "max": 168.5614000307396,
+      "mean": 82.36199999616171,
+      "n": 6,
+      "p50": 84.31460001156665,
+      "p95": 165.66560001228936,
+      "p99": 167.98224002704956
+    },
+    "asp_qp": {
+      "max": 330.80060000065714,
+      "mean": 168.6899833342371,
+      "n": 6,
+      "p50": 216.8835499905981,
+      "p95": 309.9925499991514,
+      "p99": 326.638990000356
+    },
+    "micp": {
+      "max": 19.426300015766174,
+      "mean": 6.316733342828229,
+      "n": 6,
+      "p50": 5.815200012875721,
+      "p95": 16.280050011118874,
+      "p99": 18.797050014836717
+    },
+    "none": {
+      "max": 0.001800013706088066,
+      "mean": 0.001300009898841381,
+      "n": 6,
+      "p50": 0.001300009898841381,
+      "p95": 0.0017750135157257318,
+      "p99": 0.0017950136680155993
+    },
+    "smt": {
+      "max": 46.70629999600351,
+      "mean": 20.946283329976723,
+      "n": 6,
+      "p50": 23.204550001537427,
+      "p95": 43.169549986487255,
+      "p99": 45.99894999410026
+    },
+    "stl": {
+      "max": 135.07830002345145,
+      "mean": 51.77973333047703,
+      "n": 6,
+      "p50": 45.51460000220686,
+      "p95": 122.45072501536924,
+      "p99": 132.552785021835
+    }
+  },
+  "paired": [
+    {
+      "a": "asp_heuristic",
+      "b": "asp_qp",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 0.0,
+          "lo": 0.0,
+          "mean_a": 9.75,
+          "mean_b": 9.75,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 0.0
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": 0.0,
+          "lo": 0.0,
+          "mean_a": 83.0,
+          "mean_b": 83.0,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 0.0
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_heuristic",
+      "b": "micp",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 4.354166666666667,
+          "lo": 0.7291666666666666,
+          "mean_a": 9.75,
+          "mean_b": 7.244791666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 2.5052083333333335
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -0.6666666666666666,
+          "lo": -6.166666666666664,
+          "mean_a": 83.0,
+          "mean_b": 86.29166666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -3.2916666666666665
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_heuristic",
+      "b": "none",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 15.75,
+          "lo": 3.75,
+          "mean_a": 9.75,
+          "mean_b": 0.0,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 9.75
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -5.0,
+          "lo": -18.333333333333332,
+          "mean_a": 83.0,
+          "mean_b": 94.66666666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -11.666666666666666
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 4,
+        "n_discordant": 4,
+        "p_value": 0.125
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_heuristic",
+      "b": "smt",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 4.354166666666667,
+          "lo": 0.7291666666666666,
+          "mean_a": 9.75,
+          "mean_b": 7.244791666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 2.5052083333333335
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -0.6666666666666666,
+          "lo": -6.166666666666664,
+          "mean_a": 83.0,
+          "mean_b": 86.29166666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -3.2916666666666665
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_heuristic",
+      "b": "stl",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 2.25,
+          "lo": 0.28125,
+          "mean_a": 9.75,
+          "mean_b": 8.53125,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 1.21875
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -0.375,
+          "lo": -3.0,
+          "mean_a": 83.0,
+          "mean_b": 84.625,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -1.625
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_qp",
+      "b": "micp",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 4.354166666666667,
+          "lo": 0.7291666666666666,
+          "mean_a": 9.75,
+          "mean_b": 7.244791666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 2.5052083333333335
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -0.6666666666666666,
+          "lo": -6.166666666666664,
+          "mean_a": 83.0,
+          "mean_b": 86.29166666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -3.2916666666666665
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_qp",
+      "b": "none",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 15.75,
+          "lo": 3.75,
+          "mean_a": 9.75,
+          "mean_b": 0.0,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 9.75
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -5.0,
+          "lo": -18.333333333333332,
+          "mean_a": 83.0,
+          "mean_b": 94.66666666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -11.666666666666666
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 4,
+        "n_discordant": 4,
+        "p_value": 0.125
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_qp",
+      "b": "smt",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 4.354166666666667,
+          "lo": 0.7291666666666666,
+          "mean_a": 9.75,
+          "mean_b": 7.244791666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 2.5052083333333335
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -0.6666666666666666,
+          "lo": -6.166666666666664,
+          "mean_a": 83.0,
+          "mean_b": 86.29166666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -3.2916666666666665
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "asp_qp",
+      "b": "stl",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 2.25,
+          "lo": 0.28125,
+          "mean_a": 9.75,
+          "mean_b": 8.53125,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 1.21875
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -0.375,
+          "lo": -3.0,
+          "mean_a": 83.0,
+          "mean_b": 84.625,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -1.625
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "micp",
+      "b": "none",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 12.744791666666666,
+          "lo": 2.078125,
+          "mean_a": 7.244791666666667,
+          "mean_b": 0.0,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 7.244791666666667
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": -2.4583333333333357,
+          "lo": -14.597222222222223,
+          "mean_a": 86.29166666666667,
+          "mean_b": 94.66666666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -8.375
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 4,
+        "n_discordant": 4,
+        "p_value": 0.125
+      },
+      "n": 6
+    },
+    {
+      "a": "micp",
+      "b": "smt",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": 0.0,
+          "lo": 0.0,
+          "mean_a": 7.244791666666667,
+          "mean_b": 7.244791666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 0.0
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": 0.0,
+          "lo": 0.0,
+          "mean_a": 86.29166666666667,
+          "mean_b": 86.29166666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 0.0
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "micp",
+      "b": "stl",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": -0.4479166666666667,
+          "lo": -2.125,
+          "mean_a": 7.244791666666667,
+          "mean_b": 8.53125,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -1.2864583333333333
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": 3.0694444444444478,
+          "lo": 0.2916666666666667,
+          "mean_a": 86.29166666666667,
+          "mean_b": 84.625,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 1.6666666666666667
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    },
+    {
+      "a": "none",
+      "b": "smt",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": -2.078125,
+          "lo": -12.744791666666666,
+          "mean_a": 0.0,
+          "mean_b": 7.244791666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -7.244791666666667
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": 14.597222222222223,
+          "lo": 2.4583333333333357,
+          "mean_a": 94.66666666666667,
+          "mean_b": 86.29166666666667,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 8.375
+        }
+      },
+      "mcnemar": {
+        "b01": 4,
+        "b10": 0,
+        "n_discordant": 4,
+        "p_value": 0.125
+      },
+      "n": 6
+    },
+    {
+      "a": "none",
+      "b": "stl",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": -2.8125,
+          "lo": -14.25,
+          "mean_a": 0.0,
+          "mean_b": 8.53125,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -8.53125
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": 16.208333333333332,
+          "lo": 3.75,
+          "mean_a": 94.66666666666667,
+          "mean_b": 84.625,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 10.041666666666666
+        }
+      },
+      "mcnemar": {
+        "b01": 4,
+        "b10": 0,
+        "n_discordant": 4,
+        "p_value": 0.125
+      },
+      "n": 6
+    },
+    {
+      "a": "smt",
+      "b": "stl",
+      "continuous": {
+        "l2": {
+          "alpha": 0.05,
+          "hi": -0.4479166666666667,
+          "lo": -2.125,
+          "mean_a": 7.244791666666667,
+          "mean_b": 8.53125,
+          "n": 6,
+          "n_boot": 10000,
+          "point": -1.2864583333333333
+        },
+        "oracle_score": {
+          "alpha": 0.05,
+          "hi": 3.0694444444444478,
+          "lo": 0.2916666666666667,
+          "mean_a": 86.29166666666667,
+          "mean_b": 84.625,
+          "n": 6,
+          "n_boot": 10000,
+          "point": 1.6666666666666667
+        }
+      },
+      "mcnemar": {
+        "b01": 0,
+        "b10": 0,
+        "n_discordant": 0,
+        "p_value": 1.0
+      },
+      "n": 6
+    }
+  ],
+  "protocol": {
+    "copies": 1,
+    "interstep_check": true,
+    "n_scenarios": 6,
+    "note": "CommonRoad directory: official route-planner lanelet IDs where available, in-repo lanelet-route fallback otherwise; Frenet ego planner; recorded obstacle predictions where available; gt equals pred, so L2 is not meaningful.",
+    "scenario_paths": [
+      "experiments\\commonroad_fixture_s38\\fixture_00.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_01.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_02.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_03.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_04.xml",
+      "experiments\\commonroad_fixture_s38\\fixture_05.xml"
+    ],
+    "seed": 0,
+    "source": "commonroad"
+  },
+  "provenance": {
+    "generated_at": "2026-12-08T07:09:01.175286+00:00",
+    "git_sha": "7e1f209145bc50d422a3bc416b5a4357ab2f1b1b",
+    "numpy": "1.26.4",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.10.21"
+  },
+  "rows": {
+    "asp_heuristic": [
+      {
+        "check_ms": 48.9905999857001,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 18.0,
+        "latency_ms": 156.97819995693862,
+        "method": "asp_heuristic",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_00"
+      },
+      {
+        "check_ms": 33.02329999860376,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.0023999600671231747,
+        "method": "asp_heuristic",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 86.0,
+          "progress_m": 9.0,
+          "progress_score": 30.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_01"
+      },
+      {
+        "check_ms": 42.293199978303164,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 9.0,
+        "latency_ms": 85.49030002905056,
+        "method": "asp_heuristic",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_02"
+      },
+      {
+        "check_ms": 33.21050002705306,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 18.0,
+        "latency_ms": 168.5614000307396,
+        "method": "asp_heuristic",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 9.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_03"
+      },
+      {
+        "check_ms": 36.15080000599846,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 13.5,
+        "latency_ms": 83.13889999408275,
+        "method": "asp_heuristic",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 9.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_04"
+      },
+      {
+        "check_ms": 41.209999995771796,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.000800006091594696,
+        "method": "asp_heuristic",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 6.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 92.0,
+          "progress_m": 18.0,
+          "progress_score": 60.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_05"
+      }
+    ],
+    "asp_qp": [
+      {
+        "check_ms": 48.9905999857001,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 18.0,
+        "latency_ms": 220.94909998122603,
+        "method": "asp_qp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_00"
+      },
+      {
+        "check_ms": 33.02329999860376,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001100008375942707,
+        "method": "asp_qp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 86.0,
+          "progress_m": 9.0,
+          "progress_score": 30.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_01"
+      },
+      {
+        "check_ms": 42.293199978303164,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 9.0,
+        "latency_ms": 212.8179999999702,
+        "method": "asp_qp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_02"
+      },
+      {
+        "check_ms": 33.21050002705306,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 18.0,
+        "latency_ms": 330.80060000065714,
+        "method": "asp_qp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 9.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_03"
+      },
+      {
+        "check_ms": 36.15080000599846,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 13.5,
+        "latency_ms": 247.5683999946341,
+        "method": "asp_qp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 9.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.0,
+          "progress_m": 0.0,
+          "progress_score": 0.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_04"
+      },
+      {
+        "check_ms": 41.209999995771796,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.002700020559132099,
+        "method": "asp_qp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 6.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 92.0,
+          "progress_m": 18.0,
+          "progress_score": 60.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_05"
+      }
+    ],
+    "micp": [
+      {
+        "check_ms": 48.9905999857001,
+        "constraints": 106,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 16.5,
+        "latency_ms": 19.426300015766174,
+        "method": "micp",
+        "micp_binaries": 32,
+        "micp_deviation_m": 16.5,
+        "micp_final_worst": -1.0,
+        "micp_fixed": false,
+        "micp_initial_worst": -19.0,
+        "micp_status": "optimal",
+        "neutral": {
+          "accel_max_abs": 2.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 81.33333333333333,
+          "progress_m": 2.0,
+          "progress_score": 6.666666666666667,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 2.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_00"
+      },
+      {
+        "check_ms": 33.02329999860376,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001200009137392044,
+        "method": "micp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 86.0,
+          "progress_m": 9.0,
+          "progress_score": 30.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_01"
+      },
+      {
+        "check_ms": 42.293199978303164,
+        "constraints": 109,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 4.15625,
+        "latency_ms": 5.441499990411103,
+        "method": "micp",
+        "micp_binaries": 32,
+        "micp_deviation_m": 4.15625,
+        "micp_final_worst": 0.0,
+        "micp_fixed": false,
+        "micp_initial_worst": -10.0,
+        "micp_status": "optimal",
+        "neutral": {
+          "accel_max_abs": 1.25,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 87.08333333333333,
+          "progress_m": 10.625,
+          "progress_score": 35.416666666666664,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 4.375,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_02"
+      },
+      {
+        "check_ms": 33.21050002705306,
+        "constraints": 106,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 15.125,
+        "latency_ms": 6.841299997176975,
+        "method": "micp",
+        "micp_binaries": 32,
+        "micp_deviation_m": 15.125,
+        "micp_final_worst": -3.5,
+        "micp_fixed": false,
+        "micp_initial_worst": -17.0,
+        "micp_status": "optimal",
+        "neutral": {
+          "accel_max_abs": 3.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 82.66666666666667,
+          "progress_m": 4.0,
+          "progress_score": 13.333333333333334,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.5,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_03"
+      },
+      {
+        "check_ms": 36.15080000599846,
+        "constraints": 107,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 7.6875,
+        "latency_ms": 6.188900035340339,
+        "method": "micp",
+        "micp_binaries": 32,
+        "micp_deviation_m": 7.6875,
+        "micp_final_worst": -9.5,
+        "micp_fixed": false,
+        "micp_initial_worst": -17.0,
+        "micp_status": "optimal",
+        "neutral": {
+          "accel_max_abs": 3.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 88.66666666666667,
+          "progress_m": 13.0,
+          "progress_score": 43.33333333333333,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.25,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_04"
+      },
+      {
+        "check_ms": 41.209999995771796,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001200009137392044,
+        "method": "micp",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 6.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 92.0,
+          "progress_m": 18.0,
+          "progress_score": 60.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_05"
+      }
+    ],
+    "none": [
+      {
+        "check_ms": 48.9905999857001,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.000600004568696022,
+        "method": "none",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 100.0,
+          "progress_m": 36.0,
+          "progress_score": 100.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 12.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_fixture_00"
+      },
+      {
+        "check_ms": 33.02329999860376,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001300009898841381,
+        "method": "none",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 86.0,
+          "progress_m": 9.0,
+          "progress_score": 30.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_01"
+      },
+      {
+        "check_ms": 42.293199978303164,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.001700012944638729,
+        "method": "none",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 4.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 92.0,
+          "progress_m": 18.0,
+          "progress_score": 60.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_fixture_02"
+      },
+      {
+        "check_ms": 33.21050002705306,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.001300009898841381,
+        "method": "none",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 3.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 100.0,
+          "progress_m": 36.0,
+          "progress_score": 100.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 12.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_fixture_03"
+      },
+      {
+        "check_ms": 36.15080000599846,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.001100008375942707,
+        "method": "none",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 3.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 98.0,
+          "progress_m": 27.0,
+          "progress_score": 90.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 9.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_fixture_04"
+      },
+      {
+        "check_ms": 41.209999995771796,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001800013706088066,
+        "method": "none",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 6.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 92.0,
+          "progress_m": 18.0,
+          "progress_score": 60.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_05"
+      }
+    ],
+    "smt": [
+      {
+        "check_ms": 48.9905999857001,
+        "constraints": 48,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 16.5,
+        "latency_ms": 32.55929995793849,
+        "method": "smt",
+        "neutral": {
+          "accel_max_abs": 2.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 81.33333333333333,
+          "progress_m": 2.0,
+          "progress_score": 6.666666666666667,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 2.0,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_00",
+        "smt_deviation_m": 16.5,
+        "smt_final_worst": -1.0,
+        "smt_fixed": false,
+        "smt_initial_worst": -19.0,
+        "smt_status": "sat"
+      },
+      {
+        "check_ms": 33.02329999860376,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001900014467537403,
+        "method": "smt",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 86.0,
+          "progress_m": 9.0,
+          "progress_score": 30.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_01"
+      },
+      {
+        "check_ms": 42.293199978303164,
+        "constraints": 51,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 4.15625,
+        "latency_ms": 46.70629999600351,
+        "method": "smt",
+        "neutral": {
+          "accel_max_abs": 1.25,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 87.08333333333333,
+          "progress_m": 10.625,
+          "progress_score": 35.416666666666664,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 4.375,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_02",
+        "smt_deviation_m": 4.15625,
+        "smt_final_worst": 0.0,
+        "smt_fixed": false,
+        "smt_initial_worst": -10.0,
+        "smt_status": "sat"
+      },
+      {
+        "check_ms": 33.21050002705306,
+        "constraints": 48,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 15.125,
+        "latency_ms": 24.67020001495257,
+        "method": "smt",
+        "neutral": {
+          "accel_max_abs": 3.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 82.66666666666667,
+          "progress_m": 4.0,
+          "progress_score": 13.333333333333334,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.5,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_03",
+        "smt_deviation_m": 15.125,
+        "smt_final_worst": -3.5,
+        "smt_fixed": false,
+        "smt_initial_worst": -17.0,
+        "smt_status": "sat"
+      },
+      {
+        "check_ms": 36.15080000599846,
+        "constraints": 49,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "l2": 7.6875,
+        "latency_ms": 21.738899988122284,
+        "method": "smt",
+        "neutral": {
+          "accel_max_abs": 3.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 88.66666666666667,
+          "progress_m": 13.0,
+          "progress_score": 43.33333333333333,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.25,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_04",
+        "smt_deviation_m": 7.6875,
+        "smt_final_worst": -9.5,
+        "smt_fixed": false,
+        "smt_initial_worst": -17.0,
+        "smt_status": "sat"
+      },
+      {
+        "check_ms": 41.209999995771796,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001100008375942707,
+        "method": "smt",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 6.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 92.0,
+          "progress_m": 18.0,
+          "progress_score": 60.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_05"
+      }
+    ],
+    "stl": [
+      {
+        "check_ms": 48.9905999857001,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "iterations": 5,
+        "l2": 17.4375,
+        "latency_ms": 135.07830002345145,
+        "method": "stl",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 5.875,
+          "off_road_ratio": 0.0,
+          "oracle_score": 80.75,
+          "progress_m": 1.125,
+          "progress_score": 3.75,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.375,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_00",
+        "stl_final_worst": 0.875,
+        "stl_fixed": true,
+        "stl_initial_worst": -19.0
+      },
+      {
+        "check_ms": 33.02329999860376,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.001400010660290718,
+        "method": "stl",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 86.0,
+          "progress_m": 9.0,
+          "progress_score": 30.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 3.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_01"
+      },
+      {
+        "check_ms": 42.293199978303164,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "iterations": 2,
+        "l2": 6.75,
+        "latency_ms": 40.64929997548461,
+        "method": "stl",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 7.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 83.0,
+          "progress_m": 4.5,
+          "progress_score": 15.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 1.5,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_02",
+        "stl_final_worst": 1.45,
+        "stl_fixed": true,
+        "stl_initial_worst": -10.0
+      },
+      {
+        "check_ms": 33.21050002705306,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "iterations": 4,
+        "l2": 16.875,
+        "latency_ms": 84.56799999112263,
+        "method": "stl",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 6.75,
+          "off_road_ratio": 0.0,
+          "oracle_score": 81.5,
+          "progress_m": 2.25,
+          "progress_score": 7.5,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 0.75,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_03",
+        "stl_final_worst": 1.45,
+        "stl_fixed": true,
+        "stl_initial_worst": -17.0
+      },
+      {
+        "check_ms": 36.15080000599846,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance"
+        ],
+        "iterations": 2,
+        "l2": 10.125,
+        "latency_ms": 50.379900028929114,
+        "method": "stl",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 9.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 84.5,
+          "progress_m": 6.75,
+          "progress_score": 22.5,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 2.25,
+          "speed_violation": false
+        },
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_fixture_04",
+        "stl_final_worst": 1.45,
+        "stl_fixed": true,
+        "stl_initial_worst": -17.0
+      },
+      {
+        "check_ms": 41.209999995771796,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": true,
+        "initial_violations": [],
+        "l2": 0.0,
+        "latency_ms": 0.0014999532140791416,
+        "method": "stl",
+        "neutral": {
+          "accel_max_abs": 0.0,
+          "collision": false,
+          "comfort_violation": false,
+          "lane_half_width_min_m": 1.75,
+          "lane_offset_max_m": 0.0,
+          "lane_violation": false,
+          "legality_score": 100.0,
+          "min_clearance_m": 6.0,
+          "off_road_ratio": 0.0,
+          "oracle_score": 92.0,
+          "progress_m": 18.0,
+          "progress_score": 60.0,
+          "safety_score": 100.0,
+          "speed_limit_ms": 13.4,
+          "speed_max_ms": 6.0,
+          "speed_violation": false
+        },
+        "newly_fixed": false,
+        "residual": [],
+        "scene_idx": "cr_fixture_05"
+      }
+    ]
+  },
+  "summaries": {
+    "asp_heuristic": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.9032306674407831,
+          "lo": 0.29998832134152864,
+          "n": 6,
+          "point": 0.6666666666666666
+        },
+        "initial_rate_pct": 66.66666666666667,
+        "initial_scenes": 4,
+        "kind": "rule_level_proxy",
+        "n": 6,
+        "residual_ci": {
+          "hi": 0.3903430336530645,
+          "lo": 0.0,
+          "n": 6,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 168.5614000307396,
+        "mean": 82.36199999616171,
+        "n": 6,
+        "p50": 84.31460001156665,
+        "p95": 165.66560001228936,
+        "p99": 167.98224002704956
+      },
+      "method": "asp_heuristic",
+      "neutral": {
+        "collision_rate": 0.0,
+        "comfort_violation_rate": 0.0,
+        "lane_violation_rate": 0.0,
+        "mean_legality_score": 100.0,
+        "mean_min_clearance_m": 7.5,
+        "mean_oracle_score": 83.0,
+        "mean_progress_m": 4.5,
+        "mean_safety_score": 100.0,
+        "n": 6,
+        "speed_violation_rate": 0.0
+      },
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.9999999999999999,
+          "lo": 0.6096569663469354,
+          "n": 6,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.5100999795960008,
+          "n": 4,
+          "point": 1.0
+        },
+        "n": 6,
+        "n_final_safe": 6,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 4,
+        "n_newly_fixed": 4
+      }
+    },
+    "asp_qp": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.9032306674407831,
+          "lo": 0.29998832134152864,
+          "n": 6,
+          "point": 0.6666666666666666
+        },
+        "initial_rate_pct": 66.66666666666667,
+        "initial_scenes": 4,
+        "kind": "rule_level_proxy",
+        "n": 6,
+        "residual_ci": {
+          "hi": 0.3903430336530645,
+          "lo": 0.0,
+          "n": 6,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 330.80060000065714,
+        "mean": 168.6899833342371,
+        "n": 6,
+        "p50": 216.8835499905981,
+        "p95": 309.9925499991514,
+        "p99": 326.638990000356
+      },
+      "method": "asp_qp",
+      "neutral": {
+        "collision_rate": 0.0,
+        "comfort_violation_rate": 0.0,
+        "lane_violation_rate": 0.0,
+        "mean_legality_score": 100.0,
+        "mean_min_clearance_m": 7.5,
+        "mean_oracle_score": 83.0,
+        "mean_progress_m": 4.5,
+        "mean_safety_score": 100.0,
+        "n": 6,
+        "speed_violation_rate": 0.0
+      },
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.9999999999999999,
+          "lo": 0.6096569663469354,
+          "n": 6,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.5100999795960008,
+          "n": 4,
+          "point": 1.0
+        },
+        "n": 6,
+        "n_final_safe": 6,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 4,
+        "n_newly_fixed": 4
+      }
+    },
+    "micp": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.9032306674407831,
+          "lo": 0.29998832134152864,
+          "n": 6,
+          "point": 0.6666666666666666
+        },
+        "initial_rate_pct": 66.66666666666667,
+        "initial_scenes": 4,
+        "kind": "rule_level_proxy",
+        "n": 6,
+        "residual_ci": {
+          "hi": 0.3903430336530645,
+          "lo": 0.0,
+          "n": 6,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 19.426300015766174,
+        "mean": 6.316733342828229,
+        "n": 6,
+        "p50": 5.815200012875721,
+        "p95": 16.280050011118874,
+        "p99": 18.797050014836717
+      },
+      "method": "micp",
+      "neutral": {
+        "collision_rate": 0.0,
+        "comfort_violation_rate": 0.0,
+        "lane_violation_rate": 0.0,
+        "mean_legality_score": 100.0,
+        "mean_min_clearance_m": 5.833333333333333,
+        "mean_oracle_score": 86.29166666666667,
+        "mean_progress_m": 9.4375,
+        "mean_safety_score": 100.0,
+        "n": 6,
+        "speed_violation_rate": 0.0
+      },
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.9999999999999999,
+          "lo": 0.6096569663469354,
+          "n": 6,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.5100999795960008,
+          "n": 4,
+          "point": 1.0
+        },
+        "n": 6,
+        "n_final_safe": 6,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 4,
+        "n_newly_fixed": 4
+      }
+    },
+    "none": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.9032306674407831,
+          "lo": 0.29998832134152864,
+          "n": 6,
+          "point": 0.6666666666666666
+        },
+        "initial_rate_pct": 66.66666666666667,
+        "initial_scenes": 4,
+        "kind": "rule_level_proxy",
+        "n": 6,
+        "residual_ci": {
+          "hi": 0.9032306674407831,
+          "lo": 0.29998832134152864,
+          "n": 6,
+          "point": 0.6666666666666666
+        },
+        "residual_rate_pct": 66.66666666666667,
+        "residual_scenes": 4,
+        "scenes_residual": [
+          "cr_fixture_00",
+          "cr_fixture_02",
+          "cr_fixture_03",
+          "cr_fixture_04"
+        ]
+      },
+      "latency_ms": {
+        "max": 0.001800013706088066,
+        "mean": 0.001300009898841381,
+        "n": 6,
+        "p50": 0.001300009898841381,
+        "p95": 0.0017750135157257318,
+        "p99": 0.0017950136680155993
+      },
+      "method": "none",
+      "neutral": {
+        "collision_rate": 0.0,
+        "comfort_violation_rate": 0.0,
+        "lane_violation_rate": 0.0,
+        "mean_legality_score": 100.0,
+        "mean_min_clearance_m": 4.666666666666667,
+        "mean_oracle_score": 94.66666666666667,
+        "mean_progress_m": 24.0,
+        "mean_safety_score": 100.0,
+        "n": 6,
+        "speed_violation_rate": 0.0
+      },
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.6666666666666666,
+          "residual_scenes": 4
+        },
+        "lateral_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.6666666666666666,
+          "residual_scenes": 4
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.7000116786584712,
+          "lo": 0.09676933255921683,
+          "n": 6,
+          "point": 0.3333333333333333
+        },
+        "final_safe_rate": 0.3333333333333333,
+        "fixed_of_unsafe": 0.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.48990002040399916,
+          "lo": 0.0,
+          "n": 4,
+          "point": 0.0
+        },
+        "n": 6,
+        "n_final_safe": 2,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 4,
+        "n_newly_fixed": 0
+      }
+    },
+    "smt": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.9032306674407831,
+          "lo": 0.29998832134152864,
+          "n": 6,
+          "point": 0.6666666666666666
+        },
+        "initial_rate_pct": 66.66666666666667,
+        "initial_scenes": 4,
+        "kind": "rule_level_proxy",
+        "n": 6,
+        "residual_ci": {
+          "hi": 0.3903430336530645,
+          "lo": 0.0,
+          "n": 6,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 46.70629999600351,
+        "mean": 20.946283329976723,
+        "n": 6,
+        "p50": 23.204550001537427,
+        "p95": 43.169549986487255,
+        "p99": 45.99894999410026
+      },
+      "method": "smt",
+      "neutral": {
+        "collision_rate": 0.0,
+        "comfort_violation_rate": 0.0,
+        "lane_violation_rate": 0.0,
+        "mean_legality_score": 100.0,
+        "mean_min_clearance_m": 5.833333333333333,
+        "mean_oracle_score": 86.29166666666667,
+        "mean_progress_m": 9.4375,
+        "mean_safety_score": 100.0,
+        "n": 6,
+        "speed_violation_rate": 0.0
+      },
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.9999999999999999,
+          "lo": 0.6096569663469354,
+          "n": 6,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.5100999795960008,
+          "n": 4,
+          "point": 1.0
+        },
+        "n": 6,
+        "n_final_safe": 6,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 4,
+        "n_newly_fixed": 4
+      }
+    },
+    "stl": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.9032306674407831,
+          "lo": 0.29998832134152864,
+          "n": 6,
+          "point": 0.6666666666666666
+        },
+        "initial_rate_pct": 66.66666666666667,
+        "initial_scenes": 4,
+        "kind": "rule_level_proxy",
+        "n": 6,
+        "residual_ci": {
+          "hi": 0.3903430336530645,
+          "lo": 0.0,
+          "n": 6,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 135.07830002345145,
+        "mean": 51.77973333047703,
+        "n": 6,
+        "p50": 45.51460000220686,
+        "p95": 122.45072501536924,
+        "p99": 132.552785021835
+      },
+      "method": "stl",
+      "neutral": {
+        "collision_rate": 0.0,
+        "comfort_violation_rate": 0.0,
+        "lane_violation_rate": 0.0,
+        "mean_legality_score": 100.0,
+        "mean_min_clearance_m": 6.9375,
+        "mean_oracle_score": 84.625,
+        "mean_progress_m": 6.9375,
+        "mean_safety_score": 100.0,
+        "n": 6,
+        "speed_violation_rate": 0.0
+      },
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 4,
+          "initial_rate": 0.6666666666666666,
+          "initial_scenes": 4,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.9999999999999999,
+          "lo": 0.6096569663469354,
+          "n": 6,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.5100999795960008,
+          "n": 4,
+          "point": 1.0
+        },
+        "n": 6,
+        "n_final_safe": 6,
+        "n_initial_safe": 2,
+        "n_initial_unsafe": 4,
+        "n_newly_fixed": 4
+      }
+    }
+  }
+}

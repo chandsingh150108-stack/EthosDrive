@@ -1,0 +1,28 @@
+# Optional S38 tooling: STL/SMT baselines and the native CommonRoad adapter.
+#
+# Install into the canonical asp-safety environment:
+#   pip install -r requirements-s38.txt
+#
+# CommonRoad pulls its own transitive dependencies (lxml, rtree, omegaconf,
+# shapely, protobuf, commonroad-vehicle-models, iso3166). They are left
+# unpinned here so this file does not fight the main environment's pins.
+#
+# z3 is used by src/smt.py; commonroad-io is used by
+# src/commonroad_adapter.py and experiments/commonroad_benchmark.py.
+# huggingface_hub is only for fetching a small official CommonRoad subset
+# via experiments/fetch_commonroad_subset.py.
+#
+# Optional official commonroad-route-planner: the 2022.3 stack is pure Python
+# and works on Windows, but needs its own Python 3.10 venv with pinned
+# numpy/shapely because commonroad-io 2022.3 breaks on numpy 2 / shapely 2:
+#   C:\Users\chand\anaconda3\envs\asp-safety\python.exe -m venv C:\envs\cr-route
+#   C:\envs\cr-route\Scripts\pip install commonroad-io==2022.3 commonroad-route-planner==2022.3
+#   C:\envs\cr-route\Scripts\pip install numpy==1.26.4 shapely==1.8.5.post1
+# Then: python experiments/commonroad_benchmark.py --scenarios DIR \
+#           --route-provider official
+# The 2024/2025 route planners need commonroad-drivability-checker (C++,
+# Boost, CMake) and are not installed in this main environment.
+
+z3-solver==5.5.0.0
+commonroad-io==2026.1
+huggingface_hub==2.6.0

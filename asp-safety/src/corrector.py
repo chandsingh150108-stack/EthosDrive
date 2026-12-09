@@ -864,19 +864,16 @@ class TrajectoryCorrector:
         window = int(self.params.get("conflict_window", 3))
         dx = sum(r.get("dx", 0.0) for r in history[-window:])
         dx = max(-max_step, min(max_step, dx))
-        dy = target_y - float(trajectory[t, 1])
+        pivot = max(1, int(t))
+        dy = target_y - float(trajectory[pivot, 1])
         norm = float(np.hypot(dx, dy))
         if norm > max_step and norm > 0.0:
             scale = max_step / norm
             dx *= scale
             dy *= scale
         corrected = trajectory.copy()
-        if t == 0:
-            corrected[:, 0] += dx
-            corrected[:, 1] += dy
-        else:
-            corrected[t:, 0] += dx
-            corrected[t:, 1] += dy
+        corrected[pivot:, 0] += dx
+        corrected[pivot:, 1] += dy
         record = self._step_record(
             "damping", "joint_triangle_projection", t, trajectory, corrected
         )
@@ -923,6 +920,14 @@ class TrajectoryCorrector:
             "accelerated": 0,
             "noop_breaks": 0,
             "progress_breaks": 0,
+        }
+        anchor = trajectory[0].copy()
+        self._anchor_stats = {
+            "moved": False,
+            "t0_forward_attempted": False,
+            "t0_static_remaining": [],
+            "t0_forward_remaining": [],
+            "start_state_uncorrectable": False,
         }
         damping_enabled = bool(
             self.params.get("convergence_damping_enabled", False)
@@ -1104,6 +1109,9 @@ class TrajectoryCorrector:
                     corrected, joint_record = self._joint_damping_step(
                         corrected, joint_t, step_history, kwargs
                     )
+                    if not np.allclose(corrected[0], anchor, atol=1e-9):
+                        self._anchor_stats["moved"] = True
+                        corrected[0] = anchor
                     step_history.append(joint_record)
                     if trace_groups is not None:
                         trace_groups.append(dict(joint_record))
@@ -1157,6 +1165,9 @@ class TrajectoryCorrector:
                 step_scales=step_scales or None,
                 max_step_m=max_step,
             )
+            if not np.allclose(corrected[0], anchor, atol=1e-9):
+                self._anchor_stats["moved"] = True
+                corrected[0] = anchor
             if entry is not None:
                 entry["dirty_from"] = dirty_from
                 entry["groups"] = trace_groups or []
@@ -1212,6 +1223,37 @@ class TrajectoryCorrector:
         # Final check
         checks += 1
         is_safe, violations = self._do_check(memo, corrected, **kwargs)
+        if not is_safe:
+            corrected, violations, checks, repaired = self._try_t0_forward_repair(
+                memo, corrected, violations, anchor, kwargs, checks
+            )
+            if repaired:
+                is_safe = True
+        if not is_safe:
+            t0_remaining = [
+                v
+                for v in violations
+                if int(v.get("time", -1)) == 0
+                and v.get("type", "violation") != "warning"
+                and v.get("rule") != "late_signal"
+            ]
+            self._anchor_stats["t0_static_remaining"] = sorted(
+                {
+                    v["rule"]
+                    for v in t0_remaining
+                    if not self._is_forward_difference_finding(v)
+                }
+            )
+            self._anchor_stats["t0_forward_remaining"] = sorted(
+                {
+                    v["rule"]
+                    for v in t0_remaining
+                    if self._is_forward_difference_finding(v)
+                }
+            )
+            self._anchor_stats["start_state_uncorrectable"] = bool(
+                self._anchor_stats["t0_static_remaining"]
+            )
         if self.record_trace:
             final_entry = self._trace_entry(
                 int(iteration) + 2,
@@ -1273,6 +1315,7 @@ class TrajectoryCorrector:
             "group_counts": dict(group_counts),
             "elapsed_ms": (time.perf_counter() - t_start) * 1000.0,
             "damping": dict(getattr(self, "_damping_stats", {})),
+            "anchor": dict(getattr(self, "_anchor_stats", {})),
         }
 
     def _timeout_terminal(self, trajectory: np.ndarray, violations: List[Dict]):
@@ -1583,6 +1626,53 @@ class TrajectoryCorrector:
 
         return trajectory, "velocity_scaled_to_limit"
 
+    @staticmethod
+    def _is_forward_difference_finding(violation: Dict) -> bool:
+        """True when changing T=1 can legally clear a T=0 finding."""
+        if violation.get("source") in {"interstep", "swept"}:
+            return True
+        return str(violation.get("rule")) in {
+            "wrong_way",
+            "discontinuous_path",
+            "interstep_collision",
+        }
+
+    def _try_t0_forward_repair(
+        self,
+        memo: Dict[bytes, tuple],
+        corrected: np.ndarray,
+        violations: List[Dict],
+        anchor: np.ndarray,
+        kwargs: Dict,
+        checks: int,
+    ) -> Tuple[np.ndarray, List[Dict], int, bool]:
+        """Try T=1 repairs for forward-difference T=0 findings.
+
+        The anchor itself never moves.  A heading or swept-clearance
+        predicate at T=0 depends on the 0 -> 1 segment, so editing T=1
+        is a legal repair attempt.
+        """
+        t0 = [
+            v
+            for v in violations
+            if int(v.get("time", -1)) == 0
+            and v.get("type", "violation") != "warning"
+            and v.get("rule") != "late_signal"
+            and self._is_forward_difference_finding(v)
+        ]
+        if not t0:
+            return corrected, violations, checks, False
+        self._anchor_stats["t0_forward_attempted"] = True
+        candidate = corrected.copy()
+        for finding in t0:
+            shifted = dict(finding)
+            shifted["time"] = 1
+            candidate, _ = self._apply_correction(candidate, shifted, **kwargs)
+            candidate[0] = anchor
+        checks += 1
+        is_safe, new_violations = self._do_check(memo, candidate, **kwargs)
+        return candidate, new_violations, checks, is_safe
+
     def _correct_collision(
         self, trajectory: np.ndarray, t: int, **kwargs
     ) -> Tuple[np.ndarray, str]:
@@ -1595,14 +1685,15 @@ class TrajectoryCorrector:
         only the t-1 -> t entry segment changes.
         """
         shift = float(self.params["lateral_shift_m"])
+        start = max(1, int(t))
         if self._frenet_active() and self.params.get(
             "frenet_collision_enabled", True
         ):
             if self._frenet_transform_tail(
-                trajectory, t, kwargs, d_shift=shift
+                trajectory, start, kwargs, d_shift=shift
             ):
                 return trajectory, f"frenet_lateral_shift_{shift:g}m"
-        trajectory[t:, 1] += shift
+        trajectory[start:, 1] += shift
         return trajectory, f"lateral_shift_{shift:g}m"
 
     def _frenet_reference(self, trajectory: np.ndarray, kwargs: Dict):
@@ -1682,8 +1773,7 @@ class TrajectoryCorrector:
         Phase 3 (`frenet_repair_enabled`); this is the Cartesian
         fallback used by the Phase 2 strategy.
         """
-        if t <= 0:
-            return trajectory, "no_change"
+        pivot = max(1, int(t))
         map_data = kwargs.get("map_data") or {}
         target = None
         tangent = (1.0, 0.0)
@@ -1703,12 +1793,12 @@ class TrajectoryCorrector:
                 float(trajectory[0, 0]),
                 self._resolve_lane_center(trajectory, 0, **kwargs),
             )
-        dx = float(target[0]) - float(trajectory[t, 0])
-        dy = float(target[1]) - float(trajectory[t, 1])
+        dx = float(target[0]) - float(trajectory[pivot, 0])
+        dy = float(target[1]) - float(trajectory[pivot, 1])
         tx, ty = tangent
         lateral = dx * (-ty) + dy * tx
-        trajectory[t:, 0] += lateral * (-ty)
-        trajectory[t:, 1] += lateral * tx
+        trajectory[pivot:, 0] += lateral * (-ty)
+        trajectory[pivot:, 1] += lateral * tx
         return trajectory, "abort_lane_change_to_origin_lane"
 
     def _correct_lane_keeping(
@@ -1726,22 +1816,19 @@ class TrajectoryCorrector:
         Returns:
             Tuple of (corrected_trajectory, correction_type)
         """
+        pivot = max(1, int(t))
         if self._frenet_active() and self.params.get(
             "frenet_lane_enabled", True
         ):
             if self._frenet_transform_tail(
-                trajectory, t, kwargs, project_d=True
+                trajectory, pivot, kwargs, project_d=True
             ):
                 return trajectory, "frenet_project_to_lane_center"
-        lane_center = self._resolve_lane_center(trajectory, t, **kwargs)
-        if t == 0:
-            # T=0 is the anchored ego pose; do not shift the whole plan
-            # from a start-state violation.
-            trajectory[0, 1] = lane_center
-        else:
-            # Shift the whole tail rigidly (matches collision/speed
-            # corrections) so later timesteps are not left off-lane.
-            trajectory[t:, 1] += lane_center - trajectory[t, 1]
+        lane_center = self._resolve_lane_center(trajectory, pivot, **kwargs)
+        # T=0 is the anchored ego pose.  A start-state lane violation can
+        # only be changed through the first future segment, so bias the
+        # tail from T=1 instead of teleporting the anchor.
+        trajectory[pivot:, 1] += lane_center - trajectory[pivot, 1]
         return trajectory, "project_to_lane_center"
 
     def _correct_safe_following(
@@ -1787,13 +1874,12 @@ class TrajectoryCorrector:
         only pinning t) avoids manufacturing a new acceleration spike
         at t+1 that would ping-pong with comfort rules.
 
-        At t<=0 there is no earlier point to hold from, and collapsing
-        the whole trajectory to the start point destroys information
-        without fixing a start-state violation (e.g. starting inside an
-        obstacle/box on red). Return unchanged so the caller can try
-        other strategies or honestly report uncorrectable.
+        At t<=0 the anchor itself cannot move.  Hold from T=1 instead:
+        that changes the 0 -> 1 segment and can legally clear a
+        forward-difference finding (e.g. heading or swept clearance)
+        without teleporting the current pose.
         """
-        return _hold_from(trajectory, t)
+        return _hold_from(trajectory, max(1, int(t)))
 
     def _smooth_point(
         self, trajectory: np.ndarray, t: int, **kwargs
@@ -2163,6 +2249,9 @@ class CorrectorQP:
                 fixed, entries = heur.correct(orig, **kwargs)
             finally:
                 self._merge_fallback_trace(heur)
+                self.last_stats = {
+                    "fallback": dict(getattr(heur, "last_stats", {}))
+                }
             fallback_stats = dict(getattr(heur, "last_stats", {}))
             attempt = {
                 "rule": "qp_optimization",
@@ -2191,6 +2280,9 @@ class CorrectorQP:
                 fixed, entries = heur.correct(orig, **kwargs)
             finally:
                 self._merge_fallback_trace(heur)
+                self.last_stats = {
+                    "fallback": dict(getattr(heur, "last_stats", {}))
+                }
             fallback_stats = dict(getattr(heur, "last_stats", {}))
             self._qp_record(
                 t_start, rounds, last_info, fallback_stats=fallback_stats

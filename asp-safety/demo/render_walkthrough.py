@@ -30,14 +30,10 @@ ASSETS = HERE / "assets"
 STATES = [
     ("replay_scene6", "?scene=6", 3.0),
     ("raw_only", "?scene=6&view=raw", 2.0),
-    ("shielded_only", "?scene=6&view=shielded", 2.0),
-    ("qp_scene3", "?scene=3&engine=qp&t=2", 2.5),
+    ("shielded_only", "?scene=6&method=heuristic", 2.0),
+    ("qp_scene3", "?scene=3&method=qp&t=2", 2.5),
     ("giveup_scene0", "?scene=0", 2.5),
-    (
-        "playground",
-        "?scene=6&mode=playground&points=4,-2,7,-3,10,-2,13,-1,16,0",
-        4.0,
-    ),
+    ("all_methods", "?scene=6&method=all", 4.0),
 ]
 
 

@@ -85,7 +85,7 @@ print(f"Corrected: {corrected[-1]}")
 
 ```
 asp-safety/
-├── rules/                    # ASP traffic rules (63-rule catalog, R1-R15)
+├── rules/                    # ASP traffic rules (67-rule catalog, R1-R15)
 │   ├── helpers.lp           # shared predicates (in_lane, speed, arrival, ...)
 │   ├── speed_regulation.lp  # R1.1-R1.5
 │   ├── lane_discipline.lp   # R2.1-R2.5

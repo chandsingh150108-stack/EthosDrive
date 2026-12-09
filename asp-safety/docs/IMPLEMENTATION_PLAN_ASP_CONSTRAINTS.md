@@ -410,7 +410,7 @@ def correct(self, trajectory, **kwargs):
 | Risk | Likelihood | Mitigation |
 |------|------------|------------|
 | QP infeasibility on complex scenes | Medium | Soft slacks with priority weights; warm-start from previous iterate; fallback to heuristic |
-| Constraint emission incomplete | Medium | `test_constraint_emission.py` tripwire; `test_rule_registry` already asserts 73/73 findings |
+| Constraint emission incomplete | Medium | `test_constraint_emission.py` tripwire; `test_rule_registry` already asserts 72/72 findings |
 | Latency regression (QP + re-validate > fixpoint) | Low | Cache constraints when violation set unchanged; `#show` keeps atom scan fast |
 | cvxopt/scipy dependency issues | Low | MVP uses pure NumPy projected gradient; QP as optional Phase 2 |
 | CARLA never provisions | High | Explicitly exclude from paper; document as future work |

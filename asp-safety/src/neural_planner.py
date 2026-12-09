@@ -20,6 +20,11 @@ import numpy as np
 from pathlib import Path
 from typing import Dict, Optional
 
+try:
+    from frames import LidarEgoTransform
+except ImportError:
+    from src.frames import LidarEgoTransform
+
 
 class SparseDrivePlanner:
     """Wrapper for SparseDrive model inference.
@@ -178,6 +183,7 @@ class SparseDrivePlanner:
         timestamp: float,
         nav_cmd: Optional[np.ndarray] = None,
         ego_status: Optional[np.ndarray] = None,
+        ego_T_lidar: Optional[np.ndarray] = None,
     ) -> Dict[str, np.ndarray]:
         """Generate trajectory prediction.
 
@@ -237,6 +243,7 @@ class SparseDrivePlanner:
             timestamp,
             nav_cmd=nav_cmd,
             ego_status=ego_status,
+            ego_T_lidar=ego_T_lidar,
         )
 
     def predict_multimodal(
@@ -248,6 +255,7 @@ class SparseDrivePlanner:
         timestamp: float,
         nav_cmd: Optional[np.ndarray] = None,
         ego_status: Optional[np.ndarray] = None,
+        ego_T_lidar: Optional[np.ndarray] = None,
     ) -> Dict[str, np.ndarray]:
         """Cold-reset inference returning the selected command's K modes.
 
@@ -273,6 +281,7 @@ class SparseDrivePlanner:
             timestamp,
             nav_cmd=nav_cmd,
             ego_status=ego_status,
+            ego_T_lidar=ego_T_lidar,
             return_modes=True,
         )
 
@@ -285,6 +294,7 @@ class SparseDrivePlanner:
         timestamp: float,
         nav_cmd: Optional[np.ndarray] = None,
         ego_status: Optional[np.ndarray] = None,
+        ego_T_lidar: Optional[np.ndarray] = None,
     ) -> Dict[str, np.ndarray]:
         """Warm-queue variant of ``predict_multimodal`` (N-2 path)."""
         expected_shape = (6, 3, 256, 704)
@@ -302,6 +312,7 @@ class SparseDrivePlanner:
             timestamp,
             nav_cmd=nav_cmd,
             ego_status=ego_status,
+            ego_T_lidar=ego_T_lidar,
             temporal=True,
             return_modes=True,
         )
@@ -329,6 +340,7 @@ class SparseDrivePlanner:
         timestamp: float,
         nav_cmd: Optional[np.ndarray] = None,
         ego_status: Optional[np.ndarray] = None,
+        ego_T_lidar: Optional[np.ndarray] = None,
     ) -> Dict[str, np.ndarray]:
         """Predict one frame of a sequence WITHOUT resetting history (N-2).
 
@@ -356,6 +368,7 @@ class SparseDrivePlanner:
             timestamp,
             nav_cmd=nav_cmd,
             ego_status=ego_status,
+            ego_T_lidar=ego_T_lidar,
             temporal=True,
         )
 
@@ -385,6 +398,7 @@ class SparseDrivePlanner:
         timestamp: float,
         nav_cmd: Optional[np.ndarray] = None,
         ego_status: Optional[np.ndarray] = None,
+        ego_T_lidar: Optional[np.ndarray] = None,
         temporal: bool = False,
         return_modes: bool = False,
     ) -> Dict[str, np.ndarray]:
@@ -469,6 +483,7 @@ class SparseDrivePlanner:
             result,
             return_modes=return_modes,
             cmd_idx=int(np.argmax(gt_ego_fut_cmd)),
+            ego_T_lidar=ego_T_lidar,
         )
 
     @staticmethod
@@ -535,6 +550,7 @@ class SparseDrivePlanner:
         raw_output,
         return_modes: bool = False,
         cmd_idx: int = 0,
+        ego_T_lidar: Optional[np.ndarray] = None,
     ) -> Dict[str, np.ndarray]:
         """Convert SparseDrive raw output to standard format.
 
@@ -611,11 +627,20 @@ class SparseDrivePlanner:
         else:
             scores = np.zeros((boxes.shape[0],), dtype=np.float32)
 
+        frame = "lidar"
+        if ego_T_lidar is not None:
+            transform = LidarEgoTransform.from_matrix(ego_T_lidar)
+            trajectory = transform.points(trajectory, anchored=False)
+            boxes = transform.boxes(boxes)
+            velocities = transform.velocities(velocities)
+            frame = "ego"
+
         output = {
             "trajectory": trajectory,
             "boxes": boxes,
             "scores": scores,
             "velocities": velocities,
+            "frame": frame,
         }
         if not return_modes:
             return output
@@ -640,6 +665,13 @@ class SparseDrivePlanner:
             )
         if not 0 <= int(cmd_idx) < 3:
             raise ValueError(f"cmd_idx must be 0..2, got {cmd_idx}")
+        if frame == "ego":
+            modes = np.stack(
+                [
+                    transform.points(mode, anchored=False)
+                    for mode in modes.reshape(-1, 6, 2)
+                ]
+            ).reshape(modes.shape)
         mode_trajectories = modes[int(cmd_idx)]
         mode_scores = mode_scores_all[int(cmd_idx)]
         order = np.argsort(-mode_scores, kind="stable")
@@ -709,6 +741,7 @@ class SparseDrivePlanner:
             "boxes": boxes,
             "scores": scores,
             "velocities": velocities,
+            "frame": "ego",
         }
 
     def _generate_placeholder_multimodal(self) -> Dict[str, np.ndarray]:

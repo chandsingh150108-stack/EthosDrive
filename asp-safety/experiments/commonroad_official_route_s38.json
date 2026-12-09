@@ -1,0 +1,1532 @@
+{
+  "benchmark": {
+    "directory": "C:\\data\\commonroad_s38",
+    "horizon_steps": 4,
+    "kind": "commonroad_directory",
+    "n_scenarios": 5,
+    "n_skipped": 0,
+    "note": "lanelet-route pure-pursuit ego plans where a route exists; recorded obstacle predictions where available; gt equals pred, so L2 is not meaningful for this source",
+    "planner_counts": {
+      "lanelet_goal_connector": 1,
+      "lanelet_route_pure_pursuit": 4
+    },
+    "planner_requested": "route",
+    "route_lanelets": {
+      "cr_DEU_Muc-2_1_T-1": [
+        34782
+      ],
+      "cr_DEU_Weimar-71_1_T-4": [
+        662
+      ],
+      "cr_ESP_Barcelona-37_31_T-1": [
+        1466,
+        3887,
+        1470,
+        3891,
+        1590,
+        3996
+      ],
+      "cr_GRC_NeaSmyrni-26_1_T-8": [
+        2822,
+        6780,
+        2209,
+        6242,
+        2811,
+        6773
+      ],
+      "cr_USA_Lanker-1_4_T-1": [
+        3602
+      ]
+    },
+    "scenario_ids": [
+      "cr_DEU_Muc-2_1_T-1",
+      "cr_DEU_Weimar-71_1_T-4",
+      "cr_ESP_Barcelona-37_31_T-1",
+      "cr_GRC_NeaSmyrni-26_1_T-8",
+      "cr_USA_Lanker-1_4_T-1"
+    ],
+    "scenario_paths": [
+      "C:\\data\\commonroad_s38\\DEU_Muc-2_1_T-1.xml",
+      "C:\\data\\commonroad_s38\\DEU_Weimar-71_1_T-4.xml",
+      "C:\\data\\commonroad_s38\\ESP_Barcelona-37_31_T-1.xml",
+      "C:\\data\\commonroad_s38\\GRC_NeaSmyrni-26_1_T-8.xml",
+      "C:\\data\\commonroad_s38\\USA_Lanker-1_4_T-1.xml"
+    ],
+    "skipped": []
+  },
+  "kind": "midsize_openloop_s38",
+  "latency": {
+    "asp_heuristic": {
+      "max": 812.394000007771,
+      "mean": 349.7774000046775,
+      "n": 5,
+      "p50": 329.31050000479445,
+      "p95": 727.592780010309,
+      "p99": 795.4337560082786
+    },
+    "asp_qp": {
+      "max": 1010.8361999737099,
+      "mean": 503.24367999564856,
+      "n": 5,
+      "p50": 505.41969999903813,
+      "p95": 968.3153999852948,
+      "p99": 1002.3320399760269
+    },
+    "none": {
+      "max": 0.001700012944638729,
+      "mean": 0.0014399993233382702,
+      "n": 5,
+      "p50": 0.0015999539755284786,
+      "p95": 0.001700012944638729,
+      "p99": 0.001700012944638729
+    },
+    "smt": {
+      "max": 213.92179996473715,
+      "mean": 95.46989999944344,
+      "n": 5,
+      "p50": 79.3792000040412,
+      "p95": 187.90243996772912,
+      "p99": 208.71792796533555
+    },
+    "stl": {
+      "max": 146.20179997291416,
+      "mean": 54.741500003729016,
+      "n": 5,
+      "p50": 47.95070004183799,
+      "p95": 131.44041998311877,
+      "p99": 143.24952397495508
+    }
+  },
+  "protocol": {
+    "copies": 1,
+    "interstep_check": true,
+    "n_scenarios": 5,
+    "note": "CommonRoad directory: lanelet-route pure-pursuit ego plans where a route exists (CV fallback otherwise); recorded obstacle predictions where available; gt equals pred, so L2 is not meaningful.",
+    "scenario_paths": [
+      "C:\\data\\commonroad_s38\\DEU_Muc-2_1_T-1.xml",
+      "C:\\data\\commonroad_s38\\DEU_Weimar-71_1_T-4.xml",
+      "C:\\data\\commonroad_s38\\ESP_Barcelona-37_31_T-1.xml",
+      "C:\\data\\commonroad_s38\\GRC_NeaSmyrni-26_1_T-8.xml",
+      "C:\\data\\commonroad_s38\\USA_Lanker-1_4_T-1.xml"
+    ],
+    "seed": 0,
+    "source": "commonroad"
+  },
+  "provenance": {
+    "generated_at": "2026-12-07T22:52:15.326320+00:00",
+    "git_sha": "fa4669860e486a084b05e8684696c4604b88bfd1",
+    "numpy": "1.26.4",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.10.21"
+  },
+  "rows": {
+    "asp_heuristic": [
+      {
+        "check_ms": 56.85960000846535,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "discontinuous_path",
+          "excess_decel",
+          "lane_keeping",
+          "lateral_accel",
+          "lateral_clearance",
+          "rear_end_risk",
+          "wrong_way"
+        ],
+        "l2": 6.730125995238415,
+        "latency_ms": 42.067800008226186,
+        "method": "asp_heuristic",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance"
+        ],
+        "scene_idx": "cr_DEU_Muc-2_1_T-1"
+      },
+      {
+        "check_ms": 71.03639998240396,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "lateral_clearance"
+        ],
+        "l2": 11.118595433879705,
+        "latency_ms": 329.31050000479445,
+        "method": "asp_heuristic",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance"
+        ],
+        "scene_idx": "cr_DEU_Weimar-71_1_T-4"
+      },
+      {
+        "check_ms": 68.52809997508302,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "cut_in",
+          "lateral_clearance",
+          "longitudinal_clearance",
+          "unsafe_lane_change_gap"
+        ],
+        "l2": 14.240604250955448,
+        "latency_ms": 812.394000007771,
+        "method": "asp_heuristic",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "excess_decel",
+          "longitudinal_clearance"
+        ],
+        "scene_idx": "cr_ESP_Barcelona-37_31_T-1"
+      },
+      {
+        "check_ms": 207.61360001051798,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_decel"
+        ],
+        "l2": 0.30884301636664874,
+        "latency_ms": 388.38790002046153,
+        "method": "asp_heuristic",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_GRC_NeaSmyrni-26_1_T-8"
+      },
+      {
+        "check_ms": 124.89929998992011,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_accel",
+          "excess_decel",
+          "lane_keeping"
+        ],
+        "l2": 2.373207332516971,
+        "latency_ms": 176.72679998213425,
+        "method": "asp_heuristic",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_USA_Lanker-1_4_T-1"
+      }
+    ],
+    "asp_qp": [
+      {
+        "check_ms": 56.85960000846535,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "discontinuous_path",
+          "excess_decel",
+          "lane_keeping",
+          "lateral_accel",
+          "lateral_clearance",
+          "rear_end_risk",
+          "wrong_way"
+        ],
+        "l2": 6.730125995238415,
+        "latency_ms": 46.32949997903779,
+        "method": "asp_qp",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance"
+        ],
+        "scene_idx": "cr_DEU_Muc-2_1_T-1"
+      },
+      {
+        "check_ms": 71.03639998240396,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "lateral_clearance"
+        ],
+        "l2": 11.118595433879705,
+        "latency_ms": 505.41969999903813,
+        "method": "asp_qp",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance"
+        ],
+        "scene_idx": "cr_DEU_Weimar-71_1_T-4"
+      },
+      {
+        "check_ms": 68.52809997508302,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "cut_in",
+          "lateral_clearance",
+          "longitudinal_clearance",
+          "unsafe_lane_change_gap"
+        ],
+        "l2": 14.240604250955448,
+        "latency_ms": 1010.8361999737099,
+        "method": "asp_qp",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "excess_decel",
+          "longitudinal_clearance"
+        ],
+        "scene_idx": "cr_ESP_Barcelona-37_31_T-1"
+      },
+      {
+        "check_ms": 207.61360001051798,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_decel"
+        ],
+        "l2": 0.30884301636664874,
+        "latency_ms": 798.2322000316344,
+        "method": "asp_qp",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_GRC_NeaSmyrni-26_1_T-8"
+      },
+      {
+        "check_ms": 124.89929998992011,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_accel",
+          "excess_decel",
+          "lane_keeping"
+        ],
+        "l2": 2.373207332516971,
+        "latency_ms": 155.4007999948226,
+        "method": "asp_qp",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_USA_Lanker-1_4_T-1"
+      }
+    ],
+    "none": [
+      {
+        "check_ms": 56.85960000846535,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "discontinuous_path",
+          "excess_decel",
+          "lane_keeping",
+          "lateral_accel",
+          "lateral_clearance",
+          "rear_end_risk",
+          "wrong_way"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.000800006091594696,
+        "method": "none",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "discontinuous_path",
+          "excess_decel",
+          "lane_keeping",
+          "lateral_accel",
+          "lateral_clearance",
+          "rear_end_risk",
+          "wrong_way"
+        ],
+        "scene_idx": "cr_DEU_Muc-2_1_T-1"
+      },
+      {
+        "check_ms": 71.03639998240396,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "lateral_clearance"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.001700012944638729,
+        "method": "none",
+        "newly_fixed": false,
+        "residual": [
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_DEU_Weimar-71_1_T-4"
+      },
+      {
+        "check_ms": 68.52809997508302,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "cut_in",
+          "lateral_clearance",
+          "longitudinal_clearance",
+          "unsafe_lane_change_gap"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.0015999539755284786,
+        "method": "none",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "cut_in",
+          "lateral_clearance",
+          "longitudinal_clearance",
+          "unsafe_lane_change_gap"
+        ],
+        "scene_idx": "cr_ESP_Barcelona-37_31_T-1"
+      },
+      {
+        "check_ms": 207.61360001051798,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_decel"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.001700012944638729,
+        "method": "none",
+        "newly_fixed": false,
+        "residual": [
+          "excess_decel"
+        ],
+        "scene_idx": "cr_GRC_NeaSmyrni-26_1_T-8"
+      },
+      {
+        "check_ms": 124.89929998992011,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_accel",
+          "excess_decel",
+          "lane_keeping"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.001400010660290718,
+        "method": "none",
+        "newly_fixed": false,
+        "residual": [
+          "excess_accel",
+          "excess_decel",
+          "lane_keeping"
+        ],
+        "scene_idx": "cr_USA_Lanker-1_4_T-1"
+      }
+    ],
+    "smt": [
+      {
+        "check_ms": 56.85960000846535,
+        "constraints": 60,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "discontinuous_path",
+          "excess_decel",
+          "lane_keeping",
+          "lateral_accel",
+          "lateral_clearance",
+          "rear_end_risk",
+          "wrong_way"
+        ],
+        "l2": 0.0,
+        "latency_ms": 24.441400018986315,
+        "method": "smt",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "discontinuous_path",
+          "excess_decel",
+          "lane_keeping",
+          "lateral_accel",
+          "lateral_clearance",
+          "rear_end_risk",
+          "wrong_way"
+        ],
+        "scene_idx": "cr_DEU_Muc-2_1_T-1",
+        "smt_deviation_m": 0.0,
+        "smt_final_worst": -18.354042436225903,
+        "smt_fixed": false,
+        "smt_initial_worst": -18.354042436225903,
+        "smt_status": "unsat"
+      },
+      {
+        "check_ms": 71.03639998240396,
+        "constraints": 67,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "lateral_clearance"
+        ],
+        "l2": 2.220446049250313e-16,
+        "latency_ms": 83.82499997969717,
+        "method": "smt",
+        "newly_fixed": false,
+        "residual": [
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_DEU_Weimar-71_1_T-4",
+        "smt_deviation_m": 2.220446049250313e-16,
+        "smt_final_worst": 1.404960422261145,
+        "smt_fixed": true,
+        "smt_initial_worst": 1.404960422261145,
+        "smt_status": "sat"
+      },
+      {
+        "check_ms": 68.52809997508302,
+        "constraints": 67,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "cut_in",
+          "lateral_clearance",
+          "longitudinal_clearance",
+          "unsafe_lane_change_gap"
+        ],
+        "l2": 3.9254085398590703,
+        "latency_ms": 213.92179996473715,
+        "method": "smt",
+        "newly_fixed": false,
+        "residual": [
+          "excess_decel",
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_ESP_Barcelona-37_31_T-1",
+        "smt_deviation_m": 3.9254085398590703,
+        "smt_final_worst": -3.699997448832825,
+        "smt_fixed": false,
+        "smt_initial_worst": -24.700798371976745,
+        "smt_status": "sat"
+      },
+      {
+        "check_ms": 207.61360001051798,
+        "constraints": 63,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_decel"
+        ],
+        "l2": 0.5617596455061635,
+        "latency_ms": 79.3792000040412,
+        "method": "smt",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_GRC_NeaSmyrni-26_1_T-8",
+        "smt_deviation_m": 0.5617596455061635,
+        "smt_final_worst": 0.3583717901485002,
+        "smt_fixed": true,
+        "smt_initial_worst": 0.951727315124619,
+        "smt_status": "sat"
+      },
+      {
+        "check_ms": 124.89929998992011,
+        "constraints": 67,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_accel",
+          "excess_decel",
+          "lane_keeping"
+        ],
+        "l2": 0.7265064001682446,
+        "latency_ms": 75.78210002975538,
+        "method": "smt",
+        "newly_fixed": false,
+        "residual": [
+          "discontinuous_path",
+          "excess_accel",
+          "excess_decel",
+          "lateral_accel",
+          "longitudinal_clearance"
+        ],
+        "scene_idx": "cr_USA_Lanker-1_4_T-1",
+        "smt_deviation_m": 0.7265064001682446,
+        "smt_final_worst": -0.7933200477026541,
+        "smt_fixed": false,
+        "smt_initial_worst": -2.3705751001355413,
+        "smt_status": "sat"
+      }
+    ],
+    "stl": [
+      {
+        "check_ms": 56.85960000846535,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "discontinuous_path",
+          "excess_decel",
+          "lane_keeping",
+          "lateral_accel",
+          "lateral_clearance",
+          "rear_end_risk",
+          "wrong_way"
+        ],
+        "iterations": 5,
+        "l2": 6.699391935202296,
+        "latency_ms": 146.20179997291416,
+        "method": "stl",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "longitudinal_clearance",
+          "rear_end_risk",
+          "unsafe_lane_change_gap"
+        ],
+        "scene_idx": "cr_DEU_Muc-2_1_T-1",
+        "stl_final_worst": -3.4145142462446287,
+        "stl_fixed": false,
+        "stl_initial_worst": -18.354042436225903
+      },
+      {
+        "check_ms": 71.03639998240396,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "lateral_clearance"
+        ],
+        "iterations": 0,
+        "l2": 0.0,
+        "latency_ms": 1.6050999984145164,
+        "method": "stl",
+        "newly_fixed": false,
+        "residual": [
+          "lateral_clearance"
+        ],
+        "scene_idx": "cr_DEU_Weimar-71_1_T-4",
+        "stl_final_worst": 1.404960422261145,
+        "stl_fixed": true,
+        "stl_initial_worst": 1.404960422261145
+      },
+      {
+        "check_ms": 68.52809997508302,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "cut_in",
+          "lateral_clearance",
+          "longitudinal_clearance",
+          "unsafe_lane_change_gap"
+        ],
+        "iterations": 2,
+        "l2": 8.480596121326801,
+        "latency_ms": 72.39490002393723,
+        "method": "stl",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_ESP_Barcelona-37_31_T-1",
+        "stl_final_worst": 1.3698248126632426,
+        "stl_fixed": true,
+        "stl_initial_worst": -24.700798371976745
+      },
+      {
+        "check_ms": 207.61360001051798,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_decel"
+        ],
+        "iterations": 0,
+        "l2": 0.0,
+        "latency_ms": 5.554999981541187,
+        "method": "stl",
+        "newly_fixed": false,
+        "residual": [
+          "excess_decel"
+        ],
+        "scene_idx": "cr_GRC_NeaSmyrni-26_1_T-8",
+        "stl_final_worst": 0.951727315124619,
+        "stl_fixed": true,
+        "stl_initial_worst": 0.951727315124619
+      },
+      {
+        "check_ms": 124.89929998992011,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "excess_accel",
+          "excess_decel",
+          "lane_keeping"
+        ],
+        "iterations": 1,
+        "l2": 2.0493000576549694,
+        "latency_ms": 47.95070004183799,
+        "method": "stl",
+        "newly_fixed": false,
+        "residual": [
+          "longitudinal_clearance"
+        ],
+        "scene_idx": "cr_USA_Lanker-1_4_T-1",
+        "stl_final_worst": 0.1867539098034312,
+        "stl_fixed": true,
+        "stl_initial_worst": -2.3705751001355413
+      }
+    ]
+  },
+  "summaries": {
+    "asp_heuristic": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "initial_rate_pct": 60.0,
+        "initial_scenes": 3,
+        "kind": "rule_level_proxy",
+        "n": 5,
+        "residual_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "residual_rate_pct": 60.0,
+        "residual_scenes": 3,
+        "scenes_residual": [
+          "cr_DEU_Muc-2_1_T-1",
+          "cr_DEU_Weimar-71_1_T-4",
+          "cr_ESP_Barcelona-37_31_T-1"
+        ]
+      },
+      "latency_ms": {
+        "max": 812.394000007771,
+        "mean": 349.7774000046775,
+        "n": 5,
+        "p50": 329.31050000479445,
+        "p95": 727.592780010309,
+        "p99": 795.4337560082786
+      },
+      "method": "asp_heuristic",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 1,
+          "residual_rate": 0.6,
+          "residual_scenes": 3
+        },
+        "cut_in": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "discontinuous_path": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "excess_accel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "excess_decel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 3,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 1,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "lane_keeping": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 2,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_accel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 3,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "rear_end_risk": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "unsafe_lane_change_gap": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "wrong_way": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.769280067791163,
+          "lo": 0.1176182311592533,
+          "n": 5,
+          "point": 0.4
+        },
+        "final_safe_rate": 0.4,
+        "fixed_of_unsafe": 0.4,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.769280067791163,
+          "lo": 0.1176182311592533,
+          "n": 5,
+          "point": 0.4
+        },
+        "n": 5,
+        "n_final_safe": 2,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 5,
+        "n_newly_fixed": 2
+      }
+    },
+    "asp_qp": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "initial_rate_pct": 60.0,
+        "initial_scenes": 3,
+        "kind": "rule_level_proxy",
+        "n": 5,
+        "residual_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "residual_rate_pct": 60.0,
+        "residual_scenes": 3,
+        "scenes_residual": [
+          "cr_DEU_Muc-2_1_T-1",
+          "cr_DEU_Weimar-71_1_T-4",
+          "cr_ESP_Barcelona-37_31_T-1"
+        ]
+      },
+      "latency_ms": {
+        "max": 1010.8361999737099,
+        "mean": 503.24367999564856,
+        "n": 5,
+        "p50": 505.41969999903813,
+        "p95": 968.3153999852948,
+        "p99": 1002.3320399760269
+      },
+      "method": "asp_qp",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 1,
+          "residual_rate": 0.6,
+          "residual_scenes": 3
+        },
+        "cut_in": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "discontinuous_path": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "excess_accel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "excess_decel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 3,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 1,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "lane_keeping": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 2,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_accel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 3,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "rear_end_risk": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "unsafe_lane_change_gap": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "wrong_way": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.769280067791163,
+          "lo": 0.1176182311592533,
+          "n": 5,
+          "point": 0.4
+        },
+        "final_safe_rate": 0.4,
+        "fixed_of_unsafe": 0.4,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.769280067791163,
+          "lo": 0.1176182311592533,
+          "n": 5,
+          "point": 0.4
+        },
+        "n": 5,
+        "n_final_safe": 2,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 5,
+        "n_newly_fixed": 2
+      }
+    },
+    "none": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "initial_rate_pct": 60.0,
+        "initial_scenes": 3,
+        "kind": "rule_level_proxy",
+        "n": 5,
+        "residual_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "residual_rate_pct": 60.0,
+        "residual_scenes": 3,
+        "scenes_residual": [
+          "cr_DEU_Muc-2_1_T-1",
+          "cr_DEU_Weimar-71_1_T-4",
+          "cr_ESP_Barcelona-37_31_T-1"
+        ]
+      },
+      "latency_ms": {
+        "max": 0.001700012944638729,
+        "mean": 0.0014399993233382702,
+        "n": 5,
+        "p50": 0.0015999539755284786,
+        "p95": 0.001700012944638729,
+        "p99": 0.001700012944638729
+      },
+      "method": "none",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.4,
+          "residual_scenes": 2
+        },
+        "cut_in": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "discontinuous_path": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "excess_accel": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "excess_decel": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 0,
+          "residual_rate": 0.6,
+          "residual_scenes": 3
+        },
+        "lane_keeping": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.4,
+          "residual_scenes": 2
+        },
+        "lateral_accel": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "lateral_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 0,
+          "residual_rate": 0.6,
+          "residual_scenes": 3
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "rear_end_risk": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "unsafe_lane_change_gap": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "wrong_way": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.43449149475208104,
+          "lo": 0.0,
+          "n": 5,
+          "point": 0.0
+        },
+        "final_safe_rate": 0.0,
+        "fixed_of_unsafe": 0.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.43449149475208104,
+          "lo": 0.0,
+          "n": 5,
+          "point": 0.0
+        },
+        "n": 5,
+        "n_final_safe": 0,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 5,
+        "n_newly_fixed": 0
+      }
+    },
+    "smt": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "initial_rate_pct": 60.0,
+        "initial_scenes": 3,
+        "kind": "rule_level_proxy",
+        "n": 5,
+        "residual_ci": {
+          "hi": 0.9637768390302125,
+          "lo": 0.3755282641185388,
+          "n": 5,
+          "point": 0.8
+        },
+        "residual_rate_pct": 80.0,
+        "residual_scenes": 4,
+        "scenes_residual": [
+          "cr_DEU_Muc-2_1_T-1",
+          "cr_DEU_Weimar-71_1_T-4",
+          "cr_ESP_Barcelona-37_31_T-1",
+          "cr_USA_Lanker-1_4_T-1"
+        ]
+      },
+      "latency_ms": {
+        "max": 213.92179996473715,
+        "mean": 95.46989999944344,
+        "n": 5,
+        "p50": 79.3792000040412,
+        "p95": 187.90243996772912,
+        "p99": 208.71792796533555
+      },
+      "method": "smt",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.5,
+          "fixed_scenes": 1,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "cut_in": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "discontinuous_path": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 1,
+          "residual_rate": 0.4,
+          "residual_scenes": 2
+        },
+        "excess_accel": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "excess_decel": {
+          "fix_rate": 0.3333333333333333,
+          "fixed_scenes": 1,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 1,
+          "residual_rate": 0.6,
+          "residual_scenes": 3
+        },
+        "lane_keeping": {
+          "fix_rate": 0.5,
+          "fixed_scenes": 1,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "lateral_accel": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 1,
+          "residual_rate": 0.4,
+          "residual_scenes": 2
+        },
+        "lateral_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 0,
+          "residual_rate": 0.6,
+          "residual_scenes": 3
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 1,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "rear_end_risk": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "unsafe_lane_change_gap": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "wrong_way": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.6244717358814613,
+          "lo": 0.03622316096978745,
+          "n": 5,
+          "point": 0.2
+        },
+        "final_safe_rate": 0.2,
+        "fixed_of_unsafe": 0.2,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.6244717358814613,
+          "lo": 0.03622316096978745,
+          "n": 5,
+          "point": 0.2
+        },
+        "n": 5,
+        "n_final_safe": 1,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 5,
+        "n_newly_fixed": 1
+      }
+    },
+    "stl": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "initial_rate_pct": 60.0,
+        "initial_scenes": 3,
+        "kind": "rule_level_proxy",
+        "n": 5,
+        "residual_ci": {
+          "hi": 0.8823817688407467,
+          "lo": 0.23071993220883708,
+          "n": 5,
+          "point": 0.6
+        },
+        "residual_rate_pct": 60.0,
+        "residual_scenes": 3,
+        "scenes_residual": [
+          "cr_DEU_Muc-2_1_T-1",
+          "cr_DEU_Weimar-71_1_T-4",
+          "cr_USA_Lanker-1_4_T-1"
+        ]
+      },
+      "latency_ms": {
+        "max": 146.20179997291416,
+        "mean": 54.741500003729016,
+        "n": 5,
+        "p50": 47.95070004183799,
+        "p95": 131.44041998311877,
+        "p99": 143.24952397495508
+      },
+      "method": "stl",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.5,
+          "fixed_scenes": 1,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "cut_in": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "discontinuous_path": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "excess_accel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "excess_decel": {
+          "fix_rate": 0.6666666666666666,
+          "fixed_scenes": 2,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "lane_keeping": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 2,
+          "initial_rate": 0.4,
+          "initial_scenes": 2,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_accel": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 0.6666666666666666,
+          "fixed_scenes": 2,
+          "initial_rate": 0.6,
+          "initial_scenes": 3,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 2,
+          "residual_rate": 0.4,
+          "residual_scenes": 2
+        },
+        "rear_end_risk": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "unsafe_lane_change_gap": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 1,
+          "residual_rate": 0.2,
+          "residual_scenes": 1
+        },
+        "wrong_way": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 0.2,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.6244717358814613,
+          "lo": 0.03622316096978745,
+          "n": 5,
+          "point": 0.2
+        },
+        "final_safe_rate": 0.2,
+        "fixed_of_unsafe": 0.2,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.6244717358814613,
+          "lo": 0.03622316096978745,
+          "n": 5,
+          "point": 0.2
+        },
+        "n": 5,
+        "n_final_safe": 1,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 5,
+        "n_newly_fixed": 1
+      }
+    }
+  }
+}

@@ -83,7 +83,7 @@ explicitly about our artifacts.
 
 | ID | Methodology | Reported results / latency | Key limitations | Contrast with `asp-safety` |
 |---|---|---|---|---|
-| N1 SparseDrive | Sparse perception (det+track+mapping) + parallel motion planner; hierarchical planning selection with collision-aware rescore | nuScenes L2 avg 0.61 m, collision 0.08 % (S variant); ~9 FPS | No formal rule guarantee; safety is a learned rescore, not a specification | Exactly the wrapped proposer (`src/neural_planner.py`); our shield adds the missing specification layer and the 63-rule veto |
+| N1 SparseDrive | Sparse perception (det+track+mapping) + parallel motion planner; hierarchical planning selection with collision-aware rescore | nuScenes L2 avg 0.61 m, collision 0.08 % (S variant); ~9 FPS | No formal rule guarantee; safety is a learned rescore, not a specification | Exactly the wrapped proposer (`src/neural_planner.py`); our shield adds the missing specification layer and the 67-rule veto |
 | E1 SparseDriveV2 | Scoring over factorized path × velocity vocabulary | 92.0 PDMS (NAVSIM), 89.15 DS (Bench2Drive) | Scoring improves ranking, still no named rule guarantees | Motifs unchanged: we treat the proposer as a black box and never retrain it |
 | E2 MomAD | Momentum-aware planning + TPC metric | −26 % collision vs SparseDrive on Turning-nuScenes | Statistical, not formal | Our warm N-2 walk (11.54→10.18 m) is the temporal analogue; we add explicit rule checks the metric cannot |
 | N2 UniAD | Query-based unified perception/prediction/planning | 0.31 % avg collision, 0.71 m minADE; 1.8 FPS | End-to-end, no declarative spec | We consume its trajectory-type output and impose rules externally |
@@ -95,12 +95,12 @@ explicitly about our artifacts.
 
 | ID | Methodology | Reported results / latency | Key limitations | Contrast with `asp-safety` |
 |---|---|---|---|---|
-| E6 Althoff tutorial | Rule formalization + fail-safe planning + trajectory repair + runtime verification | Tutorial framing; no single benchmark | Formalism-agnostic, no ASP encoding | We instantiate the "rules + repair + runtime monitoring" template in integer ASP at 63-rule scale |
+| E6 Althoff tutorial | Rule formalization + fail-safe planning + trajectory repair + runtime verification | Tutorial framing; no single benchmark | Formalism-agnostic, no ASP encoding | We instantiate the "rules + repair + runtime monitoring" template in integer ASP at 67-rule scale |
 | E7 Lin et al. SMT repair | SMT + set-based reachability repair of violating trajectories | Demonstrated in sim + real vehicle | SMT cost; dense-urban real-time unproven | We replace SMT with Clingo for discrete rule logic + a NumPy projected-gradient repair, re-validated symbolically (A4: 1-shot false-fix 1.00) |
 | N8 RSS | Responsibility-sensitive safety, formal safe-distance model | White-box, interpretable safety model | No national-law basis; limited rule set (distance/reaction) | Our catalog covers 15 law families including signals/VRU/turning, beyond RSS geometry |
 | N9 Maler & Nickovic | STL for continuous signals + monitors | Introduces STL monitoring | Monitoring, not a rule catalog at legal granularity | We use ASP discrete predicates over a 6-step grid rather than dense-time STL |
 | N10 Donzé & Maler | Quantitative STL robustness (space+time) | Robustness degree computation | Same; not a driving rule corpus | Our integer-cm squared-distance comparisons are the discrete analogue of robustness margins |
-| N11 Maierhofer et al. | MTL formalization of German intersection rules; HOL predicates | Evaluated on 2000+ recorded/simulated participants | Intersection subset; needs a ground-truth map | 63 rules across 15 families; defeasible priority via `override_active/2` instead of purely temporal formulas |
+| N11 Maierhofer et al. | MTL formalization of German intersection rules; HOL predicates | Evaluated on 2000+ recorded/simulated participants | Intersection subset; needs a ground-truth map | 67 rules across 15 families; defeasible priority via `override_active/2` instead of purely temporal formulas |
 | N12 Riedmaier et al. | Survey: scenario-based + formal verification for AV safety assessment | Taxonomy of scenario selection/verification | Survey, not a method | Motivates our dual evidence path (D1 tracked replay + D3 CARLA) and honest open-loop limits |
 | N13 Censi et al. Rulebooks | Pre-ordered rule sets; priority resolves conflicts | Deployed on nuTonomy cars | Specification formalism, not a solver | Our priority arbitration is operand-level (`override_active/2`, threat levels), encoded and solved in Clingo |
 
@@ -109,7 +109,7 @@ explicitly about our artifacts.
 | ID | Methodology | Reported results / latency | Key limitations | Contrast with `asp-safety` |
 |---|---|---|---|---|
 | E12 Gebser et al. | clingo: grounding + solving, multi-shot, Python `Control` | Solver foundation | General ASP system, no driving encoding | Exactly the machinery in `checker.py` (fresh `Control`, one-shot `add`, `#show` scan); integer-cm encoding is ours |
-| E9 Wei & AbdAlmageed | LLM rule extraction + ASP arbitration + KBM decoder | L2 0.57 m, collision 0.075 % (nuScenes) | LLM rule-extraction soundness unverified; preprint | We avoid LLM-extracted rules: a fixed, tested 63-rule catalog with a 73/73 firing registry |
+| E9 Wei & AbdAlmageed | LLM rule extraction + ASP arbitration + KBM decoder | L2 0.57 m, collision 0.075 % (nuScenes) | LLM rule-extraction soundness unverified; preprint | We avoid LLM-extracted rules: a fixed, tested 67-rule catalog with a 72/72 firing registry |
 | E11 Road2Code | LLM → Scenic program synthesis for CARLA | Real→sim scene translation | Synthesis fidelity needs validation | Our testing path is the deterministic CARLA S1–S5 + 45-run matrix, not synthesized Scenic |
 | N14 Erdem et al. | Survey of ASP applications incl. robotics, planning, industrial | Breadth of ASP application evidence | Survey | Grounds the claim that ASP is a mature representation for rule-heavy planning, which we apply to AV traffic law |
 
@@ -147,7 +147,7 @@ but a fixed STL/MTL formula set must encode every rule as a timed predicate and
 then be solved or monitored. Mixed-integer encodings of many rules scale poorly
 in the number of rule conjunctions, and continuous-time STL monitoring is a
 different computational object from "decide whether this 6-point plan violates
-any of 63 named rules." CBF-QP (N16, N17) gives strong continuous guarantees but
+any of 67 named rules." CBF-QP (N16, N17) gives strong continuous guarantees but
 is a control-layer construction: it is natural for keep-safe-set-invariant
 constraints (lane keeping, ACC) and awkward for discrete legal exceptions such as
 right-turn-on-red requiring a prior full stop (R7.1) or a school-guard override
@@ -225,7 +225,7 @@ This places the system as an **offline / replan-gapped trajectory supervisor**
 (roughly 0.5–2 Hz with a 2 s CARLA replan cadence), not a 10–20 Hz low-level
 controller. CBF-QP (N16) and reachability-based action projection (N20) live in
 the control-rate regime but require a continuous model and do not encode a
-63-rule legal catalog. Reaching 10–20 Hz would require: (i) incremental /
+67-rule legal catalog. Reaching 10–20 Hz would require: (i) incremental /
 multi-shot Clingo grounding (E12) to avoid rebuilding facts each iteration,
 (ii) a warm-started QP with tighter iteration caps, and (iii) a smaller bound
 set at control rate with the full catalog reserved for the replan layer. We do
@@ -249,8 +249,8 @@ the general shielding caveat raised by N15 and N19.
 
 Relative to the corpus, the repository's defensible contributions are:
 
-1. **Scale + integer discipline.** A 63-rule, 15-family catalog in 32-bit
-   integer-centimeter ASP with a 73/73 firing registry (`test_rule_registry`),
+1. **Scale + integer discipline.** A 67-rule, 15-family catalog in 32-bit
+   integer-centimeter ASP with a 72/72 firing registry (`test_rule_registry`),
    larger and more law-granular than the rule subsets in N8, N11, E7.
 2. **Dual role of the symbolic layer.** ASP acts as both veto and continuous
    constraint compiler (8 bound heads), which is not the pattern in N15/N19

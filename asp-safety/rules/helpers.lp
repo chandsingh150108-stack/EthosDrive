@@ -1,4 +1,4 @@
-% helpers.lp - Shared predicates for the 63-rule ASP traffic rule catalog
+% helpers.lp - Shared predicates for the 67-rule ASP traffic rule catalog
 % All coordinates in centimeters (scaled x100). Integer-only arithmetic.
 % Squared distances replace Euclidean distance (no sqrt). Clingo uses
 % 32-bit integers, so all comparisons are written to stay below ~2e9.

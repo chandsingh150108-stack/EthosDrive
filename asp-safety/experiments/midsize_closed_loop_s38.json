@@ -1,0 +1,480 @@
+{
+  "protocol": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "scenarios": [
+      "S1",
+      "S2",
+      "S3",
+      "S4",
+      "S5"
+    ],
+    "engines": [
+      "off",
+      "heuristic",
+      "qp"
+    ],
+    "runs": [
+      {
+        "scenario": "S1",
+        "seed": 1,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 1,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 1,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 1,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 1,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 1,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 1,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 1,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 1,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 1,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 1,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 1,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 1,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 1,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 1,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 2,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 2,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 2,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 2,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 2,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 2,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 2,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 2,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 2,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 2,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 2,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 2,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 2,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 2,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 2,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 3,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 3,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 3,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 3,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 3,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 3,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 3,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 3,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 3,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 3,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 3,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 3,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 3,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 3,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 3,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 4,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 4,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 4,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 4,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 4,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 4,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 4,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 4,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 4,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 4,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 4,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 4,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 4,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 4,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 4,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 5,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 5,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S1",
+        "seed": 5,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 5,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 5,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S2",
+        "seed": 5,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 5,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 5,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S3",
+        "seed": 5,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 5,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 5,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S4",
+        "seed": 5,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 5,
+        "engine": "off",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 5,
+        "engine": "heuristic",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      },
+      {
+        "scenario": "S5",
+        "seed": 5,
+        "engine": "qp",
+        "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38"
+      }
+    ],
+    "log_dir": "C:\\Users\\chand\\OneDrive\\Desktop\\EDI\\asp-safety\\experiments\\runs_midsize_s38",
+    "plan_engine": "lane",
+    "max_distance_m": 600,
+    "max_minutes": 6
+  },
+  "executed": false
+}

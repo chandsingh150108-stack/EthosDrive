@@ -11,7 +11,7 @@ integer centimeters (x100) in ASP. Box layout `[x,y,z,w,l,h,yaw]`.
 Missing/unloadable weights fall back to the placeholder planner
 (`use_placeholder=True`); they do NOT raise.
 
-### predict(images, intrinsics, extrinsics, ego2global, timestamp, nav_cmd=None, ego_status=None) -> Dict
+### predict(images, intrinsics, extrinsics, ego2global, timestamp, nav_cmd=None, ego_status=None, ego_T_lidar=None) -> Dict
 - `images` (6,3,256,704); `intrinsics` (6,3,3); `extrinsics` (6,4,4)
   lidar-to-camera; `ego2global` (4,4); `timestamp` float.
 - `nav_cmd`: optional one-hot (3,) in the upstream converter layout
@@ -23,6 +23,11 @@ Missing/unloadable weights fall back to the placeholder planner
 - `ego_status`: optional (18,) upstream-layout state
   `[ax,ay,az,wx,wy,wz,vx,vy,vz,steer,0*8]`; ignored by cold
   single-frame inference (temporal queue only).
+- `ego_T_lidar` (4,4): S37 per-sample LIDAR_TOP-to-ego transform.
+  When supplied, `trajectory`, `boxes`, `velocities`, and multimodal
+  modes are converted to ego frame and the output carries
+  `frame="ego"`; without it the model output remains lidar-frame
+  (`frame="lidar"`). The pipeline/harnesses pass the loader value.
 - Returns `trajectory` (6,2) t=0.5..3.0s ego-frame, `boxes` (N,7),
   `scores` (N,), `velocities` (N,3) planar `[vx,vy,vz]`.
 - Cold-resets temporal banks every call (consecutive warm calls
@@ -53,7 +58,7 @@ Clears instance banks/queues (cold state).
 
 ## TrajectoryChecker (`src/checker.py`)
 
-### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0, timeout_s: Optional[float] = None, profile: bool = False, fact_cache_enabled: bool = False, fact_cache_entries: int = 4, lane_change_abort_enabled: bool = False)
+### __init__(rules_dir: str = "rules", max_agent_range_m: float = 150.0, timeout_s: Optional[float] = None, profile: bool = False, fact_cache_enabled: bool = False, fact_cache_entries: int = 4, lane_change_abort_enabled: bool = False, interstep_check: bool = False, interstep_threshold_m: float = 2.0, interstep_samples: int = 12)
 Pre-concatenates the catalog blob once. Raises `FileNotFoundError`
 / `RuntimeError` for bad/empty rules dir. `timeout_s` bounds
 `solve()` only (not `ground()`); on timeout the verdict is unsafe with
@@ -62,7 +67,11 @@ frozen artifacts reproducible. `profile=True` (S34, default off)
 records `last_profile` per `check()`: `parse_load`, `build_facts`,
 `ground`, `solve`, `shown_scan` (ms; `solve` excludes the scan),
 `n_facts`, `n_shown`. Default path has no timing overhead and
-`last_profile` stays `{}`.
+`last_profile` stays `{}`. `interstep_check=True` (S37) adds a
+continuous 0.5 s swept-clearance check between 1 s grid points and
+appends a `collision_avoidance` finding tagged `source="interstep"`;
+`SafetyLayerPipeline` enables it by default, raw `TrajectoryChecker`
+defaults to off for frozen-result compatibility.
 
 ### check(trajectory, other_vehicles=None, map_data=None, traffic_lights=None, zones=None, pedestrians=None, weather=None, ego_intent=None, extras=None, include_internal=False, include_constraints=False) -> Tuple[bool, List[Dict]]
 - `trajectory` (T,2), T <= 6, meters, ego-frame at `STEP_DT=1.0 s`

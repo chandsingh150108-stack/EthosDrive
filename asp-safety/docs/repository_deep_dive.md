@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-The **ASP Safety Layer for Autonomous Vehicles** is a neuro-symbolic safety shield designed to supervise and correct end-to-end neural trajectory planners (specifically **SparseDrive**, ICRA 2025 / ECCV 2026). The system takes real-world multimodal sensor observations, predicts trajectories via a neural network, translates candidate trajectories and environmental contexts into declarative Answer Set Programming (ASP) facts, evaluates them against a formal **63-rule traffic catalog** in **Clingo**, and applies either a heuristic fixpoint or continuous Quadratic Program (QP) / projected-gradient correction to eliminate rule violations before trajectory execution.
+The **ASP Safety Layer for Autonomous Vehicles** is a neuro-symbolic safety shield designed to supervise and correct end-to-end neural trajectory planners (specifically **SparseDrive**, ICRA 2025 / ECCV 2026). The system takes real-world multimodal sensor observations, predicts trajectories via a neural network, translates candidate trajectories and environmental contexts into declarative Answer Set Programming (ASP) facts, evaluates them against a formal **67-rule traffic catalog** in **Clingo**, and applies either a heuristic fixpoint or continuous Quadratic Program (QP) / projected-gradient correction to eliminate rule violations before trajectory execution.
 
 ---
 
@@ -12,7 +12,7 @@ The **ASP Safety Layer for Autonomous Vehicles** is a neuro-symbolic safety shie
 EDI/
 ├── README.md                                   # Canonical project overview, quickstart, roadmap
 ├── AGENTS.md                                   # Master specification blueprint (Subdivisions 1-11)
-├── asp_traffic_rules.md                        # Full 63-rule ASP catalog specifications across 15 families
+├── asp_traffic_rules.md                        # Full 67-rule ASP catalog specifications across 15 families
 ├── _archive/README.md                          # Archived historical docs index
 ├── _archive/repo-knowledge.md                  # Superseded build spec (implemented)
 ├── opencode.json                               # Tool permissions & agent configurations
@@ -49,7 +49,7 @@ EDI/
     │   ├── rule_divergences.md                 # 52 logged divergences between theoretical spec and implementation
     │   ├── sparsedrive_integration.md          # Neural planner boundary, tensors, anchors, temporal queues
     │   ├── testdoc.md                          # Detailed per-suite testing guide & execution instructions
-    │   ├── test_coverage.md                    # Rule firing registry verification (73/73 catalog heads)
+    │   ├── test_coverage.md                    # Rule firing registry verification (72/72 catalog heads)
     │   ├── usage.md                            # End-user developer guide and rule creation tutorial
     │   └── repository_deep_dive.md             # Complete codebase analysis and documentation inventory
     │
@@ -57,7 +57,7 @@ EDI/
     │   ├── literature.md                       # 12 annotated peer-reviewed foundational literature reviews
     │   └── report.tex                          # Course report & workshop paper (rewritten with measured tables)
     │
-    ├── rules/                                  # 63 ASP Traffic Rules (Integer-cm Arithmetic)
+    ├── rules/                                  # 67 ASP Traffic Rules (Integer-cm Arithmetic)
     │   ├── helpers.lp                          # Shared predicates, spatial conversions, #show declarations
     │   ├── basic.lp                            # Catalog aggregator and total violation counter
     │   ├── speed_regulation.lp                 # R1.1 - R1.5 (Urban, highway, zone, minimum, VRU speeds)
@@ -104,7 +104,7 @@ EDI/
     │   ├── test_rules.py                       # Per-family safe/unsafe pair tests
     │   ├── test_scaleout.py                    # Scene selection/resume/LOO helpers (S34)
     │   ├── test_sparse_drive.py                # SparseDrive shapes, projections, temporal state
-    │   ├── test_t2_coverage.py                 # Complete 73/73 catalog rule registry verification
+    │   ├── test_t2_coverage.py                 # Complete 72/72 catalog rule registry verification
     │   └── __init__.py
     │
     ├── experiments/                            # Evaluation Harnesses, Benchmarks & Frozen Data
@@ -157,7 +157,7 @@ EDI/
 - [AGENTS.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/AGENTS.md):
   The definitive project roadmap outlining 11 subdivisions from environment setup to paper submission. Note: Subdivision 3 (initial float-based prototype) was explicitly superseded by Subdivision 11, `asp_traffic_rules.md`, and `docs/conventions.md`.
 - [asp_traffic_rules.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp_traffic_rules.md):
-  A 1,307-line formal catalog detailing 63 traffic rules across 15 distinct legal/safety categories: Speed (R1), Lanes (R2), Following (R3), Collisions (R4), Signals (R5), Priority (R6), Turning (R7), Overtaking (R8), VRUs (R9), Intersections (R10), Emergencies (R11), Comfort (R12), Prediction (R13), Environment (R14), and Complex Multi-Agent interactions (R15).
+  A 1,307-line formal catalog detailing 67 traffic rules across 15 distinct legal/safety categories: Speed (R1), Lanes (R2), Following (R3), Collisions (R4), Signals (R5), Priority (R6), Turning (R7), Overtaking (R8), VRUs (R9), Intersections (R10), Emergencies (R11), Comfort (R12), Prediction (R13), Environment (R14), and Complex Multi-Agent interactions (R15).
 
 ### B. Engineering Backlog & Session Logs
 - [whatodo.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/whatodo.md):
@@ -181,7 +181,7 @@ EDI/
 - [replay_eval_design.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/docs/replay_eval_design.md):
   Architectural design for annotation replay over 184 tracked agents, isolating parked vs live vehicles through trajectory variance without requiring perception semantic classification.
 - [test_coverage.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/docs/test_coverage.md):
-  Verifies that all 73 distinct violation, hazard, and warning heads across the 63-rule catalog fire on demand in unit tests.
+  Verifies that all 72 distinct violation, hazard, and warning heads across the 67-rule catalog fire on demand in unit tests.
 
 ### D. Literature & Research Benchmarking
 - [literature.md](file:///c:/Users/chand/OneDrive/Desktop/EDI/asp-safety/paper/literature.md):
@@ -211,5 +211,5 @@ EDI/
 
 1. **Test Suite Status**: **144 passing unit & integration tests** covering Clingo ASP reasoning, spatial math, QP optimization, pipeline data contracts, the fail-safe solve-timeout contract, corrector memoization, context-gated catalog parity, and opt-in map/signal inference.
 2. **Simulation Status**: CARLA 0.9.15 closed-loop harness shipped (P-25, 2026-10-22): 6-camera bridge, S1-S5 scenarios, and a frozen 15-run pilot matrix (`experiments/carla_metrics.json`; caveats in `docs/carla_harness.md`). Multi-seed runs remain.
-3. **Paper Manuscript**: `paper/report.tex` has been rewritten with the 63-rule catalog, warm temporal inference, and QP constraint results; it is no longer a 5-rule skeleton.
+3. **Paper Manuscript**: `paper/report.tex` has been rewritten with the 67-rule catalog, warm temporal inference, and constraint-projection results; it is no longer a 5-rule skeleton.
 

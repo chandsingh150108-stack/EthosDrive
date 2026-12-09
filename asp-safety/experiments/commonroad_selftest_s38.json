@@ -1,0 +1,594 @@
+{
+  "kind": "midsize_openloop_s38",
+  "latency": {
+    "asp_heuristic": {
+      "max": 183.06040001334623,
+      "mean": 183.06040001334623,
+      "n": 1,
+      "p50": 183.06040001334623,
+      "p95": 183.06040001334623,
+      "p99": 183.06040001334623
+    },
+    "asp_qp": {
+      "max": 410.9615999623202,
+      "mean": 410.9615999623202,
+      "n": 1,
+      "p50": 410.9615999623202,
+      "p95": 410.9615999623202,
+      "p99": 410.9615999623202
+    },
+    "none": {
+      "max": 0.000900006853044033,
+      "mean": 0.000900006853044033,
+      "n": 1,
+      "p50": 0.000900006853044033,
+      "p95": 0.000900006853044033,
+      "p99": 0.000900006853044033
+    },
+    "smt": {
+      "max": 39.99449999537319,
+      "mean": 39.99449999537319,
+      "n": 1,
+      "p50": 39.99449999537319,
+      "p95": 39.99449999537319,
+      "p99": 39.99449999537319
+    },
+    "stl": {
+      "max": 240.1227000518702,
+      "mean": 240.1227000518702,
+      "n": 1,
+      "p50": 240.1227000518702,
+      "p95": 240.1227000518702,
+      "p99": 240.1227000518702
+    }
+  },
+  "protocol": {
+    "copies": 4,
+    "interstep_check": true,
+    "n_scenarios": 1,
+    "note": "synthetic set is open-loop and derived from ten real contexts; CommonRoad XML/PB is wired; highD/inD/Fail2Drive remain stubs",
+    "scenario_paths": [
+      "C:\\Users\\chand\\AppData\\Local\\Temp\\cr_selftest_s38.xml"
+    ],
+    "seed": 0,
+    "source": "commonroad-selftest"
+  },
+  "provenance": {
+    "generated_at": "2026-12-07T22:53:37.293133+00:00",
+    "git_sha": "fa4669860e486a084b05e8684696c4604b88bfd1",
+    "numpy": "1.26.4",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.10.21"
+  },
+  "rows": {
+    "asp_heuristic": [
+      {
+        "check_ms": 69.15290001779795,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance",
+          "longitudinal_clearance"
+        ],
+        "l2": 15.0,
+        "latency_ms": 183.06040001334623,
+        "method": "asp_heuristic",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_cr_selftest_s38"
+      }
+    ],
+    "asp_qp": [
+      {
+        "check_ms": 69.15290001779795,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance",
+          "longitudinal_clearance"
+        ],
+        "l2": 15.0,
+        "latency_ms": 410.9615999623202,
+        "method": "asp_qp",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_cr_selftest_s38"
+      }
+    ],
+    "none": [
+      {
+        "check_ms": 69.15290001779795,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance",
+          "longitudinal_clearance"
+        ],
+        "l2": 0.0,
+        "latency_ms": 0.000900006853044033,
+        "method": "none",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "lateral_clearance",
+          "longitudinal_clearance"
+        ],
+        "scene_idx": "cr_cr_selftest_s38"
+      }
+    ],
+    "smt": [
+      {
+        "check_ms": 69.15290001779795,
+        "constraints": 48,
+        "error": null,
+        "final_safe": true,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance",
+          "longitudinal_clearance"
+        ],
+        "l2": 12.125,
+        "latency_ms": 39.99449999537319,
+        "method": "smt",
+        "newly_fixed": true,
+        "residual": [],
+        "scene_idx": "cr_cr_selftest_s38",
+        "smt_deviation_m": 12.125,
+        "smt_final_worst": -3.5,
+        "smt_fixed": false,
+        "smt_initial_worst": -13.0,
+        "smt_status": "sat"
+      }
+    ],
+    "stl": [
+      {
+        "check_ms": 69.15290001779795,
+        "error": null,
+        "final_safe": false,
+        "initial_safe": false,
+        "initial_violations": [
+          "collision_avoidance",
+          "lateral_clearance",
+          "longitudinal_clearance"
+        ],
+        "iterations": 7,
+        "l2": 7.771774715241349,
+        "latency_ms": 240.1227000518702,
+        "method": "stl",
+        "newly_fixed": false,
+        "residual": [
+          "collision_avoidance",
+          "lateral_clearance",
+          "longitudinal_clearance"
+        ],
+        "scene_idx": "cr_cr_selftest_s38",
+        "stl_final_worst": -2.3064150282569518,
+        "stl_fixed": false,
+        "stl_initial_worst": -13.0
+      }
+    ]
+  },
+  "summaries": {
+    "asp_heuristic": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "initial_rate_pct": 100.0,
+        "initial_scenes": 1,
+        "kind": "rule_level_proxy",
+        "n": 1,
+        "residual_ci": {
+          "hi": 0.7934567085261071,
+          "lo": 0.0,
+          "n": 1,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 183.06040001334623,
+        "mean": 183.06040001334623,
+        "n": 1,
+        "p50": 183.06040001334623,
+        "p95": 183.06040001334623,
+        "p99": 183.06040001334623
+      },
+      "method": "asp_heuristic",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "n": 1,
+        "n_final_safe": 1,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 1,
+        "n_newly_fixed": 1
+      }
+    },
+    "asp_qp": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "initial_rate_pct": 100.0,
+        "initial_scenes": 1,
+        "kind": "rule_level_proxy",
+        "n": 1,
+        "residual_ci": {
+          "hi": 0.7934567085261071,
+          "lo": 0.0,
+          "n": 1,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 410.9615999623202,
+        "mean": 410.9615999623202,
+        "n": 1,
+        "p50": 410.9615999623202,
+        "p95": 410.9615999623202,
+        "p99": 410.9615999623202
+      },
+      "method": "asp_qp",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "n": 1,
+        "n_final_safe": 1,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 1,
+        "n_newly_fixed": 1
+      }
+    },
+    "none": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "initial_rate_pct": 100.0,
+        "initial_scenes": 1,
+        "kind": "rule_level_proxy",
+        "n": 1,
+        "residual_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "residual_rate_pct": 100.0,
+        "residual_scenes": 1,
+        "scenes_residual": [
+          "cr_cr_selftest_s38"
+        ]
+      },
+      "latency_ms": {
+        "max": 0.000900006853044033,
+        "mean": 0.000900006853044033,
+        "n": 1,
+        "p50": 0.000900006853044033,
+        "p95": 0.000900006853044033,
+        "p99": 0.000900006853044033
+      },
+      "method": "none",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 1.0,
+          "residual_scenes": 1
+        },
+        "lateral_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 1.0,
+          "residual_scenes": 1
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 1.0,
+          "residual_scenes": 1
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.7934567085261071,
+          "lo": 0.0,
+          "n": 1,
+          "point": 0.0
+        },
+        "final_safe_rate": 0.0,
+        "fixed_of_unsafe": 0.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.7934567085261071,
+          "lo": 0.0,
+          "n": 1,
+          "point": 0.0
+        },
+        "n": 1,
+        "n_final_safe": 0,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 1,
+        "n_newly_fixed": 0
+      }
+    },
+    "smt": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "initial_rate_pct": 100.0,
+        "initial_scenes": 1,
+        "kind": "rule_level_proxy",
+        "n": 1,
+        "residual_ci": {
+          "hi": 0.7934567085261071,
+          "lo": 0.0,
+          "n": 1,
+          "point": 0.0
+        },
+        "residual_rate_pct": 0.0,
+        "residual_scenes": 0,
+        "scenes_residual": []
+      },
+      "latency_ms": {
+        "max": 39.99449999537319,
+        "mean": 39.99449999537319,
+        "n": 1,
+        "p50": 39.99449999537319,
+        "p95": 39.99449999537319,
+        "p99": 39.99449999537319
+      },
+      "method": "smt",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "lateral_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 1.0,
+          "fixed_scenes": 1,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 0.0,
+          "residual_scenes": 0
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "final_safe_rate": 1.0,
+        "fixed_of_unsafe": 1.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "n": 1,
+        "n_final_safe": 1,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 1,
+        "n_newly_fixed": 1
+      }
+    },
+    "stl": {
+      "collision_proxy": {
+        "initial_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "initial_rate_pct": 100.0,
+        "initial_scenes": 1,
+        "kind": "rule_level_proxy",
+        "n": 1,
+        "residual_ci": {
+          "hi": 1.0,
+          "lo": 0.20654329147389294,
+          "n": 1,
+          "point": 1.0
+        },
+        "residual_rate_pct": 100.0,
+        "residual_scenes": 1,
+        "scenes_residual": [
+          "cr_cr_selftest_s38"
+        ]
+      },
+      "latency_ms": {
+        "max": 240.1227000518702,
+        "mean": 240.1227000518702,
+        "n": 1,
+        "p50": 240.1227000518702,
+        "p95": 240.1227000518702,
+        "p99": 240.1227000518702
+      },
+      "method": "stl",
+      "rule_conformance": {
+        "collision_avoidance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 1.0,
+          "residual_scenes": 1
+        },
+        "lateral_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 1.0,
+          "residual_scenes": 1
+        },
+        "longitudinal_clearance": {
+          "fix_rate": 0.0,
+          "fixed_scenes": 0,
+          "initial_rate": 1.0,
+          "initial_scenes": 1,
+          "new_scenes": 0,
+          "residual_rate": 1.0,
+          "residual_scenes": 1
+        }
+      },
+      "success": {
+        "final_safe_ci": {
+          "hi": 0.7934567085261071,
+          "lo": 0.0,
+          "n": 1,
+          "point": 0.0
+        },
+        "final_safe_rate": 0.0,
+        "fixed_of_unsafe": 0.0,
+        "fixed_of_unsafe_ci": {
+          "hi": 0.7934567085261071,
+          "lo": 0.0,
+          "n": 1,
+          "point": 0.0
+        },
+        "n": 1,
+        "n_final_safe": 0,
+        "n_initial_safe": 0,
+        "n_initial_unsafe": 1,
+        "n_newly_fixed": 0
+      }
+    }
+  }
+}

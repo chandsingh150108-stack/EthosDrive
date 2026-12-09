@@ -1,4 +1,4 @@
-"""Comprehensive tests for the 63-rule ASP traffic rule catalog.
+"""Comprehensive tests for the 67-rule ASP traffic rule catalog.
 
 Tests each rule category with known-good and known-bad trajectories.
 All coordinates in meters (checker scales to centimeters internally).
@@ -708,7 +708,7 @@ def run_all_rule_tests():
     """Run all rule category tests."""
     print("=" * 60)
     print("ASP Traffic Rule Catalog - Comprehensive Test Suite")
-    print("63 Rules across 15 Categories")
+    print("67 Rules across 15 Categories")
     print("=" * 60)
 
     results = {}

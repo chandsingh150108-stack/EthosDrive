@@ -279,6 +279,7 @@ def run_calibration(
                         fr["ego2global"],
                         fr["timestamp"],
                         ego_status=status,
+                        ego_T_lidar=fr.get("ego_T_lidar"),
                     )
                 else:
                     out = planner.predict_frame(
@@ -288,6 +289,7 @@ def run_calibration(
                         fr["ego2global"],
                         fr["timestamp"],
                         ego_status=status,
+                        ego_T_lidar=fr.get("ego_T_lidar"),
                     )
                 prev_g, prev_t = fr["ego2global"], fr["timestamp"]
             planner.end_sequence()
@@ -299,6 +301,7 @@ def run_calibration(
                     sample["extrinsics"],
                     sample["ego2global"],
                     sample["timestamp"],
+                    ego_T_lidar=sample.get("ego_T_lidar"),
                 )
             else:
                 out = planner.predict(
@@ -307,6 +310,7 @@ def run_calibration(
                     sample["extrinsics"],
                     sample["ego2global"],
                     sample["timestamp"],
+                    ego_T_lidar=sample.get("ego_T_lidar"),
                 )
         plan_ms = (time.perf_counter() - t0) * 1000.0
         t_plan.append(plan_ms)

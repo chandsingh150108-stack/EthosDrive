@@ -1,4 +1,4 @@
-% basic.lp - Master aggregator for the 63-rule ASP traffic rule catalog
+% basic.lp - Master aggregator for the 67-rule ASP traffic rule catalog
 % Includes helpers and all 15 rule categories (R1-R15)
 
 % === Shared predicates ===

@@ -77,7 +77,7 @@ the production path.
 
 | Key | Becomes | Fallback |
 |---|---|---|
-| `final_planning` | `trajectory (6,2)` ego meters, t=0.5..3.0 s | raise |
+| `final_planning` | `trajectory (6,2)` cumulative lidar meters, t=0.5..3.0 s; transformed to ego by `ego_T_lidar` (S37) | raise |
 | `boxes_3d` (N,10 `[x,y,z,w,l,h,yaw,vx,vy,vz]`) | `boxes (N,7)` + `velocities (N,3)` | `zeros((0,7))` / `zeros((0,3))` |
 | `scores_3d` | `scores (N,)` (length must match boxes) | `zeros((0,))` |
 

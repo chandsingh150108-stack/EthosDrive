@@ -3,7 +3,7 @@
 This module provides the TrajectoryChecker class that uses Clingo
 to check trajectories against traffic rules.
 
-Supports the full 63-rule ASP traffic rule catalog (R1.1-R15.4).
+Supports the full 67-rule ASP traffic rule catalog (R1.1-R15.4).
 All coordinates are scaled by SCALE_FACTOR (100 = centimeters) internally.
 Clingo only supports integer arithmetic; no floats or sqrt.
 """
@@ -99,7 +99,7 @@ STEP_DT = 1.0
 class TrajectoryChecker:
     """ASP-based trajectory safety checker.
 
-    Loads the 63-rule ASP traffic rule catalog and checks vehicle
+    Loads the 67-rule ASP traffic rule catalog and checks vehicle
     trajectories for violations across 15 rule categories.
 
     Attributes:
@@ -116,6 +116,9 @@ class TrajectoryChecker:
         fact_cache_enabled: bool = False,
         fact_cache_entries: int = 4,
         lane_change_abort_enabled: bool = False,
+        interstep_check: bool = False,
+        interstep_threshold_m: float = 2.0,
+        interstep_samples: int = 12,
     ):
         """Initialize the checker.
 
@@ -154,6 +157,9 @@ class TrajectoryChecker:
         self.fact_cache_enabled = bool(fact_cache_enabled)
         self.fact_cache_entries = max(1, int(fact_cache_entries))
         self.lane_change_abort_enabled = bool(lane_change_abort_enabled)
+        self.interstep_check = bool(interstep_check)
+        self.interstep_threshold_m = max(0.0, float(interstep_threshold_m))
+        self.interstep_samples = max(2, int(interstep_samples))
         self._invariant_cache: Dict[str, str] = {}
         self._invariant_order: List[str] = []
         self.last_fact_cache_hit = False
@@ -305,7 +311,7 @@ class TrajectoryChecker:
         include_internal: bool = False,
         include_constraints: bool = False,
     ) -> tuple:
-        """Check trajectory against all 63 traffic rules.
+        """Check trajectory against all 67 traffic rules.
 
         Args:
             trajectory: Vehicle trajectory, shape (T, 2), T <= 6, meters
@@ -411,6 +417,7 @@ class TrajectoryChecker:
         violations, constraints, solve_stats = self._solve(
             ctrl, include_internal, include_constraints, profile=bool(profile)
         )
+        self._add_interstep_findings(violations, trajectory, other_vehicles)
         if self.profile:
             shown_ms = float(solve_stats.get("shown_scan", 0.0))
             # `solve` excludes the shown-atom scan so the spans are
@@ -438,13 +445,78 @@ class TrajectoryChecker:
         return len(hard) == 0, violations
 
     def _validate_trajectory(self, trajectory: np.ndarray) -> None:
-        """Validate the (T, 2) trajectory contract (T <= 6)."""
+        """Validate the (T, 2) trajectory contract (2 <= T <= 6)."""
         if trajectory.ndim != 2 or trajectory.shape[1] != 2:
             raise ValueError(
                 f"Expected trajectory shape (T, 2), got {trajectory.shape}"
             )
+        if trajectory.shape[0] < 2:
+            raise ValueError(
+                f"At least 2 timesteps required, got {trajectory.shape[0]}"
+            )
         if trajectory.shape[0] > 6:
             raise ValueError(f"Maximum 6 timesteps allowed, got {trajectory.shape[0]}")
+        if not np.all(np.isfinite(trajectory)):
+            raise ValueError("Trajectory contains non-finite coordinates")
+
+    def _add_interstep_findings(
+        self,
+        violations: List[Dict],
+        trajectory: np.ndarray,
+        other_vehicles: Optional[List[np.ndarray]],
+    ) -> None:
+        """Check the continuous 0.5 s sub-samples between 1 s grid points.
+
+        The catalog runs on a 1 s grid.  At 10-15 m/s an agent can move
+        5-7.5 m between two checked states, so a collision can start and
+        clear between samples.  This appends a regular
+        ``collision_avoidance`` finding tagged ``source='interstep'``;
+        it does not add a new catalog rule head.
+        """
+        if not self.interstep_check or not other_vehicles:
+            return
+        ego = np.asarray(trajectory, dtype=np.float64)
+        if ego.ndim != 2 or ego.shape[1] != 2 or len(ego) < 2:
+            return
+        threshold2 = self.interstep_threshold_m * self.interstep_threshold_m
+        fractions = np.linspace(0.0, 1.0, self.interstep_samples)
+        for index, vehicle in enumerate(other_vehicles):
+            agent = np.asarray(vehicle, dtype=np.float64)
+            if (
+                agent.ndim != 2
+                or agent.shape[1] != 2
+                or len(agent) < 2
+                or not np.all(np.isfinite(agent[:2]))
+            ):
+                continue
+            vid = f"vehicle_{index}"
+            limit = min(len(ego), len(agent)) - 1
+            for t in range(max(0, limit)):
+                ego_seg = ego[t] + fractions[:, None] * (ego[t + 1] - ego[t])
+                agent_seg = agent[t] + fractions[:, None] * (
+                    agent[t + 1] - agent[t]
+                )
+                d2 = np.sum((ego_seg - agent_seg) ** 2, axis=1)
+                if float(np.min(d2)) >= threshold2:
+                    continue
+                duplicate = any(
+                    v.get("rule") == "collision_avoidance"
+                    and int(v.get("time", -1)) == t
+                    and str(v.get("vehicle2", "")) == vid
+                    for v in violations
+                )
+                if duplicate:
+                    continue
+                violations.append(
+                    {
+                        "rule": "collision_avoidance",
+                        "vehicle": "ego",
+                        "vehicle2": vid,
+                        "time": int(t),
+                        "type": "violation",
+                        "source": "interstep",
+                    }
+                )
 
     def _invariant_facts_text(
         self,

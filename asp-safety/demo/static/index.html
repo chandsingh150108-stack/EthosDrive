@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>ASP Safety Shield — A rulebook that checks the AI driver</title>
+    <title>EthosDrive — A rulebook that checks the AI driver</title>
     <meta
       name="description"
       content="A neuro-symbolic safety layer that checks a neural planner's 3-second path against 67 traffic laws and repairs violations before the car moves."
@@ -30,8 +30,8 @@
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="dashboard.html">Dashboard</a>
-        <a href="pipeline.html">Pipeline &amp; coverage</a>
-        <a href="slides.html">Slides</a>
+        <a href="pipeline.html">Pipeline</a>
+        <a href="baselines.html">Baselines</a>
       </nav>
     </header>
 
@@ -47,8 +47,8 @@
           </p>
           <div class="hero-actions">
             <a class="btn primary" href="dashboard.html">See it live</a>
-            <a class="btn secondary" href="dashboard.html?mode=playground"
-              >Draw a path</a
+            <a class="btn secondary" href="dashboard.html?method=all"
+              >Compare all routes</a
             >
           </div>
           <ul class="facts" aria-label="At a glance">
@@ -62,15 +62,18 @@
         <figure class="hero-visual">
           <div class="clip">
             <video
-              src="assets/opening_s3.mp4"
               poster="assets/opening_s3_poster.png"
               autoplay
               muted
               loop
               playsinline
               controls
+              preload="auto"
               aria-label="Split-screen cut-in replay: the unshielded car collides, the shielded car holds"
-            ></video>
+            >
+              <source src="assets/opening_s3.mp4" type="video/mp4" />
+              Your browser does not support the video tag.
+            </video>
           </div>
           <figcaption>
             <span><i class="dot red" aria-hidden="true"></i>No shield: collides at 10.15 s</span>
@@ -219,7 +222,7 @@
         </p>
       </section>
 
-      <section class="explore">
+      <section class="explore" id="explore">
         <p class="section-label">
           <span class="ticks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
           Explore
@@ -228,26 +231,27 @@
           <a class="explore-card" href="dashboard.html">
             <h3>Live dashboard</h3>
             <p>
-              Replay each scene with the raw plan and the repair side by side,
-              switch engines, scrub the 3-second horizon, or draw your own path.
+              Replay each scene with the raw plan and the ASP or baseline routes side by side,
+              switch methods, and scrub the 3-second horizon.
             </p>
             <span class="go">Open dashboard</span>
           </a>
           <a class="explore-card" href="pipeline.html">
-            <h3>Pipeline &amp; coverage</h3>
+            <h3>Pipeline</h3>
             <p>
-              See the six-camera input, the raw-versus-repaired plan, and which
-              of the 72 rule checks fired on each saved scene.
+              See the six-camera input, the raw-versus-repaired plan, and the
+              scene-6 audit.
             </p>
             <span class="go">Open pipeline</span>
           </a>
-          <a class="explore-card" href="slides.html">
-            <h3>Slides</h3>
+          <a class="explore-card" href="baselines.html">
+            <h3>S38 baselines</h3>
             <p>
-              The eight-minute story in seven slides: the problem, the idea, the
-              demo, and the honest results.
+              STL, SMT and MICP beside the ASP shield, a neutral oracle, paired
+              McNemar tests, official CommonRoad routes, and the 45-run CARLA
+              proxy with the unrun 75-run matrix kept visible.
             </p>
-            <span class="go">Open slides</span>
+            <span class="go">Open baselines</span>
           </a>
         </div>
       </section>

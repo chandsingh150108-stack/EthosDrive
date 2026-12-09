@@ -33,6 +33,7 @@ from src.corrector import TrajectoryCorrector  # noqa: E402
 from src.data_loader import context_from_dump  # noqa: E402
 
 CACHE_PATH = HERE / "cache" / "scenes.json"
+S38_CACHE_PATH = HERE / "cache" / "s38.json"
 DUMP_PATH = ROOT / "experiments" / "warm_contexts_s34_frame_s37.json"
 RULES_DIR = ROOT / "rules"
 
@@ -42,6 +43,7 @@ _play_lock = threading.Lock()
 app = Flask(__name__, static_folder=str(HERE / "static"), static_url_path="/static")
 
 _cache = {"mtime": None, "data": None}
+_s38_cache = {"mtime": None, "data": None}
 
 
 def load_cache() -> dict:
@@ -55,6 +57,21 @@ def load_cache() -> dict:
         _cache["data"] = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
         _cache["mtime"] = mtime
     return _cache["data"]
+
+
+def load_s38_cache() -> dict:
+    if not S38_CACHE_PATH.exists():
+        return {
+            "error": "S38 cache missing",
+            "hint": "run `python demo/build_s38_cache.py` first",
+        }
+    mtime = S38_CACHE_PATH.stat().st_mtime
+    if _s38_cache["mtime"] != mtime:
+        _s38_cache["data"] = json.loads(
+            S38_CACHE_PATH.read_text(encoding="utf-8")
+        )
+        _s38_cache["mtime"] = mtime
+    return _s38_cache["data"]
 
 
 def _demo_scenes() -> dict | None:
@@ -143,11 +160,6 @@ def pipeline_page():
     return send_from_directory(app.static_folder, "pipeline.html")
 
 
-@app.get("/slides.html")
-def slides_page():
-    return send_from_directory(app.static_folder, "slides.html")
-
-
 @app.get("/pipeline.css")
 def pipeline_css():
     return send_from_directory(app.static_folder, "pipeline.css")
@@ -163,6 +175,26 @@ def ml_data_js():
     return send_from_directory(app.static_folder, "ml_data.js")
 
 
+@app.get("/baselines.html")
+def baselines_page():
+    return send_from_directory(app.static_folder, "baselines.html")
+
+
+@app.get("/baselines.css")
+def baselines_css():
+    return send_from_directory(app.static_folder, "baselines.css")
+
+
+@app.get("/baselines.js")
+def baselines_js():
+    return send_from_directory(app.static_folder, "baselines.js")
+
+
+@app.get("/baselines_data.js")
+def baselines_data_js():
+    return send_from_directory(app.static_folder, "baselines_data.js")
+
+
 @app.get("/assets/<path:asset_path>")
 def demo_assets(asset_path: str):
     return send_from_directory(str(HERE / "assets"), asset_path)
@@ -171,6 +203,13 @@ def demo_assets(asset_path: str):
 @app.get("/api/cache")
 def api_cache():
     response = jsonify(load_cache())
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/api/baselines")
+def api_baselines():
+    response = jsonify(load_s38_cache())
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -185,6 +224,7 @@ def api_health():
             "scenes": len(data.get("scenes", [])),
             "generated_at": (data.get("meta") or {}).get("generated_at"),
             "playground": DUMP_PATH.exists(),
+            "s38_baselines": S38_CACHE_PATH.exists(),
         }
     )
 

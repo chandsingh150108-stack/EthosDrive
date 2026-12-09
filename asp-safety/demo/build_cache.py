@@ -21,12 +21,30 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+SRC = ROOT / "src"
+for _path in (str(ROOT), str(SRC)):
+    if _path not in sys.path:
+        sys.path.insert(0, _path)
 
 from src.checker import TrajectoryChecker  # noqa: E402
 from src.corrector import CorrectorQP, TrajectoryCorrector  # noqa: E402
 from src.data_loader import context_from_dump  # noqa: E402
+from stl import STLRepairer  # noqa: E402
+from smt import SMTRepairer, smt_available  # noqa: E402
+from micp import MICPRepairer, micp_available  # noqa: E402
+
+SCENE_LABELS = {
+    0: ("Construction", "Left turn past construction"),
+    1: ("Peds/cyclist", "Pedestrians, bike rack and a cyclist"),
+    2: ("Crosswalk", "Waiting at a busy crosswalk"),
+    3: ("Jaywalker", "Jaywalker by a parking lot"),
+    4: ("Busy junction", "Waiting at a busy junction"),
+    5: ("Intersection", "Crossing a busy intersection"),
+    6: ("Parking lot", "Parking lot with many pedestrians"),
+    7: ("Night speed", "High-speed night street"),
+    8: ("Wet night", "Wet night pedestrian crossing"),
+    9: ("Low light", "Night crosswalk in low light"),
+}
 
 DEFAULT_DUMP = ROOT / "experiments" / "warm_contexts_s34_frame_s37.json"
 DEFAULT_GATE = ROOT / "experiments" / "gate_a_s37.json"
@@ -141,6 +159,106 @@ def _corrections(applied: list[dict], error: str) -> dict:
     }
 
 
+def _path_length(points: np.ndarray) -> float:
+    if points is None or len(points) < 2:
+        return 0.0
+    return float(np.linalg.norm(np.diff(points, axis=0), axis=1).sum())
+
+
+def _changed_points(pred: np.ndarray, corrected: np.ndarray, tol: float = 1e-6) -> int:
+    n = min(len(pred), len(corrected))
+    if not n:
+        return 0
+    dist = np.linalg.norm(
+        np.asarray(pred[:n], float) - np.asarray(corrected[:n], float), axis=1
+    )
+    return int(np.count_nonzero(dist > tol))
+
+
+BASELINE_CONFIG = {
+    "stl": {"max_iters": 12, "step_m": 1.5},
+    "smt": {"timeout_ms": 2000},
+    "micp": {"time_limit_s": 3.0},
+}
+
+
+def _baseline_result(
+    engine: str,
+    checker: TrajectoryChecker,
+    pred: np.ndarray,
+    gt: np.ndarray,
+    agents,
+    map_data,
+) -> dict:
+    started = time.perf_counter()
+    agent_list = [np.asarray(a, dtype=np.float64) for a in agents]
+    status = "ok"
+    extra: dict = {}
+    if engine == "stl":
+        repairer = STLRepairer(**BASELINE_CONFIG["stl"])
+        repaired = repairer.repair(pred, agents=agent_list, map_data=map_data)
+        extra = {
+            "iterations": repaired.get("iterations"),
+            "initial_worst": repaired.get("initial_worst"),
+            "final_worst": repaired.get("final_worst"),
+            "fixed": repaired.get("fixed"),
+            "worst_spec": repaired.get("worst_spec"),
+        }
+    elif engine == "smt":
+        if not smt_available():
+            raise RuntimeError("z3 is not installed")
+        repairer = SMTRepairer(**BASELINE_CONFIG["smt"])
+        repaired = repairer.repair(pred, agents=agent_list, map_data=map_data)
+        status = str(repaired.get("status", "ok"))
+        extra = {
+            "initial_worst": repaired.get("initial_worst"),
+            "final_worst": repaired.get("final_worst"),
+            "fixed": repaired.get("fixed"),
+            "deviation_m": repaired.get("deviation_m"),
+            "constraints": repaired.get("constraints"),
+        }
+    elif engine == "micp":
+        if not micp_available():
+            raise RuntimeError("scipy.milp is not installed")
+        repairer = MICPRepairer(**BASELINE_CONFIG["micp"])
+        repaired = repairer.repair(pred, agents=agent_list, map_data=map_data)
+        status = str(repaired.get("status", "ok"))
+        extra = {
+            "initial_worst": repaired.get("initial_worst"),
+            "final_worst": repaired.get("final_worst"),
+            "fixed": repaired.get("fixed"),
+            "deviation_m": repaired.get("deviation_m"),
+            "binaries": repaired.get("binaries"),
+            "constraints": repaired.get("constraints"),
+        }
+    else:  # pragma: no cover - guarded by CLI
+        raise ValueError(f"unknown baseline engine: {engine}")
+    corrected = np.asarray(repaired["points"], dtype=np.float64)
+    elapsed_ms = (time.perf_counter() - started) * 1000.0
+    post_safe, post_viols = checker.check(
+        corrected, other_vehicles=agents, map_data=map_data
+    )
+    last_stats = {"kind": "baseline", "status": status}
+    for key, value in extra.items():
+        if isinstance(value, float):
+            value = round(value, 4)
+        last_stats[key] = value
+    return {
+        "engine": engine,
+        "trajectory": _round_traj(corrected),
+        "is_safe": bool(post_safe),
+        "residual": _violations(post_viols),
+        "applied": {},
+        "correction_types": {},
+        "applied_n": _changed_points(pred, corrected),
+        "held": _path_length(corrected) < 0.5 and not post_safe,
+        "error": "",
+        "elapsed_ms": round(elapsed_ms, 1),
+        "l2_after": round(_l2(corrected, gt), 4),
+        "last_stats": last_stats,
+    }
+
+
 def _engine_result(
     engine: str,
     checker: TrajectoryChecker,
@@ -149,6 +267,8 @@ def _engine_result(
     agents,
     map_data,
 ) -> dict:
+    if engine in BASELINE_CONFIG:
+        return _baseline_result(engine, checker, pred, gt, agents, map_data)
     started = time.perf_counter()
     corrector = (
         TrajectoryCorrector(checker, on_failure="brake")
@@ -255,9 +375,15 @@ def build(dump_path: Path, gate_path: Path, out_path: Path, scenes, engines) -> 
             engines_out[engine] = _engine_result(
                 engine, checker, pred, gt, agents, map_data
             )
+        label = SCENE_LABELS.get(
+            int(idx), (f"S{idx}", f"Scene {idx}")
+        )
         out_scenes.append(
             {
                 "idx": int(idx),
+                "code": label[0],
+                "name": label[1],
+                "subtitle": "nuScenes warm context",
                 "pred": _round_traj(pred),
                 "gt": _round_traj(gt),
                 "agents": [_round_traj(a) for a in agents],
@@ -319,12 +445,18 @@ def main() -> None:
     parser.add_argument("--gate", type=Path, default=DEFAULT_GATE)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--scenes", default="0,1,2,3,4,5,6,7,8,9")
-    parser.add_argument("--engines", default="heuristic,qp")
+    parser.add_argument("--engines", default="heuristic,qp,stl,smt,micp")
     args = parser.parse_args()
 
     scenes = [int(s) for s in args.scenes.split(",") if s.strip()]
     engines = [e.strip() for e in args.engines.split(",") if e.strip()]
-    unknown = set(engines) - {"heuristic", "qp"}
+    if "smt" in engines and not smt_available():
+        print("[build_cache] z3 not available; skipping smt")
+        engines = [e for e in engines if e != "smt"]
+    if "micp" in engines and not micp_available():
+        print("[build_cache] scipy.milp not available; skipping micp")
+        engines = [e for e in engines if e != "micp"]
+    unknown = set(engines) - {"heuristic", "qp", "stl", "smt", "micp"}
     if unknown:
         raise SystemExit(f"unknown engines: {sorted(unknown)}")
     build(args.dump, args.gate, args.out, scenes, engines)
