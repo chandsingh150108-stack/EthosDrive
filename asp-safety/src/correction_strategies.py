@@ -100,6 +100,11 @@ FOLLOW_RULES = frozenset(
         "queue_oscillation",
         "wave_amplification",
         "rear_end_risk",
+        # R2.2 unsafe gap: the ASP bound is a caution speed cap
+        # (constraint_v_max 500), not a stop. Slowing delays the
+        # crossing until the target-lane gap opens; the unknown-group
+        # stop-and-hold fallback used to freeze the whole tail instead.
+        "unsafe_lane_change_gap",
     }
 )
 
@@ -141,6 +146,13 @@ DEFAULT_PARAMS = {
     "min_speed_boost": 1.1,
     # Lateral conflict shift (m).
     "lateral_shift_m": 2.0,
+    # Cap for bound-targeted lateral moves (m): the one-sided ASP
+    # bound can require more than one nominal shift step.
+    "max_collision_shift_m": 6.0,
+    # After this many applications of the same lane-change-gap
+    # finding, treat it as a residual observation instead of letting
+    # its asymptotic slowdown starve the collision corrections.
+    "gap_attempt_cap": 3,
     # Comfort smoothing blend toward neighbor midpoint.
     "smooth_blend": 0.25,
     # Edge smoothing damp factor.

@@ -15,6 +15,15 @@ min_speed_boost: 1.1
 # Lateral shift (m) applied for collision/conflict findings.
 lateral_shift_m: 2.0
 
+# Cap for bound-targeted lateral moves (m): a one-sided ASP clearance
+# bound can require more than one nominal shift step.
+max_collision_shift_m: 6.0
+
+# After this many applications of the same lane-change-gap finding,
+# treat it as a residual observation instead of letting its
+# asymptotic slowdown starve the collision corrections.
+gap_attempt_cap: 3
+
 # Comfort smoothing: blend factor toward neighbors' midpoint.
 smooth_blend: 0.25
 

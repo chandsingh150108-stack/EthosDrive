@@ -560,9 +560,22 @@ def _plan_ego(
     if planner == "frenet" and ref is not None and len(ref) >= 2:
         from frenet_planner import plan_frenet
 
+        # The sampled candidates follow arc length along the reference.
+        # A fallback reference that does not pass through the ego (e.g.
+        # the goal-lane centerline) makes every moving candidate far
+        # more expensive than standing still, which used to return an
+        # all-stationary "start-state" plan. Anchor fallback references
+        # at the ego pose first; official routes already pass through
+        # the ego and keep their original direction.
+        if official_used:
+            frenet_ref = ref
+        else:
+            frenet_ref = _prepare_reference(ref, ego_pos, goal_points)
+            if frenet_ref is None or len(frenet_ref) < 2:
+                frenet_ref = ref
         half = _lane_half_width_at(network, ego_pos)
         frenet = plan_frenet(
-            ref,
+            frenet_ref,
             ego_pos,
             theta,
             v0,

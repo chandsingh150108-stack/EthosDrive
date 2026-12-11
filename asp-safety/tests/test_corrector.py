@@ -1016,9 +1016,9 @@ class _UnknownNoopChecker:
     def check(self, trajectory, **kwargs):
         violations = [
             {
-                "rule": "unsafe_lane_change_gap",
+                "rule": "future_unknown_rule",
                 "vehicle": "ego",
-                "time": 0,
+                "time": 1,
                 "type": "violation",
             }
         ]
@@ -1149,3 +1149,165 @@ def test_step_accel_scale_caps_and_resets():
     assert corrector._accel_scale(history, 1, sig, sig) == 2.0
     other = frozenset({("lane_keeping", "", "", 1)})
     assert corrector._accel_scale(history, 1, other, sig) == 1.0
+
+
+class _StaticT0StateChecker:
+    """Reports only an immutable T=0 collision (pinned start pose)."""
+
+    def check(self, trajectory, **kwargs):
+        violations = [
+            {
+                "rule": "collision_avoidance",
+                "vehicle": "ego",
+                "vehicle2": "vehicle_0",
+                "time": 0,
+                "type": "violation",
+            }
+        ]
+        if kwargs.get("include_constraints"):
+            return False, violations, {}
+        return False, violations
+
+    def get_safe_trajectory(self, trajectory, **kwargs):
+        return trajectory
+
+
+class _HazardOnlyChecker:
+    """Reports only an externally caused hazard (no ego plan defect)."""
+
+    def check(self, trajectory, **kwargs):
+        violations = [
+            {
+                "rule": "cut_in",
+                "vehicle": "vehicle_0",
+                "time": 1,
+                "type": "hazard",
+            }
+        ]
+        if kwargs.get("include_constraints"):
+            return False, violations, {}
+        return False, violations
+
+    def get_safe_trajectory(self, trajectory, **kwargs):
+        return trajectory
+
+
+def test_static_t0_state_finding_does_not_hold():
+    """S39: a pinned T=0 collision is reported, not 'corrected' by a hold."""
+    traj = np.zeros((4, 2), dtype=np.float32)
+    corrector = TrajectoryCorrector(
+        _StaticT0StateChecker(),
+        max_iterations=5,
+        on_failure="brake",
+        params={"early_gate_enabled": False, "convergence_damping_enabled": False},
+    )
+    corrected, applied = corrector.correct(traj.copy())
+    kinds = [a["correction_type"] for a in applied]
+    assert "emergency_hold_uncorrectable" not in kinds, kinds
+    np.testing.assert_array_equal(corrected, traj)
+    assert corrector.last_stats["anchor"]["start_state_uncorrectable"] is True
+    assert corrector.last_stats["anchor"]["t0_static_remaining"] == [
+        "collision_avoidance"
+    ]
+
+
+def test_hazard_findings_are_reported_not_held():
+    """S39: exogenous hazards do not drive the fixpoint or the fallback."""
+    traj = np.array([[0, 0], [1, 0], [2, 0], [3, 0]], dtype=np.float32)
+    corrector = TrajectoryCorrector(
+        _HazardOnlyChecker(),
+        max_iterations=5,
+        on_failure="brake",
+        params={"early_gate_enabled": False, "convergence_damping_enabled": False},
+    )
+    corrected, applied = corrector.correct(traj.copy())
+    kinds = [a["correction_type"] for a in applied]
+    assert "emergency_hold_uncorrectable" not in kinds, kinds
+    np.testing.assert_array_equal(corrected, traj)
+    assert any(a["rule"] == "cut_in" for a in applied), applied
+
+
+def test_collision_uses_asp_y_bound_side():
+    """S39: the one-sided ASP Y corridor picks the shift direction."""
+    corrector = TrajectoryCorrector(TrajectoryChecker(_RULES_DIR))
+    traj = np.zeros((4, 2), dtype=np.float32)
+    corrector._damping_constraints = {
+        "y_bounds": [(2, 300.0, 1000000.0)]
+    }
+    out, kind = corrector._correct_collision(traj.copy(), 2)
+    assert kind.startswith("lateral_shift"), kind
+    assert out[2, 1] > 0.0
+    corrector._damping_constraints = {
+        "y_bounds": [(2, -1000000.0, -300.0)]
+    }
+    out, kind = corrector._correct_collision(traj.copy(), 2)
+    assert kind.startswith("lateral_shift"), kind
+    assert out[2, 1] < 0.0
+
+
+def test_collision_uses_asp_x_holdback():
+    """S39: an upper X bound holds ego short of an ahead threat."""
+    corrector = TrajectoryCorrector(TrajectoryChecker(_RULES_DIR))
+    traj = np.array([[0, 0], [1, 0], [2, 0], [3, 0]], dtype=np.float32)
+    corrector._damping_constraints = {
+        "x_bounds": [(2, -1000000.0, 100.0)]
+    }
+    out, kind = corrector._correct_collision(traj.copy(), 2)
+    assert kind == "collision_hold_back", kind
+    np.testing.assert_array_equal(out[2:], np.array([[1.0, 0.0], [1.0, 0.0]]))
+
+
+def test_collision_uses_asp_x_forward_bound():
+    """S39: a lower X bound opens the gap to a behind threat."""
+    corrector = TrajectoryCorrector(TrajectoryChecker(_RULES_DIR))
+    traj = np.array([[0, 0], [1, 0], [2, 0], [3, 0]], dtype=np.float32)
+    corrector._damping_constraints = {
+        "x_bounds": [(2, 400.0, 1000000.0)]
+    }
+    out, kind = corrector._correct_collision(traj.copy(), 2)
+    assert kind.startswith("longitudinal_shift"), kind
+    assert out[2, 0] == 4.0
+    assert out[2, 1] == 0.0
+
+
+def test_collision_picks_clear_side_without_hint():
+    """S39: with no emitted bound, shift away from the tracked agent."""
+    corrector = TrajectoryCorrector(TrajectoryChecker(_RULES_DIR))
+    traj = np.array([[0, 0], [1, 0], [2, 0], [3, 0]], dtype=np.float32)
+    agent = np.array([[0.5, 3.0], [1.5, 3.0], [2.5, 3.0], [3.5, 3.0]])
+    out, kind = corrector._correct_collision(
+        traj.copy(), 1, other_vehicles=[agent]
+    )
+    assert kind.startswith("lateral_shift"), kind
+    assert np.all(out[1:, 1] < 0.0), out
+
+
+def test_interstep_collision_ignores_stale_asp_bounds():
+    """S39: interstep findings have no ASP bounds of their own."""
+    corrector = TrajectoryCorrector(TrajectoryChecker(_RULES_DIR))
+    traj = np.zeros((4, 2), dtype=np.float32)
+    corrector._damping_constraints = {
+        "y_bounds": [(1, 500.0, 1000000.0)]
+    }
+    corrector._current_violation = {
+        "rule": "collision_avoidance",
+        "time": 1,
+        "source": "interstep",
+    }
+    out, kind = corrector._correct_collision(traj.copy(), 1)
+    assert kind.startswith("lateral_shift"), kind
+    assert abs(out[1, 1] - 2.0) < 1e-9
+
+
+def test_lane_change_gap_uses_slowdown():
+    """S39: R2.2 gap findings slow down instead of freezing the tail."""
+    from correction_strategies import strategy_for
+
+    assert strategy_for("unsafe_lane_change_gap")[0] == "follow"
+    corrector = TrajectoryCorrector(TrajectoryChecker(_RULES_DIR))
+    traj = np.array([[0, 0], [2, 0], [4, 0], [6, 0]], dtype=np.float32)
+    out, info = corrector._apply_correction(
+        traj.copy(), {"rule": "unsafe_lane_change_gap", "time": 2}
+    )
+    assert info["correction_type"].startswith("velocity_reduction"), info
+    assert out[2, 0] < traj[2, 0]

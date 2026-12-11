@@ -135,6 +135,47 @@ def _violations(viols: list[dict]) -> list[dict]:
     return out
 
 
+def _timeline(applied: list[dict], findings: list[dict] | None = None) -> list[dict]:
+    """Compact per-application log for the dashboard rule panel.
+
+    Groups identical ``(rule, time, action)`` corrections, keeps the first
+    matching finding's agent/type so the UI can explain *why* the rule fired,
+    and orders the log chronologically.
+    """
+    lookup: dict[tuple[str, int], dict] = {}
+    for finding in findings or []:
+        rule = str(finding.get("rule", ""))
+        try:
+            t = int(finding.get("time", 0))
+        except (TypeError, ValueError):
+            continue
+        lookup.setdefault((rule, t), finding)
+
+    grouped: dict[tuple[str, int, str], int] = {}
+    for entry in applied:
+        rule = str(entry.get("rule", "") or "qp_optimization")
+        action = str(entry.get("correction_type", ""))
+        try:
+            t = int(entry.get("timestep", entry.get("time", 0)))
+        except (TypeError, ValueError):
+            t = 0
+        key = (rule, t, action)
+        grouped[key] = grouped.get(key, 0) + 1
+
+    out = []
+    for (rule, t, action), count in sorted(
+        grouped.items(), key=lambda item: (item[0][1], item[0][0], item[0][2])
+    ):
+        item = {"rule": rule, "time": t, "action": action, "count": count}
+        finding = lookup.get((rule, t))
+        if finding:
+            for key in ("vehicle", "vehicle2", "type"):
+                if finding.get(key):
+                    item[key] = finding[key]
+        out.append(item)
+    return out
+
+
 def _corrections(applied: list[dict], error: str) -> dict:
     counts: dict[str, int] = {}
     types: dict[str, int] = {}
@@ -238,6 +279,7 @@ def _baseline_result(
     post_safe, post_viols = checker.check(
         corrected, other_vehicles=agents, map_data=map_data
     )
+    start_state = _path_length(corrected) < 0.5 and not post_safe
     last_stats = {"kind": "baseline", "status": status}
     for key, value in extra.items():
         if isinstance(value, float):
@@ -250,8 +292,10 @@ def _baseline_result(
         "residual": _violations(post_viols),
         "applied": {},
         "correction_types": {},
+        "timeline": [],
         "applied_n": _changed_points(pred, corrected),
-        "held": _path_length(corrected) < 0.5 and not post_safe,
+        "held": start_state,
+        "start_state": start_state,
         "error": "",
         "elapsed_ms": round(elapsed_ms, 1),
         "l2_after": round(_l2(corrected, gt), 4),
@@ -266,6 +310,7 @@ def _engine_result(
     gt: np.ndarray,
     agents,
     map_data,
+    initial_viols: list[dict] | None = None,
 ) -> dict:
     if engine in BASELINE_CONFIG:
         return _baseline_result(engine, checker, pred, gt, agents, map_data)
@@ -289,6 +334,8 @@ def _engine_result(
         corrected, other_vehicles=agents, map_data=map_data
     )
     summary = _corrections(applied, error)
+    start_state = summary["held"] and _path_length(corrected) < 0.5 and not post_safe
+    timeline = _timeline(applied, (initial_viols or []) + post_viols)
     return {
         "engine": engine,
         "trajectory": _round_traj(corrected),
@@ -296,8 +343,10 @@ def _engine_result(
         "residual": _violations(post_viols),
         "applied": summary["counts"],
         "correction_types": summary["types"],
+        "timeline": timeline,
         "applied_n": len(applied),
         "held": summary["held"],
+        "start_state": bool(start_state),
         "error": error,
         "elapsed_ms": round(elapsed_ms, 1),
         "l2_after": round(_l2(corrected, gt), 4),
@@ -373,7 +422,7 @@ def build(dump_path: Path, gate_path: Path, out_path: Path, scenes, engines) -> 
         for engine in engines:
             print(f"  [scene {idx}] {engine} ...", flush=True)
             engines_out[engine] = _engine_result(
-                engine, checker, pred, gt, agents, map_data
+                engine, checker, pred, gt, agents, map_data, initial_viols
             )
         label = SCENE_LABELS.get(
             int(idx), (f"S{idx}", f"Scene {idx}")

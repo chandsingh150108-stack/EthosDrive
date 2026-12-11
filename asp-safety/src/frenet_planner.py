@@ -130,10 +130,21 @@ def plan_frenet(
             )
 
     feasible = [c for c in candidates if c["feasible"]]
+    status = "optimal"
     if feasible:
         chosen = min(feasible, key=lambda c: c["cost"])
     else:
-        chosen = max(candidates, key=lambda c: (c["clearance"], -c["speed"]))
+        # No candidate is collision-free. Still return a moving plan:
+        # a stationary "plan" for a moving ego is a start-state artifact
+        # (it repeats ego_pos at every step and cannot be repaired by a
+        # downstream plan corrector). Prefer the largest clearance among
+        # the moving candidates; only fall back to standstill when the
+        # ego is already stopped.
+        moving = [c for c in candidates if c["speed"] > 0.05]
+        chosen = max(
+            moving or candidates, key=lambda c: (c["clearance"], -c["speed"])
+        )
+        status = "no_feasible_candidate"
     return {
         "points": chosen["points"],
         "speed_ms": chosen["speed"],
@@ -143,4 +154,5 @@ def plan_frenet(
         "feasible": chosen["feasible"],
         "candidates": len(candidates),
         "feasible_candidates": len(feasible),
+        "status": status,
     }

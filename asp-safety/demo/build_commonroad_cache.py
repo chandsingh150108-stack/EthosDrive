@@ -132,7 +132,7 @@ def _build_scene(scene: dict, index: int, checker) -> dict:
         if method == "micp" and not build_cache.micp_available():
             continue
         engines[method] = build_cache._engine_result(
-            method, checker, pred, gt, agents, map_data
+            method, checker, pred, gt, agents, map_data, violations
         )
     code, name, subtitle = _display_name(scene, index)
     return {

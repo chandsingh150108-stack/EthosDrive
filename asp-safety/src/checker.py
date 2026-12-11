@@ -162,6 +162,7 @@ class TrajectoryChecker:
         self.interstep_samples = max(2, int(interstep_samples))
         self._invariant_cache: Dict[str, str] = {}
         self._invariant_order: List[str] = []
+        self._last_culled_agents: List[np.ndarray] = []
         self.last_fact_cache_hit = False
 
         if not self.rules_dir.exists():
@@ -369,6 +370,7 @@ class TrajectoryChecker:
         # distant agents. Malformed/empty entries are skipped.
         if other_vehicles:
             other_vehicles = self._cull_agents(trajectory, other_vehicles)
+        self._last_culled_agents = list(other_vehicles or [])
 
         # Create a fresh Control instance for each check; fact builders
         # write into a batcher flushed once before grounding (P-8).
@@ -417,7 +419,11 @@ class TrajectoryChecker:
         violations, constraints, solve_stats = self._solve(
             ctrl, include_internal, include_constraints, profile=bool(profile)
         )
-        self._add_interstep_findings(violations, trajectory, other_vehicles)
+        self._add_interstep_findings(
+            violations,
+            trajectory,
+            other_vehicles,
+        )
         if self.profile:
             shown_ms = float(solve_stats.get("shown_scan", 0.0))
             # `solve` excludes the shown-atom scan so the spans are

@@ -143,12 +143,17 @@ constraint_y_bounds(ego, T, -1000000, Y2 - 150) :-
     sideswipe_conflict(ego, V, T, Y0, Y2), Y0 < Y2.
 
 % === Default bare-trajectory collision rule (no map facts needed) ===
-% Any tracked agent within 5m of ego at any timestep.
+% Any tracked agent within 5m of ego at any timestep. This is the
+% no-map fallback only: when lanes are mapped, R4.1/R4.2 are the
+% precise clearance rules, and a 5m circle around adjacent-lane
+% traffic would flag normal passing/merging as a collision.
 violation(collision_avoidance, ego, V, T) :-
+    not lane(_, _, _, _, _),
     dist2(ego, V, T, D), time(T), D < 250000.
 
 % Constraints: one-sided 5m clearances from any tracked agent.
 bare_conflict(ego, V, T, X, Y, X2, Y2) :-
+    not lane(_, _, _, _, _),
     pos(ego, T, X, Y), pos(V, T, X2, Y2), V != ego,
     time(T), D = (X-X2)*(X-X2) + (Y-Y2)*(Y-Y2), D < 250000.
 constraint_x_bounds(ego, T, -1000000, X2 - 500) :-

@@ -1,5 +1,5 @@
 const RULE_LABELS = {
-  collision_avoidance: "Collision (5 m bubble)",
+  collision_avoidance: "Collision avoidance",
   lane_keeping: "Lane keeping",
   uncontrolled_priority: "Uncontrolled-intersection priority",
   cut_in: "Cut-in hazard",
@@ -17,10 +17,109 @@ const RULE_LABELS = {
   following_min_gap: "Following minimum gap",
   excess_accel: "Excess acceleration",
   excess_decel: "Excess deceleration",
+  lateral_accel: "Lateral acceleration",
+  rear_end_risk: "Rear-end risk",
   discontinuous_path: "Discontinuous path",
   lane_departure: "Lane departure warning",
+  qp_optimization: "QP joint solve",
+  convergence_damping: "Convergence damping",
   emergency_hold_uncorrectable: "Emergency hold (uncorrectable)",
 };
+
+const RULE_WHY = {
+  collision_avoidance:
+    "Ego would come within the collision-clearance margin of another road user.",
+  lane_keeping:
+    "The planned path drifts outside the lane-centre tolerance.",
+  uncontrolled_priority:
+    "Ego would enter an uncontrolled junction without right-of-way.",
+  cut_in:
+    "A vehicle is cutting into ego's lane; the checker reports this as a hazard.",
+  longitudinal_clearance:
+    "Ego is too close to the vehicle ahead along the lane.",
+  lateral_clearance:
+    "Ego passes too close to a road user or lane boundary.",
+  unsafe_lane_change_gap:
+    "Ego changes lane without a safe longitudinal gap to the traffic already there.",
+  illegal_lane_change:
+    "The lane change crosses a solid line or is otherwise prohibited.",
+  wrong_way:
+    "The planned heading points against the lane direction.",
+  sidewalk_encroachment:
+    "The path enters a mapped sidewalk polygon.",
+  bike_lane_encroachment:
+    "The path enters a mapped bike lane.",
+  red_light:
+    "The path crosses the stop line while the signal is red.",
+  crosswalk_yield:
+    "A pedestrian or cyclist has priority at the crosswalk.",
+  emergency_yield:
+    "An emergency vehicle has priority over ego.",
+  following_time:
+    "The time gap to the lead vehicle is below the rule threshold.",
+  following_min_gap:
+    "The distance gap to the lead vehicle is below the minimum.",
+  excess_accel:
+    "The plan accelerates harder than the comfort envelope allows.",
+  excess_decel:
+    "The plan brakes harder than the comfort envelope allows.",
+  lateral_accel:
+    "Lateral acceleration exceeds the comfort envelope.",
+  rear_end_risk:
+    "The lead vehicle closes faster than ego can safely react.",
+  discontinuous_path:
+    "Consecutive waypoints jump by an implausible distance.",
+  lane_departure:
+    "The tail leaves the lane; this is reported as an advisory warning.",
+  qp_optimization:
+    "The QP solver adjusted the whole 3 s window together to satisfy the ASP bounds.",
+  convergence_damping:
+    "A joint projection damped an oscillating repair across adjacent timesteps.",
+  emergency_hold_uncorrectable:
+    "The remaining violation cannot be repaired locally; the shield holds the car.",
+};
+
+const ACTION_LABELS = {
+  advisory_no_change: "advisory only",
+  hold_position: "hold",
+  emergency_hold_uncorrectable: "emergency hold",
+  collision_hold_back: "hold back",
+  project_tail_to_lane_probe: "project tail to lane (probe)",
+  joint_triangle_projection: "joint projection",
+  qp_optimization: "QP joint solve",
+};
+
+const RULE_STATUS = {
+  fixed: { label: "Repaired", cls: "fixed" },
+  partial: { label: "Partial", cls: "partial" },
+  advisory: { label: "Advisory", cls: "advisory" },
+  residual: { label: "Residual", cls: "residual" },
+  hold: { label: "Hold", cls: "hold" },
+  solver: { label: "Solver", cls: "solver" },
+};
+
+function prettyAction(action) {
+  if (!action) return "—";
+  if (ACTION_LABELS[action]) return ACTION_LABELS[action];
+  if (action.startsWith("frenet_velocity_reduction_")) {
+    const pct = action.slice("frenet_velocity_reduction_".length);
+    return `slowed ${pct.replace("pct", "%")}`;
+  }
+  if (action.startsWith("frenet_lateral_shift")) {
+    return "lateral shift" + action.slice("frenet_lateral_shift".length).replace("_", " ");
+  }
+  if (action.startsWith("lateral_shift")) {
+    return "lateral shift" + action.slice("lateral_shift".length).replace("_", " ");
+  }
+  if (action.startsWith("collision_lateral_shift")) return "lateral shift";
+  if (action.startsWith("frenet_project_to_lane")) return "project to lane centre";
+  if (action.startsWith("project_to_lane")) return "project to lane centre";
+  if (action.startsWith("qp_infeasible")) return "QP fallback";
+  if (action.startsWith("projected_gradient")) return "QP projected-gradient";
+  if (action.startsWith("hold_unknown")) return "hold (unknown rule)";
+  if (action === "smooth_midpoint_blend") return "smooth midpoint blend";
+  return action.replace(/_/g, " ");
+}
 
 const METHODS = {
   raw: { label: "Raw plan", color: "#e5484d" },
@@ -124,7 +223,8 @@ function sceneStatus(scene) {
       ? { label: "Safe", cls: "safe" }
       : { label: "Fixed", cls: "fixed" };
   }
-  if (engine.held) return { label: "Start-state", cls: "start" };
+  if (engine.start_state) return { label: "Start-state", cls: "start" };
+  if (engine.held) return { label: "Hold", cls: "start" };
   if (engine.error) return { label: "Gated", cls: "gated" };
   return { label: "Residual", cls: "residual" };
 }
@@ -438,9 +538,16 @@ function bannerFor(scene, entry) {
       right: safe ? "Safe" : "Unsafe",
     };
   }
-  if (engine.held) {
+  if (engine.start_state) {
     return {
       text: "Emergency hold (uncorrectable)",
+      cls: "bad",
+      right: "Unsafe",
+    };
+  }
+  if (engine.held) {
+    return {
+      text: "Hold (uncorrectable)",
       cls: "bad",
       right: "Unsafe",
     };
@@ -475,6 +582,8 @@ function updatePanel() {
   } else {
     updateMethodPanel(scene, state.method);
   }
+  renderRuleActivity(scene);
+  highlightRuleActivity();
 }
 
 function updateMethodPanel(scene, method) {
@@ -599,9 +708,11 @@ function updateAllPanel(scene) {
       ? scene.initial_safe
         ? "Safe"
         : "Fixed"
-      : engine.held
-        ? "Hold"
-        : "Residual";
+      : engine.start_state
+        ? "Start-state"
+        : engine.held
+          ? "Hold"
+          : "Residual";
     const residual = document.createElement("span");
     residual.className = "method-num";
     residual.textContent = `${engine.residual.length}`;
@@ -698,6 +809,297 @@ function renderCorrections(counts, types, emptyText) {
       typeEntries.map(([name, count]) => `${name}×${count}`).join(", ");
     corr.appendChild(note);
   }
+}
+
+function engineTimeline(engine) {
+  if (!engine) return [];
+  if (Array.isArray(engine.timeline) && engine.timeline.length) {
+    return engine.timeline;
+  }
+  return Object.entries(engine.applied || {}).map(([rule, count]) => ({
+    rule,
+    time: null,
+    action: "",
+    count,
+  }));
+}
+
+function formatTimes(times) {
+  const sorted = [...new Set(times)]
+    .filter((t) => Number.isFinite(t))
+    .sort((a, b) => a - b);
+  if (!sorted.length) return "—";
+  const parts = [];
+  let start = sorted[0];
+  let prev = sorted[0];
+  for (let i = 1; i < sorted.length; i++) {
+    const t = sorted[i];
+    if (t === prev + 1) {
+      prev = t;
+      continue;
+    }
+    parts.push(start === prev ? `T=${start}` : `T=${start}-${prev}`);
+    start = prev = t;
+  }
+  parts.push(start === prev ? `T=${start}` : `T=${start}-${prev}`);
+  return parts.join(", ");
+}
+
+function ruleRows(engine) {
+  const rows = new Map();
+  const ensure = (rule) => {
+    if (!rows.has(rule)) {
+      rows.set(rule, {
+        rule,
+        times: new Set(),
+        residual: new Set(),
+        actions: new Map(),
+        appliedTotal: 0,
+        vehicles: new Set(),
+        kinds: new Set(),
+      });
+    }
+    return rows.get(rule);
+  };
+  for (const entry of engineTimeline(engine)) {
+    const rule = entry.rule || "unknown";
+    const row = ensure(rule);
+    const time = Number(entry.time);
+    if (Number.isFinite(time)) row.times.add(time);
+    const count = Number(entry.count) || 1;
+    row.appliedTotal += count;
+    if (entry.action) {
+      row.actions.set(entry.action, (row.actions.get(entry.action) || 0) + count);
+    }
+    if (entry.vehicle && entry.vehicle !== "ego") row.vehicles.add(entry.vehicle);
+    if (entry.vehicle2) row.vehicles.add(entry.vehicle2);
+    if (entry.type) row.kinds.add(entry.type);
+  }
+  for (const finding of engine.residual || []) {
+    const rule = finding.rule || "unknown";
+    const row = ensure(rule);
+    const time = Number(finding.time);
+    if (Number.isFinite(time)) {
+      row.times.add(time);
+      row.residual.add(time);
+    }
+    if (finding.vehicle && finding.vehicle !== "ego") {
+      row.vehicles.add(finding.vehicle);
+    }
+    if (finding.vehicle2) row.vehicles.add(finding.vehicle2);
+    if (finding.type) row.kinds.add(finding.type);
+  }
+  return [...rows.values()].sort((a, b) => {
+    const at = Math.min(...a.times);
+    const bt = Math.min(...b.times);
+    const aFirst = Number.isFinite(at) ? at : 99;
+    const bFirst = Number.isFinite(bt) ? bt : 99;
+    return (
+      aFirst - bFirst ||
+      prettyRule(a.rule).localeCompare(prettyRule(b.rule))
+    );
+  });
+}
+
+function ruleStatus(row) {
+  if (row.rule === "qp_optimization") return RULE_STATUS.solver;
+  const actions = [...row.actions.keys()];
+  const hasHold = actions.some(
+    (action) =>
+      action.includes("emergency_hold") || action.startsWith("hold")
+  );
+  if (hasHold) return RULE_STATUS.hold;
+  const repaired = actions.some(
+    (action) =>
+      action !== "advisory_no_change" && !action.startsWith("qp_")
+  );
+  const qp = actions.some((action) => action.startsWith("qp_"));
+  if (repaired && row.residual.size) return RULE_STATUS.partial;
+  if (repaired) return RULE_STATUS.fixed;
+  if (qp) return RULE_STATUS.solver;
+  if (row.residual.size) return RULE_STATUS.residual;
+  return RULE_STATUS.advisory;
+}
+
+function actionSummary(row) {
+  const entries = [...row.actions.entries()];
+  if (!entries.length) return "";
+  const merged = new Map();
+  for (const [action, count] of entries) {
+    const label = prettyAction(action);
+    merged.set(label, (merged.get(label) || 0) + count);
+  }
+  return [...merged.entries()]
+    .map(([label, count]) => (count > 1 ? `${label} ×${count}` : label))
+    .join(" · ");
+}
+
+function ruleWhy(row) {
+  const base = RULE_WHY[row.rule] || "The rule matched the planned path.";
+  const extras = [];
+  if (row.vehicles.size) {
+    extras.push(`agents: ${[...row.vehicles].join(", ")}`);
+  }
+  if (row.kinds.has("hazard")) extras.push("hazard");
+  return extras.length ? `${base} (${extras.join(" · ")})` : base;
+}
+
+function renderRuleActivity(scene) {
+  const section = document.getElementById("rule-activity-section");
+  const root = document.getElementById("rule-activity");
+  if (!section || !root) return;
+  const show = state.method === "heuristic" || state.method === "qp";
+  section.hidden = !show;
+  if (!show) {
+    root.textContent = "";
+    return;
+  }
+  root.textContent = "";
+  const note = document.createElement("div");
+  note.className = "note";
+  note.textContent =
+    "67 rules are checked every step. This list shows the rules that fired " +
+    "or were repaired, with the timestep T (seconds from the current frame), " +
+    "reason, and repair action, for both ASP routes.";
+  root.appendChild(note);
+  const now = document.createElement("div");
+  now.id = "rule-now";
+  now.className = "note rule-now";
+  root.appendChild(now);
+  for (const method of ["heuristic", "qp"]) {
+    renderRuleBlock(root, method, engineFor(scene, method));
+  }
+}
+
+function renderRuleBlock(root, method, engine) {
+  const block = document.createElement("div");
+  block.className = "rule-method";
+  if (state.method === method) block.classList.add("selected");
+  const head = document.createElement("div");
+  head.className = "rule-method-head";
+  const title = document.createElement("span");
+  title.className = "rule-method-title";
+  title.textContent = METHODS[method].label;
+  const meta = document.createElement("span");
+  meta.className = "rule-method-meta";
+  head.append(title, meta);
+  block.appendChild(head);
+  root.appendChild(block);
+
+  if (!engine) {
+    meta.textContent = "not in this cache";
+    const empty = document.createElement("div");
+    empty.className = "note rule-empty";
+    empty.textContent = "No engine result for this route.";
+    block.appendChild(empty);
+    return;
+  }
+
+  let tag = "compare";
+  if (state.method === method) tag = "on canvas";
+  if (tag) {
+    const chip = document.createElement("span");
+    chip.className = "rule-method-tag";
+    chip.textContent = tag;
+    title.appendChild(chip);
+  }
+
+  const rows = ruleRows(engine);
+  const applications = rows.reduce((sum, row) => sum + row.appliedTotal, 0);
+  meta.textContent = rows.length
+    ? `${applications} rule applications · ${rows.length} rules`
+    : "no rule findings";
+
+  if (engine.held || engine.start_state) {
+    const residual = (engine.residual || [])
+      .map((v) => `${prettyRule(v.rule)} @ T=${v.time}`)
+      .slice(0, 4);
+    const hold = document.createElement("div");
+    hold.className = "rule-hold-note";
+    hold.textContent =
+      (engine.start_state ? "Start-state uncorrectable" : "Emergency hold") +
+      (residual.length
+        ? `: still unresolved — ${residual.join(", ")}`
+        : ": the remaining violation cannot be repaired locally.");
+    block.appendChild(hold);
+  }
+
+  if (!rows.length) {
+    const empty = document.createElement("div");
+    empty.className = "note rule-empty";
+    empty.textContent = "No rule fired or was repaired on this route.";
+    block.appendChild(empty);
+    return;
+  }
+
+  const body = document.createElement("div");
+  body.className = "rule-method-body";
+  for (const row of rows) {
+    const status = ruleStatus(row);
+    const entry = document.createElement("div");
+    entry.className = "rule-entry";
+    entry.dataset.times = [...row.times].join(",");
+
+    const top = document.createElement("div");
+    top.className = "rule-entry-top";
+    const name = document.createElement("span");
+    name.className = "rule-entry-name";
+    name.textContent = prettyRule(row.rule);
+    name.title = row.rule;
+    const statusEl = document.createElement("span");
+    statusEl.className = `rule-status ${status.cls}`;
+    statusEl.textContent = status.label;
+    top.append(name, statusEl);
+
+    const metaLine = document.createElement("div");
+    metaLine.className = "rule-entry-meta";
+    const times = document.createElement("span");
+    times.className = "rule-time";
+    times.textContent = formatTimes(row.times);
+    metaLine.appendChild(times);
+    if (row.residual.size) {
+      const residual = document.createElement("span");
+      residual.className = "rule-residual";
+      residual.textContent = row.appliedTotal ? "residual" : "not repaired";
+      metaLine.appendChild(residual);
+    }
+    if (row.appliedTotal) {
+      const count = document.createElement("span");
+      count.textContent = `${row.appliedTotal}×`;
+      metaLine.appendChild(count);
+    }
+
+    const why = document.createElement("div");
+    why.className = "rule-why";
+    why.textContent = ruleWhy(row);
+
+    const action = document.createElement("div");
+    action.className = "rule-action";
+    const appliedText = actionSummary(row);
+    action.textContent = appliedText
+      ? `Applied: ${appliedText}`
+      : "Applied: no path change (observation only)";
+
+    entry.append(top, metaLine, why, action);
+    body.appendChild(entry);
+  }
+  block.appendChild(body);
+}
+
+function highlightRuleActivity() {
+  const section = document.getElementById("rule-activity-section");
+  const root = document.getElementById("rule-activity");
+  if (!root || !section || section.hidden) return;
+  const now = Math.round(state.t);
+  for (const entry of root.querySelectorAll(".rule-entry")) {
+    const times = (entry.dataset.times || "")
+      .split(",")
+      .filter(Boolean)
+      .map(Number);
+    entry.classList.toggle("current", times.includes(now));
+  }
+  const nowEl = document.getElementById("rule-now");
+  if (nowEl) nowEl.textContent = `current timestep: T=${now}`;
 }
 
 function addKV(parent, key, value) {
@@ -932,6 +1334,7 @@ function draw() {
   } else {
     drawEgo(scene, tf, primary);
   }
+  highlightRuleActivity();
 }
 
 function drawMap(scene, tf) {

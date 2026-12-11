@@ -43,3 +43,17 @@ def test_frenet_respects_speed_cap():
     )
     assert out["speed_ms"] <= 8.0 + 1e-9
     assert out["feasible"]
+
+
+def test_frenet_fallback_never_returns_stationary_plan():
+    """S39: no feasible candidate must not become a start-state plan."""
+    agents = [
+        np.array([[x, 0.0]] * 4)
+        for x in (0.0, 3.0, 6.0, 8.0, 9.0, 12.0, 16.0, 18.0, 24.0, 27.0, 36.0)
+    ]
+    out = plan_frenet(
+        REF, np.array([0.0, 0.0]), 0.0, 8.0, agents, 1.75, 13.4
+    )
+    assert out["status"] == "no_feasible_candidate"
+    assert out["speed_ms"] > 0.05
+    assert np.ptp(out["points"][:, 0]) > 0.0

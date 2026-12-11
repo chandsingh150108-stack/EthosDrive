@@ -104,9 +104,12 @@ def _violations(viols: list[dict]) -> list[dict]:
     return [{k: v[k] for k in keys if k in v} for v in viols]
 
 
-def _applied_summary(applied: list[dict]) -> tuple[dict, dict, bool]:
+def _applied_summary(
+    applied: list[dict],
+) -> tuple[dict, dict, list[dict], bool]:
     counts: dict[str, int] = {}
     types: dict[str, int] = {}
+    grouped: dict[tuple[str, int, str], int] = {}
     held = False
     for entry in applied:
         rule = str(entry.get("rule", ""))
@@ -117,7 +120,19 @@ def _applied_summary(applied: list[dict]) -> tuple[dict, dict, bool]:
             types[ctype] = types.get(ctype, 0) + 1
         if "emergency_hold" in rule or "emergency_hold" in ctype:
             held = True
-    return dict(sorted(counts.items())), dict(sorted(types.items())), held
+        try:
+            timestep = int(entry.get("timestep", entry.get("time", 0)))
+        except (TypeError, ValueError):
+            timestep = 0
+        key = (rule or "qp_optimization", timestep, ctype)
+        grouped[key] = grouped.get(key, 0) + 1
+    timeline = [
+        {"rule": rule, "time": timestep, "action": ctype, "count": count}
+        for (rule, timestep, ctype), count in sorted(
+            grouped.items(), key=lambda item: (item[0][1], item[0][0], item[0][2])
+        )
+    ]
+    return dict(sorted(counts.items())), dict(sorted(types.items())), timeline, held
 
 
 @app.get("/")
@@ -300,7 +315,7 @@ def api_playground():
             other_vehicles=context["other_vehicles"],
             map_data=context["map_data"],
         )
-    counts, types, held = _applied_summary(applied)
+    counts, types, timeline, held = _applied_summary(applied)
     return jsonify(
         {
             "scene_idx": scene_idx,
@@ -312,6 +327,7 @@ def api_playground():
             "residual": _violations(residual),
             "applied": counts,
             "correction_types": types,
+            "timeline": timeline,
             "applied_n": len(applied),
             "held": held,
             "error": error,
