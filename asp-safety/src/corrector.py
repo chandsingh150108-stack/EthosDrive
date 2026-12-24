@@ -77,6 +77,29 @@ def _finding_group(rule: str) -> str:
     return group or ""
 
 
+def _lateral_clearance_hold_time(violations: List[Dict]) -> Optional[int]:
+    """Earliest actionable lateral_clearance time (>=1), or None.
+
+    Opt-in safety policy: a lateral-clearance finding the plan can
+    repair must be answered with a longitudinal hold from the earliest
+    relevant timestep rather than a lateral shift that preserves high
+    speed. T=0 and non-actionable observations are excluded.
+    """
+    times = []
+    for v in violations or []:
+        if str(v.get("rule", "")) != "lateral_clearance":
+            continue
+        if not _is_actionable_finding(v):
+            continue
+        try:
+            t = int(v.get("time", -1))
+        except (TypeError, ValueError):
+            continue
+        if t >= 1:
+            times.append(t)
+    return min(times) if times else None
+
+
 def _is_forward_difference(violation: Dict) -> bool:
     """True when changing T=1 can legally clear a T=0 finding."""
     if violation.get("source") in {"interstep", "swept"}:
@@ -1638,20 +1661,29 @@ class TrajectoryCorrector:
         by_time: Dict[int, List[Dict]] = {}
         for v in hard:
             by_time.setdefault(v["time"], []).append(v)
+        lateral_hold_t = None
+        if self.params.get("lateral_clearance_hold_enabled", False):
+            lateral_hold_t = _lateral_clearance_hold_time(hard)
         dirty_from = len(corrected)
         for t in sorted(by_time):
             if skip_times and t in skip_times:
                 continue
             if t >= dirty_from:
                 continue
-            rule = by_time[t][0]["rule"]
+            chosen = by_time[t][0]
+            if lateral_hold_t is not None and int(t) == lateral_hold_t:
+                for violation in by_time[t]:
+                    if violation.get("rule") == "lateral_clearance":
+                        chosen = violation
+                        break
+            rule = chosen["rule"]
             group, _ = strategy_for(rule)
             group_key = group or "advisory"
             if group_counts.get(group_key, 0) >= group_cap:
                 continue
             before = corrected.copy()
             corrected, correction = self._apply_correction(
-                corrected, by_time[t][0], **kwargs
+                corrected, chosen, **kwargs
             )
             scale = float((step_scales or {}).get(t, 1.0))
             if scale != 1.0:
@@ -2191,6 +2223,13 @@ class TrajectoryCorrector:
         max_shift = abs(float(self.params.get("max_collision_shift_m", 6.0)))
         start = max(1, int(t))
         violation = getattr(self, "_current_violation", {}) or {}
+        if (
+            self.params.get("lateral_clearance_hold_enabled", False)
+            and str(violation.get("rule", "")) == "lateral_clearance"
+            and int(t) >= 1
+        ):
+            corrected, _ = _hold_from(trajectory, start)
+            return corrected, "lateral_clearance_hold"
         source = str(violation.get("source", ""))
         # Interstep findings have no ASP bounds of their own (they are
         # added after the solve); use the distance-based repair.
@@ -2560,6 +2599,7 @@ class CorrectorQP:
         frenet_repair_enabled: bool = True,
         frenet_lane_damping: float = 1.0,
         frenet_max_rounds: int = 2,
+        lateral_clearance_hold_enabled: bool = False,
     ):
         """Initialize the QP corrector.
 
@@ -2609,6 +2649,12 @@ class CorrectorQP:
                 `frenet_max_rounds` rounds. Defaults off.
             frenet_lane_damping: fraction of d removed (1.0 = center).
             frenet_max_rounds: rounds that apply the Frenet projection.
+            lateral_clearance_hold_enabled: Opt-in safety policy
+                (default False): an actionable lateral_clearance
+                finding at time >= 1 prefers a longitudinal hold from
+                the earliest relevant timestep instead of a lateral
+                shift that keeps speed high. Also propagated to the
+                heuristic fallback parameters.
 
         Raises:
             TypeError: If checker is not checker-like.
@@ -2638,6 +2684,13 @@ class CorrectorQP:
             "boxed_in_tol_cm": float(boxed_in_tol_cm),
         }
         self.heuristic_params = dict(heuristic_params or {})
+        self.lateral_clearance_hold_enabled = bool(
+            lateral_clearance_hold_enabled
+        ) or bool(
+            self.heuristic_params.get("lateral_clearance_hold_enabled", False)
+        )
+        if self.lateral_clearance_hold_enabled:
+            self.heuristic_params["lateral_clearance_hold_enabled"] = True
         self.frenet_repair_enabled = bool(frenet_repair_enabled) and bool(
             revalidate
         )
@@ -2691,6 +2744,98 @@ class CorrectorQP:
         d = d * (1.0 - self.frenet_lane_damping)
         corrected[1:] = LaneIndex.frenet_to_cartesian(s, d, polyline)
         return corrected
+
+    def _lateral_clearance_hold_result(
+        self,
+        orig: np.ndarray,
+        hold_t: int,
+        initial_check: tuple,
+        t_start: float,
+        rounds: int,
+        info: Dict,
+        memo: Dict[bytes, tuple],
+        check_kwargs: Dict,
+        kwargs: Dict,
+    ):
+        """Hold from the earliest lateral_clearance time (opt-in policy).
+
+        The held candidate is re-validated before acceptance; if other
+        actionable non-lateral findings remain, the policy-enabled
+        heuristic completes the repair and a moving tail is re-held so
+        QP never returns a lateral-only high-speed candidate.
+        """
+        n = len(orig)
+        ht = max(1, min(int(hold_t), max(1, n - 1)))
+        held, _ = _hold_from(np.array(orig, dtype=float, copy=True), ht)
+        entry = {
+            "rule": "lateral_clearance",
+            "timestep": int(ht),
+            "correction_type": "lateral_clearance_hold",
+            "original_value": orig[min(ht, n - 1)].tolist(),
+            "corrected_value": held[min(ht, n - 1)].tolist(),
+        }
+        result = _check_cached(self, memo, held, **check_kwargs)
+        if len(result) == 3:
+            _, held_violations, _ = result
+        else:
+            _, held_violations = result
+        remaining = [
+            v
+            for v in held_violations
+            if _is_actionable_finding(v)
+            and str(v.get("rule", "")) != "lateral_clearance"
+        ]
+        if not remaining:
+            self._qp_record(
+                t_start, rounds, info or {"status": "lateral_clearance_hold"}
+            )
+            return held, [entry]
+        if self.heuristic_fallback or self.on_failure == "brake":
+            heur = TrajectoryCorrector(
+                self.checker,
+                on_failure=self.on_failure,
+                record_trace=self.record_trace,
+                params=self.heuristic_params,
+            )
+            try:
+                fixed, entries = heur.correct(
+                    orig, prechecked=initial_check, **kwargs
+                )
+            finally:
+                self._merge_fallback_trace(heur)
+                self.last_stats = {
+                    "fallback": dict(getattr(heur, "last_stats", {}))
+                }
+            fixed_arr = np.asarray(fixed, dtype=float)
+            if len(fixed_arr) > ht:
+                tail = np.diff(fixed_arr[ht - 1:], axis=0)
+                if len(tail) and float(
+                    np.max(np.linalg.norm(tail, axis=1))
+                ) > 1e-6:
+                    before = fixed_arr[ht].copy()
+                    fixed_arr, _ = _hold_from(fixed_arr.copy(), ht)
+                    fixed = fixed_arr
+                    entries = list(entries) + [
+                        {
+                            "rule": "lateral_clearance",
+                            "timestep": int(ht),
+                            "correction_type": "lateral_clearance_hold",
+                            "original_value": before.tolist(),
+                            "corrected_value": fixed_arr[ht].tolist(),
+                        }
+                    ]
+            fallback_stats = dict(getattr(heur, "last_stats", {}))
+            self._qp_record(
+                t_start,
+                rounds,
+                info or {"status": "lateral_clearance_hold"},
+                fallback_stats=fallback_stats,
+            )
+            return fixed, entries
+        raise RuntimeError(
+            "CorrectorQP lateral_clearance hold policy left non-lateral "
+            "actionable findings"
+        )
 
     def correct(
         self,
@@ -2757,6 +2902,20 @@ class CorrectorQP:
         if any(v["rule"] == SOLVER_TIMEOUT_RULE for v in violations):
             self._qp_record(t_start, 0, None, SOLVER_TIMEOUT_RULE)
             return self._timeout_via_heuristic(orig, violations)
+        if self.lateral_clearance_hold_enabled:
+            hold_t = _lateral_clearance_hold_time(violations)
+            if hold_t is not None:
+                return self._lateral_clearance_hold_result(
+                    orig,
+                    hold_t,
+                    initial_check,
+                    t_start,
+                    0,
+                    {},
+                    memo,
+                    check_kwargs,
+                    kwargs,
+                )
         constraints = self._filter_bounds(constraints, self.bounds)
         # S34 Phase 1: skip solve rounds + fallback when the emitted
         # bounds prove local infeasibility. The family filter is applied
@@ -2852,6 +3011,20 @@ class CorrectorQP:
             if any(v["rule"] == SOLVER_TIMEOUT_RULE for v in v2):
                 self._qp_record(t_start, rounds, info, SOLVER_TIMEOUT_RULE)
                 return self._timeout_via_heuristic(orig, v2)
+            if self.lateral_clearance_hold_enabled:
+                hold_t = _lateral_clearance_hold_time(v2)
+                if hold_t is not None:
+                    return self._lateral_clearance_hold_result(
+                        orig,
+                        hold_t,
+                        initial_check,
+                        t_start,
+                        rounds,
+                        info,
+                        memo,
+                        check_kwargs,
+                        kwargs,
+                    )
             current = solved
             accum = self._merge_constraints(accum, self._filter_bounds(c2, self.bounds))
 

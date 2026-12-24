@@ -286,6 +286,11 @@ class BridgeConfig:
     steer_sign: float = -1.0  # calibrated: steer sign test P25-B
     dbg_lines: bool = False  # [ctrl] diagnostics every ~2 s sim
     view_ego: bool = False  # spectator ego-follow (windowed server)
+    # Safety policy: lateral_clearance at actionable time >= 1 holds
+    # longitudinally from the earliest relevant time instead of a
+    # lateral shift that preserves high speed. Enabled for closed-loop
+    # runs; corrector-level default remains off.
+    lateral_clearance_hold_enabled: bool = True
 
 
 class CarlaBridge:
@@ -428,14 +433,20 @@ class CarlaBridge:
 
     def _build_correctors(self):
         """Construct the per-engine corrector dispatch table."""
+        hold = bool(self.cfg.lateral_clearance_hold_enabled)
+        params = {
+            "lateral_shift_m": -2.0,
+            "lateral_clearance_hold_enabled": hold,
+        }
         return {
             "heuristic": TrajectoryCorrector(
-                self.checker, params={"lateral_shift_m": -2.0}, on_failure="brake"
+                self.checker, params=params, on_failure="brake"
             ),
             "qp": CorrectorQP(
                 self.checker,
                 on_failure="brake",
-                heuristic_params={"lateral_shift_m": -2.0},
+                heuristic_params=dict(params),
+                lateral_clearance_hold_enabled=hold,
                 frenet_repair_enabled=False,
             ),
             "stl": BaselineCorrectorAdapter(

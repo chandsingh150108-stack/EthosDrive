@@ -590,6 +590,93 @@ def test_qp_revalidate_flag_skips_check():
     print("  [PASS] revalidate=False skips the symbolic re-check")
 
 
+
+def _s5_like_qp_lateral_case():
+    """S5-like plan: only lateral_clearance at T=1, v_target 5 m/s."""
+    ego = np.array([[5 * t, 0.0] for t in range(6)], dtype=np.float32)
+    other = np.tile([9.9, 0.9], (6, 1)).astype(np.float32)
+    map_data = {
+        "lanes": {"l1": [{"x1": -50.0, "y1": 0.0, "x2": 50.0, "y2": 0.0}]},
+        "lane_width": {"l1": 1.5},
+    }
+    return ego, other, map_data
+
+
+class _ExplodingOptimizer:
+    """Fails if QP runs solve rounds despite the active hold policy."""
+
+    def solve(self, *args, **kwargs):
+        raise AssertionError("optimizer must not run under hold policy")
+
+
+def test_qp_lateral_clearance_hold_policy_default_off():
+    """Policy is opt-in: default QP still lateral-shifts at speed."""
+    c = _checker()
+    ego, other, map_data = _s5_like_qp_lateral_case()
+    qp = CorrectorQP(
+        c,
+        on_failure="brake",
+        heuristic_params={"lateral_shift_m": -2.0},
+        frenet_repair_enabled=False,
+    )
+    assert qp.lateral_clearance_hold_enabled is False
+    fixed, entries = qp.correct(
+        ego.copy(), map_data=map_data, other_vehicles=[other]
+    )
+    v_target = float(np.linalg.norm(fixed[-1] - fixed[-2]))
+    assert v_target > 1.0, "default QP path must remain unchanged"
+    assert any(
+        e["correction_type"].startswith("lateral_shift") for e in entries
+    ), entries
+    assert c.check(fixed, map_data=map_data, other_vehicles=[other])[0]
+
+
+def test_qp_lateral_clearance_hold_policy_holds():
+    """Enabled policy: QP returns zero-speed hold, never a lateral run."""
+    c = _checker()
+    ego, other, map_data = _s5_like_qp_lateral_case()
+    qp = CorrectorQP(
+        c,
+        optimizer=_ExplodingOptimizer(),
+        on_failure="brake",
+        heuristic_params={"lateral_shift_m": -2.0},
+        lateral_clearance_hold_enabled=True,
+        frenet_repair_enabled=False,
+    )
+    assert qp.lateral_clearance_hold_enabled is True
+    assert qp.heuristic_params["lateral_clearance_hold_enabled"] is True
+    fixed, entries = qp.correct(
+        ego.copy(), map_data=map_data, other_vehicles=[other]
+    )
+    np.testing.assert_allclose(fixed[0], ego[0])
+    np.testing.assert_allclose(fixed[1:], np.zeros((5, 2)), atol=1e-6)
+    v_target = float(np.linalg.norm(fixed[-1] - fixed[-2]))
+    assert v_target == 0.0, f"held QP plan must have v_target 0, got {v_target}"
+    assert any(
+        e["rule"] == "lateral_clearance"
+        and e["correction_type"] == "lateral_clearance_hold"
+        for e in entries
+    ), entries
+    assert c.check(fixed, map_data=map_data, other_vehicles=[other])[0]
+
+    # Passing the flag only through heuristic_params also enables the
+    # policy and propagates it to the fallback.
+    via_params = CorrectorQP(
+        c,
+        heuristic_params={
+            "lateral_shift_m": -2.0,
+            "lateral_clearance_hold_enabled": True,
+        },
+        frenet_repair_enabled=False,
+    )
+    assert via_params.lateral_clearance_hold_enabled is True
+    assert via_params.heuristic_params["lateral_clearance_hold_enabled"] is True
+    params_fixed, _ = via_params.correct(
+        ego.copy(), map_data=map_data, other_vehicles=[other]
+    )
+    np.testing.assert_allclose(params_fixed[1:], np.zeros((5, 2)), atol=1e-6)
+
+
 if __name__ == "__main__":
     test_optimizer_speed_cap()
     test_optimizer_box_and_center()

@@ -120,12 +120,40 @@ def test_corrector_construction_uses_matching_params_and_no_frenet():
     heuristic = correctors["heuristic"]
     qp = correctors["qp"]
     assert heuristic.params["lateral_shift_m"] == -2.0
+    assert heuristic.params["lateral_clearance_hold_enabled"] is True
     assert heuristic.on_failure == "brake"
 
-    assert qp.heuristic_params == {"lateral_shift_m": -2.0}
+    assert qp.heuristic_params == {
+        "lateral_shift_m": -2.0,
+        "lateral_clearance_hold_enabled": True,
+    }
+    assert qp.lateral_clearance_hold_enabled is True
     assert qp.frenet_repair_enabled is False
     assert qp.on_failure == "brake"
     assert {"stl", "smt", "micp"}.issubset(correctors)
+
+
+def test_corrector_construction_policy_enabled_by_bridge_flag():
+    """Bridge enables the hold policy for both correctors; flag can disable."""
+    bridge = _make_bridge()
+    assert bridge.cfg.lateral_clearance_hold_enabled is True
+    bridge.checker = _DummyChecker()
+    correctors = bridge._build_correctors()
+    assert correctors["heuristic"].params["lateral_clearance_hold_enabled"] is True
+    assert correctors["qp"].lateral_clearance_hold_enabled is True
+    assert (
+        correctors["qp"].heuristic_params["lateral_clearance_hold_enabled"]
+        is True
+    )
+
+    disabled = CarlaBridge(
+        BridgeConfig(device="cpu", lateral_clearance_hold_enabled=False)
+    )
+    disabled.checker = _DummyChecker()
+    off = disabled._build_correctors()
+    assert off["heuristic"].params["lateral_clearance_hold_enabled"] is False
+    assert off["qp"].lateral_clearance_hold_enabled is False
+    assert off["qp"].heuristic_params["lateral_clearance_hold_enabled"] is False
 
 
 def test_snapshot_and_sweep_preserves_map_props_lights_spectator():

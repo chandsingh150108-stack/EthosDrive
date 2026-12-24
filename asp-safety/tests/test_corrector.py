@@ -1519,3 +1519,113 @@ def test_qp_fallback_prechecked_preserves_raw_constraints_for_gate():
     assert fallback["checks"] == base.last_stats["checks"] == 1
     assert fallback["memo_hits"] == 1
     assert fallback["real_checks"] == 0
+
+
+def _s5_like_lateral_clearance_case():
+    """S5-like plan: one lateral_clearance finding at T=1, high speed."""
+    ego = np.array([[5 * t, 0.0] for t in range(6)], dtype=np.float32)
+    other = np.tile([9.9, 0.9], (6, 1)).astype(np.float32)
+    map_data = {
+        "lanes": {"l1": [{"x1": -50.0, "y1": 0.0, "x2": 50.0, "y2": 0.0}]},
+        "lane_width": {"l1": 1.5},
+    }
+    return ego, other, map_data
+
+
+def test_lateral_clearance_hold_policy_default_off():
+    """Policy is opt-in: default still applies the legacy lateral shift."""
+    checker = TrajectoryChecker(_RULES_DIR)
+    ego, other, map_data = _s5_like_lateral_clearance_case()
+    ok, violations = checker.check(
+        ego, map_data=map_data, other_vehicles=[other]
+    )
+    assert not ok and [(v["rule"], v["time"]) for v in violations] == [
+        ("lateral_clearance", 1)
+    ], violations
+
+    corrector = TrajectoryCorrector(checker, on_failure="brake")
+    assert not corrector.params.get("lateral_clearance_hold_enabled", False)
+    corrected, applied = corrector.correct(
+        ego.copy(), map_data=map_data, other_vehicles=[other]
+    )
+    v_target = float(np.linalg.norm(corrected[-1] - corrected[-2]))
+    assert v_target > 1.0, "default path must remain unchanged (lateral shift)"
+    assert any(
+        a["correction_type"].startswith("lateral_shift")
+        for a in applied
+    ), applied
+    assert checker.check(
+        corrected, map_data=map_data, other_vehicles=[other]
+    )[0]
+
+
+def test_lateral_clearance_hold_policy_heuristic_holds():
+    """Enabled policy: lateral_clearance@1 yields zero-speed hold."""
+    checker = TrajectoryChecker(_RULES_DIR)
+    ego, other, map_data = _s5_like_lateral_clearance_case()
+    corrector = TrajectoryCorrector(
+        checker,
+        on_failure="brake",
+        params={"lateral_clearance_hold_enabled": True},
+    )
+    corrected, applied = corrector.correct(
+        ego.copy(), map_data=map_data, other_vehicles=[other]
+    )
+    np.testing.assert_allclose(corrected[0], ego[0])
+    np.testing.assert_allclose(corrected[1:], np.zeros((5, 2)), atol=1e-6)
+    v_target = float(np.linalg.norm(corrected[-1] - corrected[-2]))
+    assert v_target == 0.0, f"held plan must have v_target 0, got {v_target}"
+    assert any(
+        a["rule"] == "lateral_clearance"
+        and a["correction_type"] == "lateral_clearance_hold"
+        for a in applied
+    ), applied
+    assert checker.check(
+        corrected, map_data=map_data, other_vehicles=[other]
+    )[0]
+
+
+def test_lateral_clearance_hold_policy_ignores_unrelated_rules():
+    """Enabled policy has no effect on non-lateral_clearance rules."""
+    checker = TrajectoryChecker(_RULES_DIR)
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    default = TrajectoryCorrector(checker, on_failure="brake")
+    enabled = TrajectoryCorrector(
+        checker,
+        on_failure="brake",
+        params={"lateral_clearance_hold_enabled": True},
+    )
+    base_out, base_applied = default.correct(fast.copy())
+    enabled_out, enabled_applied = enabled.correct(fast.copy())
+    np.testing.assert_allclose(enabled_out, base_out)
+    assert [
+        (a["rule"], a["correction_type"]) for a in enabled_applied
+    ] == [
+        (a["rule"], a["correction_type"]) for a in base_applied
+    ]
+    assert any(a["rule"] == "speed_limit" for a in enabled_applied)
+    assert not any(
+        a["correction_type"] == "lateral_clearance_hold"
+        for a in enabled_applied
+    )
+
+    # Other collision rules still use the normal lateral-shift strategy.
+    corrector = TrajectoryCorrector(
+        checker, params={"lateral_clearance_hold_enabled": True}
+    )
+    corrector._current_violation = {
+        "rule": "collision_avoidance",
+        "time": 1,
+    }
+    corrector._damping_constraints = {
+        "y_bounds": [(1, 300.0, 1000000.0)]
+    }
+    out, kind = corrector._correct_collision(
+        np.zeros((4, 2), dtype=np.float32), 1
+    )
+    assert kind.startswith("lateral_shift"), kind
+    assert out[1, 1] > 0.0
+
