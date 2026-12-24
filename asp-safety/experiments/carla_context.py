@@ -270,6 +270,31 @@ def build_light_context(
 # map
 
 
+def encode_carla_lane_id(road_id, lane_id) -> str:
+    """Encode a CARLA lane identity as an ASP-safe constant.
+
+    Raw interpolation produced e.g. ``carla_r5_l-1`` for negative
+    (right-hand) CARLA lane ids. The checker emits lane ids unquoted in
+    ``lane/5``, ``lane_width/2``, ``lane_direction/3``, ``road_type/2``
+    and ``in_lane_fact/3``; Clingo rejected those facts and silently
+    dropped them. Characters outside [a-z0-9] are escaped as
+    ``_x<hex>_`` (including ``_`` itself, making the mapping injective).
+    Positive ids keep the legacy spelling (``carla_r5_l1``); lane id -1
+    becomes ``carla_r5_l_x2d_1``.
+    """
+
+    def _fragment(value) -> str:
+        out = []
+        for ch in str(value):
+            if ("a" <= ch <= "z") or ("0" <= ch <= "9"):
+                out.append(ch)
+            else:
+                out.append(f"_x{ord(ch):x}_")
+        return "".join(out)
+
+    return f"carla_r{_fragment(road_id)}_l{_fragment(lane_id)}"
+
+
 def build_map_context(
     world_map,
     ego_location,
@@ -299,7 +324,7 @@ def build_map_context(
     if wp is None:
         return {}
 
-    lid = f"carla_r{wp.road_id}_l{wp.lane_id}"
+    lid = encode_carla_lane_id(wp.road_id, wp.lane_id)
     seq = [wp.transform.location]
     cur = wp
     dist = 0.0
