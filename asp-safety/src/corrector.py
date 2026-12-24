@@ -473,6 +473,74 @@ def _check_cached(
     return result
 
 
+def _normalize_prechecked(prechecked):
+    """Validate an opt-in prechecked check() result (2- or 3-tuple)."""
+    if prechecked is None:
+        return None
+    if not isinstance(prechecked, (tuple, list)) or len(prechecked) not in (2, 3):
+        raise ValueError(
+            "prechecked must be (is_safe, violations) or "
+            "(is_safe, violations, constraints)"
+        )
+    return tuple(prechecked)
+
+
+def _seed_trajectory_prechecked_memo(
+    memo: Dict[bytes, tuple],
+    trajectory: np.ndarray,
+    prechecked: tuple,
+    kwargs: Dict,
+    first_kwargs: Dict,
+) -> None:
+    """Seed the per-call memo from an opt-in prechecked result.
+
+    Mirrors the memo keys the normal initial check writes: the first
+    check contract (which may request constraints) and the legacy plain
+    2-tuple key used by the early gate / loop. A 3-tuple injection
+    satisfies a constraints-requesting first check and degrades to the
+    2-tuple verdict when constraints were not requested, matching
+    check()'s arity for that contract. A plain 2-tuple can satisfy only
+    a first check that does not request constraints; otherwise it seeds
+    only the plain loop key so the constraints-bearing check still
+    runs.
+    """
+    first_constraints = bool(first_kwargs.get("include_constraints"))
+    plain = dict(kwargs)
+    plain.pop("include_constraints", None)
+    first_key = _memo_key(trajectory, first_kwargs)
+    plain_key = _memo_key(trajectory, plain)
+    if len(prechecked) == 3:
+        if first_constraints:
+            memo[first_key] = _copy_check_result(prechecked)
+        else:
+            two = _copy_check_result((prechecked[0], prechecked[1]))
+            memo[first_key] = two
+            if plain_key != first_key:
+                memo[plain_key] = _copy_check_result(two)
+    elif first_constraints:
+        memo[plain_key] = _copy_check_result(prechecked)
+    else:
+        memo[first_key] = _copy_check_result(prechecked)
+        if plain_key != first_key:
+            memo[plain_key] = _copy_check_result(prechecked)
+
+
+def _seed_qp_prechecked_memo(
+    memo: Dict[bytes, tuple],
+    trajectory: np.ndarray,
+    prechecked: tuple,
+    check_kwargs: Dict,
+) -> None:
+    """Seed QP's constrained memo from a 3-tuple prechecked result.
+
+    QP always requests constraints for its initial check, so only a
+    3-tuple can replace it; a plain 2-tuple is accepted for API parity
+    and left to the real constrained check.
+    """
+    if len(prechecked) == 3:
+        memo[_memo_key(trajectory, check_kwargs)] = _copy_check_result(prechecked)
+
+
 class TrajectoryCorrector:
     """Corrects invalid trajectories to satisfy traffic rules.
 
@@ -949,12 +1017,21 @@ class TrajectoryCorrector:
         return corrected, record
 
     def correct(
-        self, trajectory: np.ndarray, **kwargs
+        self,
+        trajectory: np.ndarray,
+        prechecked=None,
+        **kwargs,
     ) -> Tuple[np.ndarray, List[Dict]]:
         """Correct an invalid trajectory.
 
         Args:
             trajectory: Invalid trajectory, shape (T, 2)
+            prechecked: Opt-in precomputed check() result for this exact
+                trajectory/context: (is_safe, violations) or
+                (is_safe, violations, constraints). When supplied it
+                seeds the per-call memo identically to the initial
+                check (including the plain 2-tuple key used by the
+                early gate); omitted preserves the default path.
             **kwargs: Arguments for TrajectoryChecker.check()
 
         Returns:
@@ -973,6 +1050,11 @@ class TrajectoryCorrector:
             RuntimeError: If correction fails after max_iterations
                 (unless on_failure='brake', which holds instead)
         """
+        if prechecked is None:
+            prechecked = kwargs.pop("initial_result", None)
+        else:
+            kwargs.pop("initial_result", None)
+        prechecked = _normalize_prechecked(prechecked)
         # Check if already valid
         t_start = time.perf_counter()
         checks = 1
@@ -1030,6 +1112,10 @@ class TrajectoryCorrector:
         first_kwargs = dict(kwargs)
         if constraints_enabled:
             first_kwargs["include_constraints"] = True
+        if prechecked is not None:
+            _seed_trajectory_prechecked_memo(
+                memo, trajectory, prechecked, kwargs, first_kwargs
+            )
         result = self._do_check(memo, trajectory, **first_kwargs)
         if len(result) == 3:
             is_safe, violations, constraints = result
@@ -2607,12 +2693,18 @@ class CorrectorQP:
         return corrected
 
     def correct(
-        self, trajectory: np.ndarray, **kwargs
+        self,
+        trajectory: np.ndarray,
+        prechecked=None,
+        **kwargs,
     ) -> Tuple[np.ndarray, List[Dict]]:
         """Correct via constrained optimization with re-validation.
 
         Args:
             trajectory: Invalid trajectory, shape (T, 2).
+            prechecked: Opt-in precomputed constrained check() result
+                (is_safe, violations, constraints) for this exact
+                trajectory/context; omitted runs the initial check.
             **kwargs: Arguments for TrajectoryChecker.check()
                 (include_constraints is managed internally and never
                 forwarded, so the heuristic fallback always sees the
@@ -2625,6 +2717,11 @@ class CorrectorQP:
         Raises:
             RuntimeError: If the solve fails and on_failure='raise'.
         """
+        if prechecked is None:
+            prechecked = kwargs.pop("initial_result", None)
+        else:
+            kwargs.pop("initial_result", None)
+        prechecked = _normalize_prechecked(prechecked)
         kwargs.pop("include_constraints", None)
         kwargs.pop("include_internal", None)
         orig = np.asarray(trajectory, dtype=float)
@@ -2634,6 +2731,8 @@ class CorrectorQP:
         check_kwargs["include_constraints"] = True
         memo: Dict[bytes, tuple] = {}
         self._memo_hits = 0
+        if prechecked is not None:
+            _seed_qp_prechecked_memo(memo, orig, prechecked, check_kwargs)
         if self.record_trace:
             self.last_trace = []
 
@@ -2641,6 +2740,7 @@ class CorrectorQP:
         is_safe, violations, constraints = _check_cached(
             self, memo, orig, **check_kwargs
         )
+        initial_check = _copy_check_result((is_safe, violations, constraints))
         if is_safe:
             self._qp_record(t_start, 0, None)
             return orig.copy(), []
@@ -2764,7 +2864,9 @@ class CorrectorQP:
                 params=self.heuristic_params,
             )
             try:
-                fixed, entries = heur.correct(orig, **kwargs)
+                fixed, entries = heur.correct(
+                    orig, prechecked=initial_check, **kwargs
+                )
             finally:
                 self._merge_fallback_trace(heur)
                 self.last_stats = {
@@ -2795,7 +2897,9 @@ class CorrectorQP:
                 params=self.heuristic_params,
             )
             try:
-                fixed, entries = heur.correct(orig, **kwargs)
+                fixed, entries = heur.correct(
+                    orig, prechecked=initial_check, **kwargs
+                )
             finally:
                 self._merge_fallback_trace(heur)
                 self.last_stats = {

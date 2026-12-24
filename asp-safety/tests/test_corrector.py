@@ -1311,3 +1311,211 @@ def test_lane_change_gap_uses_slowdown():
     )
     assert info["correction_type"].startswith("velocity_reduction"), info
     assert out[2, 0] < traj[2, 0]
+
+
+class _CountingChecker:
+    """Duck-typed checker wrapper that counts real check() calls."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.calls = 0
+        self.last_profile = {}
+
+    def check(self, trajectory, **kwargs):
+        self.calls += 1
+        result = self.inner.check(trajectory, **kwargs)
+        self.last_profile = getattr(self.inner, "last_profile", {})
+        return result
+
+    def __getattr__(self, name):
+        return getattr(self.inner, name)
+
+
+class _NoopOptimizer:
+    def solve(self, trajectory, constraints, params=None):
+        return (
+            np.array(trajectory, copy=True),
+            {"status": "optimal", "iterations": 0},
+        )
+
+
+def test_prechecked_trajectory_parity_and_plain_seed():
+    """Prechecked 3-tuple skips the initial check and seeds the plain key."""
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    base_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    base = TrajectoryCorrector(base_checker, record_trace=True)
+    base_fixed, base_applied = base.correct(fast)
+    base_stats = dict(base.last_stats)
+
+    pre_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    prechecked = pre_checker.inner.check(fast, include_constraints=True)
+    assert len(prechecked) == 3
+    pre = TrajectoryCorrector(pre_checker, record_trace=True)
+    pre_fixed, pre_applied = pre.correct(fast, prechecked=prechecked)
+
+    np.testing.assert_array_equal(pre_fixed, base_fixed)
+    assert pre_applied == base_applied
+    assert pre_checker.calls == base_checker.calls - 1
+    assert pre.last_stats["checks"] == base_stats["checks"]
+    assert pre.last_stats["real_checks"] == base_stats["real_checks"] - 1
+    assert pre.last_stats["memo_hits"] == base_stats["memo_hits"] + 1
+
+    def _heuristic(trace):
+        return [e for e in trace if e.get("phase") == "heuristic"]
+
+    base_entries = _heuristic(base.last_trace)
+    pre_entries = _heuristic(pre.last_trace)
+    assert base_entries and len(pre_entries) == len(base_entries)
+    assert base_entries[0]["memo"] is False
+    assert pre_entries[0]["memo"] is True
+    # The plain 2-tuple key is seeded exactly as the early gate does:
+    # every later loop memo hit matches the un-injected path.
+    assert [e["memo"] for e in pre_entries[1:]] == [
+        e["memo"] for e in base_entries[1:]
+    ]
+
+
+def test_prechecked_plain_two_tuple_injection_skips_initial_check():
+    """Plain 2-tuple injection works when constraints are not requested."""
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+    params = {
+        "early_gate_enabled": False,
+        "convergence_damping_enabled": False,
+    }
+    base_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    base = TrajectoryCorrector(base_checker, params=params)
+    base_fixed, base_applied = base.correct(fast)
+
+    pre_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    prechecked = pre_checker.inner.check(fast)
+    assert len(prechecked) == 2
+    pre = TrajectoryCorrector(pre_checker, params=params)
+    pre_fixed, pre_applied = pre.correct(fast, prechecked=prechecked)
+
+    np.testing.assert_array_equal(pre_fixed, base_fixed)
+    assert pre_applied == base_applied
+    assert pre_checker.calls == base_checker.calls - 1
+    assert pre.last_stats["real_checks"] == base.last_stats["real_checks"] - 1
+    assert pre.last_stats["memo_hits"] == base.last_stats["memo_hits"] + 1
+
+
+def test_prechecked_early_gate_uses_zero_real_checks():
+    """A constrained prechecked result drives the gate without re-checking."""
+    traj = np.zeros((4, 2), dtype=np.float32)
+    prechecked = _GateChecker().check(traj, include_constraints=True)
+
+    base = TrajectoryCorrector(
+        _CountingChecker(_GateChecker()),
+        on_failure="brake",
+        record_trace=True,
+    )
+    base_fixed, base_applied = base.correct(traj)
+
+    counted = _CountingChecker(_GateChecker())
+    pre = TrajectoryCorrector(
+        counted, on_failure="brake", record_trace=True
+    )
+    pre_fixed, pre_applied = pre.correct(traj, prechecked=prechecked)
+
+    assert counted.calls == 0
+    assert pre.last_stats["checks"] == 1
+    assert pre.last_stats["memo_hits"] == 1
+    assert pre.last_stats["real_checks"] == 0
+    np.testing.assert_array_equal(pre_fixed, base_fixed)
+    assert pre_applied == base_applied
+    assert any(e["phase"] == "early_gate" for e in pre.last_trace)
+
+
+def test_qp_fallback_prechecked_parity_and_fewer_checks():
+    """QP fallback does not re-run the identical initial check (both paths)."""
+    fast = np.array(
+        [[0, 0], [20, 0], [40, 0], [60, 0], [80, 0], [100, 0]],
+        dtype=np.float32,
+    )
+
+    base_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    base_heur = TrajectoryCorrector(base_checker)
+    base_fixed, base_entries = base_heur.correct(fast)
+    base_stats = dict(base_heur.last_stats)
+
+    qp_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    qp = CorrectorQP(
+        qp_checker, optimizer=_NoopOptimizer(), max_rounds=1
+    )
+    fixed, entries = qp.correct(fast)
+    np.testing.assert_array_equal(fixed, base_fixed)
+    assert entries[0]["rule"] == "qp_optimization"
+    assert entries[1:] == base_entries
+    assert qp_checker.calls == base_checker.calls
+    fallback = qp.last_stats["fallback"]
+    assert fallback["checks"] == base_stats["checks"]
+    assert fallback["real_checks"] == base_stats["real_checks"] - 1
+    assert fallback["memo_hits"] == base_stats["memo_hits"] + 1
+
+    brake_base_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    brake_base = TrajectoryCorrector(
+        brake_base_checker, on_failure="brake"
+    )
+    brake_fixed, brake_entries = brake_base.correct(fast)
+    brake_checker = _CountingChecker(TrajectoryChecker(_RULES_DIR))
+    qp_brake = CorrectorQP(
+        brake_checker,
+        optimizer=_NoopOptimizer(),
+        max_rounds=1,
+        heuristic_fallback=False,
+        on_failure="brake",
+    )
+    fixed_brake, entries_brake = qp_brake.correct(fast)
+    np.testing.assert_array_equal(fixed_brake, brake_fixed)
+    assert entries_brake == brake_entries
+    assert brake_checker.calls == brake_base_checker.calls
+    brake_fallback = qp_brake.last_stats["fallback"]
+    assert brake_fallback["real_checks"] == (
+        brake_base.last_stats["real_checks"] - 1
+    )
+    assert brake_fallback["memo_hits"] == (
+        brake_base.last_stats["memo_hits"] + 1
+    )
+
+
+def test_qp_fallback_prechecked_preserves_raw_constraints_for_gate():
+    """QP's bounds filter must not leak into the fallback's prechecked gate."""
+    traj = np.zeros((4, 2), dtype=np.float32)
+    violations = [
+        {"rule": "lane_keeping", "vehicle": "ego", "time": 2, "type": "violation"},
+        {
+            "rule": "collision_avoidance",
+            "vehicle": "ego",
+            "time": 2,
+            "type": "violation",
+        },
+    ]
+    base_checker = _CountingChecker(_GateChecker(violations=violations))
+    base = TrajectoryCorrector(base_checker, on_failure="brake")
+    base_fixed, base_applied = base.correct(traj)
+
+    qp_checker = _CountingChecker(_GateChecker(violations=violations))
+    qp = CorrectorQP(
+        qp_checker,
+        optimizer=_NoopOptimizer(),
+        max_rounds=1,
+        heuristic_fallback=False,
+        on_failure="brake",
+        bounds="caps",
+    )
+    fixed, applied = qp.correct(traj)
+
+    np.testing.assert_array_equal(fixed, base_fixed)
+    assert applied == base_applied
+    assert applied[-1]["correction_type"] == "emergency_hold_uncorrectable"
+    assert qp_checker.calls == base_checker.calls
+    fallback = qp.last_stats["fallback"]
+    assert fallback["checks"] == base.last_stats["checks"] == 1
+    assert fallback["memo_hits"] == 1
+    assert fallback["real_checks"] == 0
