@@ -23,6 +23,21 @@ def _checker(**kwargs):
     return TrajectoryChecker(_RULES_DIR, **kwargs)
 
 
+def _empty_constraints(**overrides):
+    con = {
+        "v_max": [],
+        "v_min": [],
+        "x_bounds": [],
+        "y_bounds": [],
+        "x_bounds_range": [],
+        "y_bounds_range": [],
+        "a_max": [],
+        "lane_center": [],
+    }
+    con.update(overrides)
+    return con
+
+
 def test_optimizer_speed_cap():
     """Synthetic v_max caps every segment; T0 pinned; near-original."""
     opt = ConstraintOptimizer()
@@ -363,6 +378,116 @@ def test_optimizer_wide_range_clamps_points():
     print("  [PASS] wide range span clamps each point")
 
 
+def test_optimizer_one_sided_ranges_stay_near_original():
+    """P0 regression: one-sided +/-1000000 cm corridors must not midpoint
+    the span ~5 km away; they pin to the nearest-zero feasible shift."""
+    opt = ConstraintOptimizer()
+
+    def _traj(x, y):
+        return np.array([[x, y] for _ in range(6)], dtype=float)
+
+    # Positive Y half-space [1 m, 10000 m]; original y = 1 m stays put.
+    con = _empty_constraints(y_bounds_range=[(1, 3, 100, 1000000)])
+    solved, info = opt.solve(_traj(5.0, 1.0), con)
+    assert info["status"] == "optimal", f"positive Y range failed: {info}"
+    np.testing.assert_allclose(solved[1:4, 1], 1.0)
+    assert (
+        np.max(np.abs(solved[:, 1])) < 10.0
+    ), f"one-sided Y range blew up to {solved[:, 1]}"
+
+    # Negative Y half-space [-10000 m, -3 m]; y = 1 m snaps to the
+    # nearest feasible edge (-3 m), not the far open edge.
+    con = _empty_constraints(y_bounds_range=[(1, 3, -1000000, -300)])
+    solved, info = opt.solve(_traj(5.0, 1.0), con)
+    assert info["status"] == "optimal", f"negative Y range failed: {info}"
+    np.testing.assert_allclose(solved[1:4, 1], -3.0)
+    assert (
+        np.max(np.abs(solved[:, 1])) < 10.0
+    ), f"one-sided Y range blew up to {solved[:, 1]}"
+
+    # Positive X half-space.
+    con = _empty_constraints(x_bounds_range=[(1, 3, 100, 1000000)])
+    solved, info = opt.solve(_traj(1.0, 0.0), con)
+    assert info["status"] == "optimal", f"positive X range failed: {info}"
+    np.testing.assert_allclose(solved[1:4, 0], 1.0)
+    assert (
+        np.max(np.abs(solved[:, 0])) < 10.0
+    ), f"one-sided X range blew up to {solved[:, 0]}"
+
+    # Negative X half-space.
+    con = _empty_constraints(x_bounds_range=[(1, 3, -1000000, -300)])
+    solved, info = opt.solve(_traj(1.0, 0.0), con)
+    assert info["status"] == "optimal", f"negative X range failed: {info}"
+    np.testing.assert_allclose(solved[1:4, 0], -3.0)
+    assert (
+        np.max(np.abs(solved[:, 0])) < 10.0
+    ), f"one-sided X range blew up to {solved[:, 0]}"
+    print("  [PASS] one-sided X/Y ranges stay near original")
+
+
+def test_optimizer_bounded_range_projects_to_nearest_edge():
+    """Bounded corridors keep interior points and clamp outside points
+    to the nearest feasible edge (not the shift midpoint)."""
+    opt = ConstraintOptimizer()
+
+    def _traj(x, y):
+        return np.array([[x, y] for _ in range(6)], dtype=float)
+
+    # Y corridor [-2, -1] m, original y = 0.5 m -> -1 m.
+    con = _empty_constraints(y_bounds_range=[(1, 3, -200, -100)])
+    solved, info = opt.solve(_traj(0.0, 0.5), con)
+    assert info["status"] == "optimal", f"bounded negative range failed: {info}"
+    np.testing.assert_allclose(solved[1:4, 1], -1.0)
+    np.testing.assert_allclose(solved[4:, 1], 0.5)
+
+    # Y corridor [1, 2] m, original y = 0 m -> 1 m.
+    con = _empty_constraints(y_bounds_range=[(1, 3, 100, 200)])
+    solved, info = opt.solve(_traj(0.0, 0.0), con)
+    assert info["status"] == "optimal", f"bounded positive range failed: {info}"
+    np.testing.assert_allclose(solved[1:4, 1], 1.0)
+
+    # Original already inside the corridor stays put.
+    solved, info = opt.solve(_traj(0.0, 1.5), con)
+    assert info["status"] == "optimal", f"interior range failed: {info}"
+    np.testing.assert_allclose(solved[:, 1], 1.5)
+
+    # X corridor [-2, -1] m, original x = 0.5 m -> -1 m.
+    con = _empty_constraints(x_bounds_range=[(1, 3, -200, -100)])
+    solved, info = opt.solve(_traj(0.5, 0.0), con)
+    assert info["status"] == "optimal", f"bounded X range failed: {info}"
+    np.testing.assert_allclose(solved[1:4, 0], -1.0)
+    np.testing.assert_allclose(solved[4:, 0], 0.5)
+    print("  [PASS] bounded ranges project to nearest feasible edge")
+
+
+def test_optimizer_infeasible_width_range_clamps_points():
+    """D3 preserved: a span wider than the corridor falls back to
+    per-point clamping into the corridor bounds, and a full solve keeps
+    the wide span inside the corridor."""
+    # One projection pass clamps each out-of-corridor point.
+    work_y = np.array([[0.0, 0.0], [0.0, 1.0], [0.0, 5.0], [0.0, 1.0]], dtype=float)
+    y_ranges = {t: (1, 3, 0.0, 2.0) for t in (1, 2, 3)}
+    ConstraintOptimizer._project_ranges(work_y, {}, y_ranges)
+    np.testing.assert_allclose(work_y[1:4, 1], [1.0, 2.0, 1.0])
+
+    work_x = np.array([[0.0, 0.0], [1.0, 0.0], [5.0, 0.0], [1.0, 0.0]], dtype=float)
+    x_ranges = {t: (1, 3, 0.0, 2.0) for t in (1, 2, 3)}
+    ConstraintOptimizer._project_ranges(work_x, x_ranges, {})
+    np.testing.assert_allclose(work_x[1:4, 0], [1.0, 2.0, 1.0])
+
+    # Full solve keeps a wide span inside the corridor (no blow-up).
+    opt = ConstraintOptimizer()
+    traj = np.array(
+        [[0.0, 0.0], [1.0, 1.0], [2.0, 5.0], [3.0, 1.0], [4.0, 0.0], [5.0, 0.0]],
+        dtype=float,
+    )
+    con = _empty_constraints(y_bounds_range=[(1, 3, 0, 200)])
+    solved, info = opt.solve(traj, con)
+    assert info["status"] == "optimal", f"infeasible Y width failed: {info}"
+    assert np.all((solved[1:4, 1] >= -1e-9) & (solved[1:4, 1] <= 2.0 + 1e-9))
+    print("  [PASS] infeasible-width range clamps each point")
+
+
 def test_optimizer_one_sided_not_moving_box():
     """D3: one-sided half-spaces must not be treated as moving boxes."""
     one_sided = [(t, -1000000, -300) for t in (1, 2, 3)]
@@ -480,6 +605,9 @@ if __name__ == "__main__":
     test_optimizer_y_range_corridor()
     test_optimizer_disjoint_intersection_collapses()
     test_optimizer_wide_range_clamps_points()
+    test_optimizer_one_sided_ranges_stay_near_original()
+    test_optimizer_bounded_range_projects_to_nearest_edge()
+    test_optimizer_infeasible_width_range_clamps_points()
     test_optimizer_one_sided_not_moving_box()
     test_qp_filter_boxes_keeps_ranges()
     test_qp_bounds_invalid()

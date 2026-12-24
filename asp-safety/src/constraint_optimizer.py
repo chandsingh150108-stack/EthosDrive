@@ -439,7 +439,10 @@ class ConstraintOptimizer:
                 lo_shift = max(lo - work[tt, 1] for tt in span)
                 hi_shift = min(hi - work[tt, 1] for tt in span)
                 if lo_shift <= hi_shift:
-                    d = (lo_shift + hi_shift) * 0.5
+                    # Closest feasible constant shift to zero. One-sided
+                    # corridors use an open +/-1000000 cm edge; a midpoint
+                    # would move the span thousands of metres away.
+                    d = min(max(0.0, lo_shift), hi_shift)
                     for tt in span:
                         work[tt, 1] += d
                 else:
@@ -462,7 +465,7 @@ class ConstraintOptimizer:
                 lo_shift = max(lo - work[tt, 0] for tt in span)
                 hi_shift = min(hi - work[tt, 0] for tt in span)
                 if lo_shift <= hi_shift:
-                    d = (lo_shift + hi_shift) * 0.5
+                    d = min(max(0.0, lo_shift), hi_shift)
                     for tt in span:
                         work[tt, 0] += d
                 else:
