@@ -9,16 +9,31 @@ Clingo only supports integer arithmetic; no floats or sqrt.
 """
 
 import clingo
+import copy
 import hashlib
+import json
+import pickle
+import re
 import time
+from collections import OrderedDict
 import numpy as np
 from typing import List, Dict, Optional, Any, Tuple
 from pathlib import Path
 
 try:
+    import clingo.ast as clingo_ast
+except Exception:  # pragma: no cover - optional AST API fallback
+    clingo_ast = None
+
+try:
     from lane_index import LaneIndex
 except ImportError:
     from src.lane_index import LaneIndex
+
+try:
+    from rule_slicer import RuleSlicer
+except ImportError:
+    from src.rule_slicer import RuleSlicer
 
 # Scale factor for converting meters to integers for Clingo
 # 100 means centimeter precision
@@ -84,6 +99,116 @@ def _stable_hash(value: Any) -> str:
     return hashlib.sha1(repr(_stable_value(value)).encode()).hexdigest()
 
 
+class _Unfingerprintable(Exception):
+    """Raised when an input cannot be safely content-fingerprinted."""
+
+
+def _is_fingerprintable(value: Any) -> bool:
+    """Iterative allowlist check for JSON/numpy-like cache inputs.
+
+    Rejects custom objects and object-dtype arrays so pickling cannot
+    run arbitrary reducers or fingerprint unstable object state.
+    """
+    scalar = (str, bytes, int, float, bool, type(None))
+    stack = [value]
+    while stack:
+        x = stack.pop()
+        if isinstance(x, scalar):
+            continue
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if not isinstance(k, scalar):
+                    return False
+                stack.append(v)
+            continue
+        if isinstance(x, (list, tuple)):
+            stack.extend(x)
+            continue
+        if isinstance(x, np.ndarray):
+            if x.dtype.kind == "O":
+                return False
+            continue
+        if isinstance(x, np.generic):
+            if x.dtype.kind == "O":
+                return False
+            continue
+        return False
+    return True
+
+
+def _fast_content_key(value: Any) -> str:
+    """Fast safe content key for JSON/numpy inputs (raises on others).
+
+    Pickle protocol 5 serializes builtins and numpy arrays in C; hashing
+    the bytes detects in-place mutation of dicts, lists, and arrays.
+    """
+    if not _is_fingerprintable(value):
+        raise _Unfingerprintable(type(value).__name__)
+    try:
+        payload = pickle.dumps(value, protocol=5)
+    except Exception as exc:  # pragma: no cover - defensive fallback
+        raise _Unfingerprintable(str(exc))
+    return hashlib.sha1(payload).hexdigest()
+
+
+def _content_key(value: Any) -> str:
+    """Content key with fallback for non-JSON values (map/agent caches)."""
+    try:
+        return _fast_content_key(value)
+    except _Unfingerprintable:
+        return _stable_hash(value)
+
+
+# S39: fast effective-fact signature extraction.  Generated facts are
+# single-line ground facts whose arguments are integers or simple
+# lowercase symbolic constants; only unusual tokens (e.g. a CARLA lane
+# id containing '-') need Clingo's grounder to decide whether the fact
+# survives.  Such lines are grounded in a tiny fallback Control.
+_FACT_LINE_RE = re.compile(
+    r"^\s*([a-z_][A-Za-z0-9_']*)\s*(?:\((.*)\))?\s*\.\s*$"
+)
+_SAFE_INT_RE = re.compile(r"^-?(0|[1-9][0-9]*)$")
+_SAFE_IDENT_RE = re.compile(r"^[a-z][A-Za-z0-9_']*$")
+_CLINGO_KEYWORDS = frozenset({"not"})
+
+
+def _safe_fact_line_sig(line: str) -> Optional[str]:
+    m = _FACT_LINE_RE.match(line)
+    if not m:
+        return None
+    name = m.group(1)
+    argstr = m.group(2)
+    if argstr is None or not argstr.strip():
+        args = []
+    else:
+        args = [a.strip() for a in argstr.split(",")]
+    for arg in args:
+        if not arg:
+            return None
+        if _SAFE_INT_RE.match(arg):
+            continue
+        if _SAFE_IDENT_RE.match(arg) and arg not in _CLINGO_KEYWORDS:
+            continue
+        return None
+    return f"{name}/{len(args)}"
+
+
+def _clingo_fact_sigs(text: str) -> set:
+    ctrl = clingo.Control(["--warn=none"])
+    ctrl.add("base", [], text)
+    ctrl.ground([("base", [])])
+    atoms = []
+    ctrl.solve(on_model=lambda m: atoms.extend(m.symbols(atoms=True)))
+    out = set()
+    for atom in atoms:
+        if atom.type == clingo.SymbolType.Function:
+            out.add(f"{atom.name}/{len(atom.arguments)}")
+    return out
+
+
+_INTERNAL_RESULT_TYPES = frozenset({"ttc", "threat", "comfort", "future", "any"})
+
+
 # Canonical timestep between consecutive trajectory waypoints, seconds
 # (P-1). Every ASP speed/gap threshold below is derived for STEP_DT=1.0:
 #   50 km/h cap     = 13.8889 m/s -> 1389 cm/step, squared = 1929321
@@ -119,6 +244,8 @@ class TrajectoryChecker:
         interstep_check: bool = False,
         interstep_threshold_m: float = 2.0,
         interstep_samples: int = 12,
+        result_cache_enabled: bool = True,
+        result_cache_entries: int = 128,
     ):
         """Initialize the checker.
 
@@ -144,6 +271,10 @@ class TrajectoryChecker:
             fact_cache_entries: LRU capacity for invariant contexts.
             lane_change_abort_enabled: S36 Phase 2: emit the ASP flag
                 that enables the origin-lane abort corridor.
+            result_cache_enabled: S39: cross-call exact-result LRU
+                cache (disabled automatically when profile=True or
+                when inputs cannot be safely fingerprinted).
+            result_cache_entries: LRU capacity for exact results.
 
         Raises:
             FileNotFoundError: If rules_dir doesn't exist
@@ -160,10 +291,13 @@ class TrajectoryChecker:
         self.interstep_check = bool(interstep_check)
         self.interstep_threshold_m = max(0.0, float(interstep_threshold_m))
         self.interstep_samples = max(2, int(interstep_samples))
+        self.result_cache_enabled = bool(result_cache_enabled)
+        self.result_cache_entries = max(1, int(result_cache_entries))
         self._invariant_cache: Dict[str, str] = {}
         self._invariant_order: List[str] = []
         self._last_culled_agents: List[np.ndarray] = []
         self.last_fact_cache_hit = False
+        self._result_cache: "OrderedDict[Any, Any]" = OrderedDict()
 
         if not self.rules_dir.exists():
             raise FileNotFoundError(f"Rules directory not found: {rules_dir}")
@@ -190,6 +324,22 @@ class TrajectoryChecker:
         # S34 Phase 1: one content-keyed LaneIndex per map content.
         self._lane_index_key: Optional[str] = None
         self._lane_index: Optional[LaneIndex] = None
+
+        # S39: runtime predicate slicing + cached Clingo ASTs.
+        self._rule_slicer = None
+        self._rule_slicer_source = None
+        self._slice_cache: "OrderedDict[frozenset, Any]" = OrderedDict()
+        self._slice_cache_entries = 64
+        self._ast_cache: "OrderedDict[str, Any]" = OrderedDict()
+        self._ast_cache_entries = 32
+        self._chunk_sig_cache: "OrderedDict[str, frozenset]" = OrderedDict()
+        self._chunk_sig_cache_entries = 512
+        self._rules_sig_obj = None
+        self._rules_sig: Optional[str] = None
+        # Build/attach cached catalog dependency metadata eagerly: the
+        # parse is static per rules blob and is shared process-wide by
+        # RuleSlicer, so check() does not pay a first-call parse penalty.
+        self._get_rule_slicer()
 
     def _build_blob(self, exclude=frozenset()) -> Optional[str]:
         """Concatenate the catalog into one program string.
@@ -264,21 +414,111 @@ class TrajectoryChecker:
             self._blob_cache[exclusions] = self._build_blob(exclude=exclusions)
         return self._blob_cache[exclusions]
 
-    def lane_index_for(self, map_data: Optional[Dict]) -> Optional[LaneIndex]:
+    def lane_index_for(
+        self, map_data: Optional[Dict], key: Optional[str] = None
+    ) -> Optional[LaneIndex]:
         """Return the content-keyed LaneIndex for this map (S34)."""
         if not map_data:
             return None
-        key = LaneIndex.content_key(map_data)
+        if key is None:
+            key = LaneIndex.content_key(map_data)
         if key != self._lane_index_key:
             self._lane_index = LaneIndex(map_data)
             self._lane_index_key = key
         return self._lane_index
+
+    # ------------------------------------------------------------------
+    # S39: cached AST rule loading, runtime slicing, fast content keys
+    # ------------------------------------------------------------------
+    def _rules_signature(self) -> str:
+        blob = self._program_blob
+        if blob is self._rules_sig_obj and self._rules_sig is not None:
+            return self._rules_sig
+        if blob is None:
+            sig = "none"
+        else:
+            sig = hashlib.sha1(blob.encode()).hexdigest()
+        self._rules_sig_obj = blob
+        self._rules_sig = sig
+        return sig
+
+    def _get_rule_slicer(self):
+        blob = self._program_blob
+        if blob is None:
+            return None
+        if self._rule_slicer is not None and self._rule_slicer_source is blob:
+            return self._rule_slicer
+        try:
+            slicer = RuleSlicer(blob)
+        except Exception:
+            slicer = None
+        self._rule_slicer = (
+            slicer if (slicer is not None and slicer.supported) else None
+        )
+        self._rule_slicer_source = blob
+        self._slice_cache.clear()
+        return self._rule_slicer
+
+    def _sliced_blob_for(self, emitted_sigs, exclusions: frozenset):
+        slicer = self._get_rule_slicer()
+        if slicer is None:
+            return self._blob_for(exclusions), None
+        key = frozenset(emitted_sigs)
+        cached = self._slice_cache.get(key)
+        if cached is not None:
+            self._slice_cache.move_to_end(key)
+            return cached
+        result = slicer.slice_with_used(key)
+        if result is None:
+            entry = (self._blob_for(exclusions), None)
+        else:
+            entry = result
+        self._slice_cache[key] = entry
+        while len(self._slice_cache) > self._slice_cache_entries:
+            self._slice_cache.popitem(last=False)
+        return entry
+
+    def _ast_nodes_for(self, blob: str):
+        if clingo_ast is None or not blob:
+            return None
+        digest = hashlib.sha1(blob.encode()).hexdigest()
+        cached = self._ast_cache.get(digest)
+        if cached is not None:
+            self._ast_cache.move_to_end(digest)
+            return cached
+        try:
+            nodes = []
+            clingo_ast.parse_string(blob, lambda n: nodes.append(n))
+        except Exception:
+            return None
+        self._ast_cache[digest] = nodes
+        while len(self._ast_cache) > self._ast_cache_entries:
+            self._ast_cache.popitem(last=False)
+        return nodes
+
+    def _new_control_with_rules(self, blob: Optional[str]):
+        ctrl = clingo.Control(["--warn=none"])
+        if blob is None:
+            self._load_rules_to(ctrl, None)
+            return ctrl
+        nodes = self._ast_nodes_for(blob)
+        if nodes is not None:
+            try:
+                with clingo_ast.ProgramBuilder(ctrl) as builder:
+                    for node in nodes:
+                        builder.add(node)
+                return ctrl
+            except Exception:
+                ctrl = clingo.Control(["--warn=none"])
+        ctrl.add("base", [], blob)
+        return ctrl
 
     def _load_rules_to(self, ctrl, blob: Optional[str] = None):
         """Load ASP rules into a given Control instance.
 
         `blob` is the context-selected catalog (S32); None falls back
         to the full pre-concatenated blob or per-file loading.
+        Uses the cached parsed AST when the Clingo AST API is available.
 
         Raises:
             RuntimeError: If no .lp files found
@@ -286,6 +526,15 @@ class TrajectoryChecker:
         if blob is None:
             blob = self._program_blob
         if blob is not None:
+            nodes = self._ast_nodes_for(blob)
+            if nodes is not None:
+                try:
+                    with clingo_ast.ProgramBuilder(ctrl) as builder:
+                        for node in nodes:
+                            builder.add(node)
+                    return
+                except Exception:
+                    pass
             ctrl.add("base", [], blob)
             return
 
@@ -297,6 +546,106 @@ class TrajectoryChecker:
         for rule_file in lp_files:
             with open(rule_file, "r") as f:
                 ctrl.add("base", [], f.read())
+
+    def _effective_sigs_for_text(self, text: str) -> set:
+        safe_sigs = set()
+        suspicious = []
+        for line in text.splitlines():
+            if not line.strip():
+                continue
+            sig = _safe_fact_line_sig(line)
+            if sig is not None:
+                safe_sigs.add(sig)
+            else:
+                suspicious.append(line)
+        if suspicious:
+            safe_sigs.update(_clingo_fact_sigs("\n".join(suspicious)))
+        return safe_sigs
+
+    def _effective_sigs_for_chunks(self, chunks: List[str]) -> set:
+        sigs = set()
+        for chunk in chunks:
+            if not chunk or not chunk.strip():
+                continue
+            cached = self._chunk_sig_cache.get(chunk)
+            if cached is not None:
+                self._chunk_sig_cache.move_to_end(chunk)
+                sigs.update(cached)
+                continue
+            chunk_sigs = frozenset(self._effective_sigs_for_text(chunk))
+            self._chunk_sig_cache[chunk] = chunk_sigs
+            while len(self._chunk_sig_cache) > self._chunk_sig_cache_entries:
+                self._chunk_sig_cache.popitem(last=False)
+            sigs.update(chunk_sigs)
+        return sigs
+
+    def _make_result_cache_key(
+        self,
+        trajectory,
+        other_vehicles,
+        map_key: Optional[str],
+        traffic_lights,
+        zones,
+        pedestrians,
+        weather,
+        ego_intent,
+        extras,
+        exclusions: frozenset,
+    ) -> Optional[Any]:
+        try:
+            traj_key = _fast_content_key(trajectory)
+            agents_key = _fast_content_key(other_vehicles)
+            ctx_key = _fast_content_key(
+                (traffic_lights, zones, pedestrians, weather, ego_intent, extras)
+            )
+        except _Unfingerprintable:
+            return None
+        config = (
+            self.max_agent_range_m,
+            self.lane_change_abort_enabled,
+            self.interstep_check,
+            self.interstep_threshold_m,
+            self.interstep_samples,
+            self.timeout_s,
+            self.fact_cache_enabled,
+            self._rules_signature(),
+            tuple(sorted(str(x) for x in exclusions)),
+        )
+        payload = json.dumps(
+            [traj_key, agents_key, map_key, ctx_key, config],
+            separators=(",", ":"),
+            ensure_ascii=True,
+        )
+        return hashlib.sha1(payload.encode()).hexdigest()
+
+    def _result_cache_put(self, key, canonical) -> None:
+        self._result_cache[key] = canonical
+        self._result_cache.move_to_end(key)
+        while len(self._result_cache) > self.result_cache_entries:
+            self._result_cache.popitem(last=False)
+
+    def _result_from_canonical(
+        self,
+        canonical,
+        include_internal: bool,
+        include_constraints: bool,
+    ):
+        is_safe, violations, constraints = canonical
+        if include_internal:
+            out_violations = copy.deepcopy(violations)
+        else:
+            out_violations = [
+                copy.deepcopy(v)
+                for v in violations
+                if v.get("type", "violation") not in _INTERNAL_RESULT_TYPES
+            ]
+        if include_constraints:
+            return (
+                bool(is_safe),
+                out_violations,
+                self._group_constraints(copy.deepcopy(constraints)),
+            )
+        return bool(is_safe), out_violations
 
     def check(
         self,
@@ -368,12 +717,24 @@ class TrajectoryChecker:
         # tracked agents outside the cull radius (default 150 m at T=0)
         # so High-impact rules never ground the full VxT product for
         # distant agents. Malformed/empty entries are skipped.
+        original_other_vehicles = other_vehicles
         if other_vehicles:
             other_vehicles = self._cull_agents(trajectory, other_vehicles)
         self._last_culled_agents = list(other_vehicles or [])
 
-        # Create a fresh Control instance for each check; fact builders
-        # write into a batcher flushed once before grounding (P-8).
+        # S39: fast content keys (fallback to _stable_hash for
+        # non-JSON values). The map key is computed once per check and
+        # reused for map facts, agent lane facts, LaneIndex and the
+        # cross-call result cache.
+        map_key: Optional[str] = None
+        map_key_strict = True
+        if map_data:
+            try:
+                map_key = _fast_content_key(map_data)
+            except _Unfingerprintable:
+                map_key = _stable_hash(map_data)
+                map_key_strict = False
+
         # S32: drop provably-vacuous rule families for this context and
         # load the matching cached catalog blob (full blob when extras
         # is present or a family has any context that can make it fire).
@@ -386,14 +747,39 @@ class TrajectoryChecker:
             ego_intent,
             extras,
         )
+
+        # S39: cross-call exact result cache. Disabled under profile=True
+        # and when any input cannot be safely fingerprinted. A cached
+        # canonical superset (internal+constraints) serves every flag
+        # combination by exact filtering.
+        cache_active = self.result_cache_enabled and not self.profile
+        cache_key = None
+        if cache_active and map_key_strict:
+            cache_key = self._make_result_cache_key(
+                trajectory,
+                original_other_vehicles,
+                map_key,
+                traffic_lights,
+                zones,
+                pedestrians,
+                weather,
+                ego_intent,
+                extras,
+                exclusions,
+            )
+            if cache_key is not None:
+                cached = self._result_cache.get(cache_key)
+                if cached is not None:
+                    self._result_cache.move_to_end(cache_key)
+                    self.last_fact_cache_hit = bool(self.fact_cache_enabled)
+                    return self._result_from_canonical(
+                        cached, include_internal, include_constraints
+                    )
+        cache_active = cache_active and cache_key is not None
+
         profile: Dict[str, float] = {}
         t_mark = time.perf_counter() if self.profile else 0.0
-        ctrl = clingo.Control(["--warn=none"])
-        self._load_rules_to(ctrl, self._blob_for(exclusions))
-        if self.profile:
-            profile["parse_load"] = (time.perf_counter() - t_mark) * 1000.0
-            t_mark = time.perf_counter()
-        facts = _FactBatcher(ctrl, count_facts=self.profile)
+        facts = _FactCollector()
         self._build_context_facts(
             facts,
             trajectory,
@@ -405,19 +791,53 @@ class TrajectoryChecker:
             weather,
             ego_intent,
             extras,
+            map_key=map_key,
         )
-        facts.flush()
+        fact_text = "\n".join(facts.lines)
         if self.profile:
-            profile["build_facts"] = (time.perf_counter() - t_mark) * 1000.0
-            profile["n_facts"] = int(facts.count)
+            build_seconds = time.perf_counter() - t_mark
+            profile["n_facts"] = sum(
+                1 for line in fact_text.splitlines() if line.strip()
+            )
+            t_rule = time.perf_counter()
+        else:
+            build_seconds = 0.0
+            t_rule = 0.0
+
+        # S39: predicate-level runtime slicing (bypassed whenever extras
+        # injects raw ASP). Effective emitted signatures come from the
+        # facts Clingo will actually keep (e.g. hyphenated CARLA lane ids
+        # are discarded by the grounder and must not make their
+        # predicates appear nonempty).
+        if extras:
+            blob = self._blob_for(exclusions)
+        else:
+            emitted_sigs = self._effective_sigs_for_chunks(facts.lines)
+            blob, _used_sigs = self._sliced_blob_for(emitted_sigs, exclusions)
+        ctrl = self._new_control_with_rules(blob)
+        if self.profile:
+            profile["parse_load"] = (time.perf_counter() - t_rule) * 1000.0
+            t_add = time.perf_counter()
+        if fact_text:
+            ctrl.add("base", [], fact_text)
+        if self.profile:
+            profile["build_facts"] = (
+                (build_seconds + (time.perf_counter() - t_add)) * 1000.0
+            )
             t_mark = time.perf_counter()
         ctrl.ground([("base", [])])
         if self.profile:
             profile["ground"] = (time.perf_counter() - t_mark) * 1000.0
             t_mark = time.perf_counter()
 
+        # When the result cache is active, solve the canonical superset
+        # (internal atoms + constraints) once and filter exactly; this
+        # lets a plain call serve the corrector's include_constraints
+        # re-check on the same inputs.
+        solve_internal = True if cache_active else include_internal
+        solve_constraints = True if cache_active else include_constraints
         violations, constraints, solve_stats = self._solve(
-            ctrl, include_internal, include_constraints, profile=bool(profile)
+            ctrl, solve_internal, solve_constraints, profile=bool(profile)
         )
         self._add_interstep_findings(
             violations,
@@ -442,13 +862,27 @@ class TrajectoryChecker:
             for v in violations
             if v.get("type", "violation") in ("violation", "hazard", "insufficient")
         ]
+        is_safe = len(hard) == 0
+        if cache_active:
+            canonical = (
+                bool(is_safe),
+                copy.deepcopy(violations),
+                copy.deepcopy(constraints),
+            )
+            if not any(
+                v.get("rule") == SOLVER_TIMEOUT_RULE for v in violations
+            ):
+                self._result_cache_put(cache_key, canonical)
+            return self._result_from_canonical(
+                canonical, include_internal, include_constraints
+            )
         if include_constraints:
             return (
-                len(hard) == 0,
+                is_safe,
                 violations,
                 TrajectoryChecker._group_constraints(constraints),
             )
-        return len(hard) == 0, violations
+        return is_safe, violations
 
     def _validate_trajectory(self, trajectory: np.ndarray) -> None:
         """Validate the (T, 2) trajectory contract (2 <= T <= 6)."""
@@ -533,6 +967,7 @@ class TrajectoryChecker:
         pedestrians: Optional[List[Dict]],
         weather: Optional[Dict],
         ego_intent: Optional[Dict],
+        map_key: Optional[str] = None,
     ) -> str:
         """Build/reuse the context facts that do not depend on ego (S36).
 
@@ -542,13 +977,16 @@ class TrajectoryChecker:
         may name ego facts and is re-emitted in the delta layer.
         """
         map_text = ""
+        effective_map_key = map_key
         if map_data:
-            map_text = self._map_facts_text(map_data)
+            if effective_map_key is None:
+                effective_map_key = _content_key(map_data)
+            map_text = self._map_facts_text(map_data, key=effective_map_key)
         # Reuse the D7 content keys for the expensive map/agent hashes;
         # only the small context payload is hashed here.
-        key = _stable_hash(
+        key = _content_key(
             (
-                self._map_facts_key,
+                effective_map_key,
                 traffic_lights,
                 zones,
                 pedestrians,
@@ -598,6 +1036,7 @@ class TrajectoryChecker:
         map_data: Optional[Dict],
         ego_intent: Optional[Dict],
         extras: Optional[Dict],
+        map_key: Optional[str] = None,
     ) -> None:
         """Emit the facts that change with the ego plan (S36)."""
         if other_vehicles:
@@ -605,7 +1044,7 @@ class TrajectoryChecker:
                 self._add_trajectory_to(facts, f"vehicle_{i}", veh)
         if map_data and map_data.get("lanes") and other_vehicles:
             agent_text = self._agent_lane_facts_text(
-                other_vehicles, map_data
+                other_vehicles, map_data, map_key=map_key
             )
             if agent_text:
                 facts.add("base", [], agent_text)
@@ -629,7 +1068,7 @@ class TrajectoryChecker:
         )
         if map_data and map_data.get("lanes"):
             self._add_lane_membership_to(
-                facts, {"ego": trajectory}, map_data
+                facts, {"ego": trajectory}, map_data, map_key=map_key
             )
         if extras:
             self._add_extras_to(facts, extras)
@@ -650,6 +1089,7 @@ class TrajectoryChecker:
         weather: Optional[Dict],
         ego_intent: Optional[Dict],
         extras: Optional[Dict],
+        map_key: Optional[str] = None,
     ) -> None:
         """Emit ego, agent, map and context facts into the batcher.
 
@@ -666,6 +1106,7 @@ class TrajectoryChecker:
                 pedestrians,
                 weather,
                 ego_intent,
+                map_key=map_key,
             )
             if invariant:
                 facts.add("base", [], invariant)
@@ -676,6 +1117,7 @@ class TrajectoryChecker:
                 map_data,
                 ego_intent,
                 extras,
+                map_key=map_key,
             )
             return
         self._add_trajectory_to(facts, "ego", trajectory)
@@ -706,15 +1148,19 @@ class TrajectoryChecker:
 
         # Map facts (D7 content-keyed cache) and lane membership.
         if map_data:
-            map_text = self._map_facts_text(map_data)
+            map_text = self._map_facts_text(map_data, key=map_key)
             if map_text:
                 facts.add("base", [], map_text)
         if map_data and map_data.get("lanes"):
             if other_vehicles:
-                agent_text = self._agent_lane_facts_text(other_vehicles, map_data)
+                agent_text = self._agent_lane_facts_text(
+                    other_vehicles, map_data, map_key=map_key
+                )
                 if agent_text:
                     facts.add("base", [], agent_text)
-            self._add_lane_membership_to(facts, {"ego": trajectory}, map_data)
+            self._add_lane_membership_to(
+                facts, {"ego": trajectory}, map_data, map_key=map_key
+            )
 
         # Context inputs, in the historical order.
         if traffic_lights:
@@ -1061,9 +1507,12 @@ class TrajectoryChecker:
             ctrl.add("base", [], f"pos({vehicle_id}, {t}, {x_scaled}, {y_scaled}).")
         ctrl.add("base", [], f"vehicle({vehicle_id}).")
 
-    def _map_facts_text(self, map_data: Dict) -> str:
+    def _map_facts_text(
+        self, map_data: Dict, key: Optional[str] = None
+    ) -> str:
         """Return cached map fact strings (D7; content-keyed)."""
-        key = _stable_hash(map_data)
+        if key is None:
+            key = _content_key(map_data)
         if key != self._map_facts_key:
             collector = _FactCollector()
             self._add_map_data_to(collector, map_data)
@@ -1072,7 +1521,10 @@ class TrajectoryChecker:
         return self._map_facts_cache_text
 
     def _agent_lane_facts_text(
-        self, other_vehicles: List[np.ndarray], map_data: Dict
+        self,
+        other_vehicles: List[np.ndarray],
+        map_data: Dict,
+        map_key: Optional[str] = None,
     ) -> str:
         """Return cached background-agent lane facts (D7).
 
@@ -1080,11 +1532,15 @@ class TrajectoryChecker:
         key covers both map content and agent trajectories, so culling
         or input changes invalidate it without relying on object ids.
         """
-        key = _stable_hash((map_data, other_vehicles))
+        key = _content_key(
+            (map_key if map_key is not None else map_data, other_vehicles)
+        )
         if key != self._agent_lane_key:
             collector = _FactCollector()
             vehtraj = {f"vehicle_{i}": veh for i, veh in enumerate(other_vehicles)}
-            self._add_lane_membership_to(collector, vehtraj, map_data)
+            self._add_lane_membership_to(
+                collector, vehtraj, map_data, map_key=map_key
+            )
             self._agent_lane_key = key
             self._agent_lane_cache_text = "\n".join(collector.lines)
         return self._agent_lane_cache_text
@@ -1841,7 +2297,11 @@ class TrajectoryChecker:
             ctrl.add("base", [], f"merge_gap_sequence(ego, {vid}, {order}).")
 
     def _add_lane_membership_to(
-        self, ctrl, trajectories: Dict[str, np.ndarray], map_data: Dict
+        self,
+        ctrl,
+        trajectories: Dict[str, np.ndarray],
+        map_data: Dict,
+        map_key: Optional[str] = None,
     ):
         """Emit in_lane_fact/3 via the vectorized LaneIndex (S34).
 
@@ -1849,7 +2309,7 @@ class TrajectoryChecker:
         `_add_lane_membership_loop` (the parity oracle); this path has
         identical membership semantics.
         """
-        index = self.lane_index_for(map_data)
+        index = self.lane_index_for(map_data, key=map_key)
         if index is None or index.n_segments == 0:
             return
         for vid, traj in trajectories.items():

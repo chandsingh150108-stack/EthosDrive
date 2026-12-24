@@ -66,6 +66,24 @@ class LaneIndex:
         self.half = np.asarray(half, dtype=np.float64)
         self.width = np.asarray(width, dtype=np.float64)
         self.lane_ids = lane_ids
+        # Precompute segment geometry once (S39): in_lane_facts and the
+        # nearest-centerline queries are called per trajectory, so doing
+        # these vector operations in __init__ avoids repeating them while
+        # keeping the exact same floating-point expressions and order.
+        self._dx = self.x2 - self.x1
+        self._dy = self.y2 - self.y1
+        self._seg_len2 = self._dx * self._dx + self._dy * self._dy
+        self._safe = self._seg_len2 > 1e-12
+        self._seg_len = np.sqrt(np.where(self._safe, self._seg_len2, 0.0))
+        self._inv_denom = np.where(self._safe, self._seg_len2, 1.0)
+        self._width_sq = self.width * self.width
+        lane_positions: Dict[str, List[int]] = {}
+        for pos, lid in enumerate(self.lane_ids):
+            lane_positions.setdefault(lid, []).append(pos)
+        self._lane_positions: List[Tuple[str, np.ndarray]] = [
+            (lid, np.asarray(positions, dtype=np.intp))
+            for lid, positions in lane_positions.items()
+        ]
         self.polylines: Dict[str, np.ndarray] = self._build_polylines(
             lanes, widths
         )
@@ -215,34 +233,30 @@ class LaneIndex:
             return []
         px = pts[:, 0][:, None]
         py = pts[:, 1][:, None]
-        dx = self.x2 - self.x1
-        dy = self.y2 - self.y1
-        seg_len2 = dx * dx + dy * dy
-        safe = seg_len2 > 1e-12
+        dx = self._dx
+        dy = self._dy
+        safe = self._safe
+        seg_len = self._seg_len
         with np.errstate(invalid="ignore", divide="ignore"):
             s_raw = np.where(
                 safe,
                 ((px - self.x1) * dx + (py - self.y1) * dy)
-                / np.where(safe, seg_len2, 1.0),
+                / self._inv_denom,
                 0.0,
             )
         fx = np.where(safe, self.x1 + s_raw * dx, self.x1)
         fy = np.where(safe, self.y1 + s_raw * dy, self.y1)
         perp = np.hypot(px - fx, py - fy)
-        seg_len = np.sqrt(np.where(safe, seg_len2, 0.0))
         beyond = np.where(s_raw > 1.0, s_raw - 1.0, 0.0)
         beyond = np.where(s_raw < 0.0, -s_raw, beyond)
         e = beyond * seg_len
         inside = (s_raw >= 0.0) & (s_raw <= 1.0)
-        end_ok = e * (e + seg_len) <= (self.width * self.width)[None, :]
+        end_ok = e * (e + seg_len) <= self._width_sq[None, :]
         finite = np.isfinite(px) & np.isfinite(py)
         emit = (perp <= self.half[None, :]) & (inside | end_ok) & finite
 
-        lane_positions: Dict[str, List[int]] = {}
-        for pos, lid in enumerate(self.lane_ids):
-            lane_positions.setdefault(lid, []).append(pos)
         facts: List[str] = []
-        for lid, positions in lane_positions.items():
+        for lid, positions in self._lane_positions:
             hit = emit[:, positions].any(axis=1)
             for t in np.flatnonzero(hit):
                 facts.append(f"in_lane_fact({vehicle_id}, {int(t)}, {lid}).")
@@ -269,15 +283,15 @@ class LaneIndex:
             return None
         if not (np.isfinite(px) and np.isfinite(py)):
             return None
-        dx = self.x2 - self.x1
-        dy = self.y2 - self.y1
-        seg_len2 = dx * dx + dy * dy
-        safe = seg_len2 > 1e-12
+        dx = self._dx
+        dy = self._dy
+        seg_len2 = self._seg_len2
+        safe = self._safe
         with np.errstate(invalid="ignore", divide="ignore"):
             s = np.where(
                 safe,
                 ((px - self.x1) * dx + (py - self.y1) * dy)
-                / np.where(safe, seg_len2, 1.0),
+                / self._inv_denom,
                 0.0,
             )
         s = np.clip(s, 0.0, 1.0)
