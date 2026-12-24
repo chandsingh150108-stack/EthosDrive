@@ -39,7 +39,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, asdict
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 import numpy as np
 
@@ -68,6 +68,9 @@ from data_loader import estimate_ego_status  # noqa: E402
 from neural_planner import SparseDrivePlanner  # noqa: E402
 from checker import TrajectoryChecker  # noqa: E402
 from corrector import TrajectoryCorrector, CorrectorQP  # noqa: E402
+from micp import MICPRepairer  # noqa: E402
+from smt import SMTRepairer  # noqa: E402
+from stl import STLRepairer  # noqa: E402
 import correction_strategies as _cs  # noqa: E402
 
 # Longitudinal findings are rear-end gaps: the effective remedy is
@@ -96,11 +99,169 @@ NAV_CMDS = {
 }
 
 
+BASELINE_ENGINES = ("stl", "smt", "micp")
+
+
+class BaselineCorrectorAdapter:
+    """Adapt S38 STL/SMT/MICP repairers to the bridge ``correct()`` API."""
+
+    def __init__(self, name: str, repairer):
+        self.name = name
+        self.repairer = repairer
+        self.last_result: Optional[dict] = None
+
+    def correct(self, trajectory, **ctx):
+        points = np.asarray(trajectory, dtype=float)
+        agents = list(ctx.get("other_vehicles") or [])
+        map_data = ctx.get("map_data")
+        result = self.repairer.repair(
+            points, agents=agents, map_data=map_data
+        )
+        self.last_result = result
+        repaired = np.asarray(result["points"], dtype=float)
+        if repaired.shape != points.shape:
+            raise RuntimeError(
+                f"{self.name} returned shape {repaired.shape}, "
+                f"expected {points.shape}"
+            )
+        changed = not np.allclose(repaired, points, atol=1e-9)
+        applied = [{"rule": f"{self.name}_repair"}] if changed else []
+        return repaired, applied
+
+
+def _baseline_meta(result: Optional[dict]) -> Optional[dict]:
+    """JSON-safe scalar metadata from a baseline repair result."""
+    if not result:
+        return None
+    out = {}
+    for key, value in result.items():
+        if key == "points":
+            continue
+        if value is None or isinstance(value, (str, int, float, bool)):
+            out[key] = value
+    return out or None
+
+
+HOLD_V_TARGET_MAX = 1.0
+BRAKE_V_TARGET_MIN = 0.2
+PATH_EPS = 1e-6
+_SWEEP_PRESERVE_PREFIXES = ("traffic.", "spectator")
+_SWEEP_SPAWNABLE_PREFIXES = ("vehicle.", "walker.", "sensor.")
+
+
+def _snapshot_actor_ids(world) -> Set[int]:
+    """Capture existing world actor IDs before setup changes the world."""
+    try:
+        actors = list(world.get_actors())
+    except Exception:
+        return set()
+    return {a.id for a in actors if getattr(a, "id", None) is not None}
+
+
+def _sweep_world_actors(world, preexisting_ids) -> int:
+    """Destroy spawned/leaked actors, preserving map props and lights.
+
+    The old ``id < 1000`` cut-off missed spawned actors because actor
+    IDs overlap the map-actor range (map max ~23; initial runs use
+    24+). Sweep actors not present in the pre-setup snapshot, and also
+    any preexisting vehicle/walker/sensor (harness-spawnable families),
+    which can only be cross-run leaks even when their ID is < 1000.
+    Traffic lights/signs (``traffic.*``) and the spectator are kept.
+    """
+    preexisting = set(preexisting_ids or ())
+    try:
+        actors = list(world.get_actors())
+    except Exception:
+        return 0
+    destroyed = 0
+    for a in actors:
+        type_id = getattr(a, "type_id", "") or ""
+        if type_id.startswith(_SWEEP_PRESERVE_PREFIXES):
+            continue
+        aid = getattr(a, "id", None)
+        if aid in preexisting and not type_id.startswith(
+            _SWEEP_SPAWNABLE_PREFIXES
+        ):
+            continue
+        try:
+            a.destroy()
+            destroyed += 1
+        except Exception:
+            pass
+    return destroyed
+
+
+def _clear_collision_state(col_queue, col_seen) -> None:
+    """Discard setup-phase collision events and matching dedup state."""
+    try:
+        col_queue.clear()
+    except Exception:
+        pass
+    try:
+        col_seen.clear()
+    except Exception:
+        pass
+
+
+def _update_hold_state(
+    hold_ticks: int,
+    last_progress_pos: Optional[Tuple[float, float]],
+    v_target: float,
+    hold_threshold: float = HOLD_V_TARGET_MAX,
+) -> Tuple[int, Optional[Tuple[float, float]]]:
+    """Track hold episodes; clear the progress anchor on hold release."""
+    if v_target <= hold_threshold:
+        return hold_ticks + 1, last_progress_pos
+    if hold_ticks > 0:
+        return 0, None
+    return 0, last_progress_pos
+
+
+def _plan_path_target(
+    path,
+    pos,
+    lookahead: float,
+    eps: float = PATH_EPS,
+) -> Optional[np.ndarray]:
+    """Select a lookahead target on a world plan path.
+
+    Returns None for a degenerate/tail-held plan (zero total arc length,
+    fewer than two points, or a zero-length final segment). Callers then
+    hold steering at zero while the unchanged brake logic stops the car,
+    instead of extrapolating/steering toward a stale zero-length anchor.
+    """
+    pts = np.asarray(path, dtype=float)
+    p = np.asarray(pos, dtype=float)
+    if pts.ndim != 2 or pts.shape[0] < 2 or pts.shape[1] != 2:
+        return None
+    if p.shape != (2,):
+        return None
+    steps = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    if float(steps[-1]) <= eps:
+        return None
+    arc = np.concatenate([[0.0], np.cumsum(steps)])
+    if float(arc[-1]) <= eps:
+        return None
+    # Lookahead target: arc-length (lookahead) ahead of the nearest
+    # path point to the current ego position; fall back to path end.
+    diffs = np.linalg.norm(pts - p[None, :], axis=1)
+    i_near = int(np.argmin(diffs))
+    s_target = float(arc[i_near]) + float(lookahead)
+    j = int(np.searchsorted(arc, s_target))
+    target = pts[min(j, len(pts) - 1)]
+    gap = s_target - float(arc[-1])
+    if j >= len(pts) and gap > 0.0:
+        d0 = pts[-1] - pts[-2]
+        d0 = d0 / max(float(np.linalg.norm(d0)), eps)
+        target = pts[-1] + d0 * gap
+    return target
+
+
 @dataclass
 class BridgeConfig:
     scenario: str = "S1"
     seed: int = 1
-    engine: str = "off"  # off | heuristic | qp
+    engine: str = "off"  # off | heuristic | qp | stl | smt | micp
     plan_engine: str = "neural"  # neural | lane (analytic reference)
     # S34 Phase 4: planner nav-command head. Converter layout is
     # [1,0,0]=Right, [0,1,0]=Left, [0,0,1]=Straight. The default keeps
@@ -188,17 +349,12 @@ class CarlaBridge:
         # Defensive sweep: crashed/wall-capped runs and ad-hoc probes
         # can leak NPC vehicles, walkers, cameras and collision
         # sensors; any leftover sits on the shared spawn routes and
-        # poisons the next run (stalled/collided). Destroy everything
-        # except lights and the spectator before spawning the ego.
-        for a in self.world.get_actors():
-            if a.type_id.startswith(("traffic.", "spectator")):
-                continue
-            if a.id < 1000:  # map-built props/signs keep their ids
-                continue
-            try:
-                a.destroy()
-            except Exception:
-                pass
+        # poisons the next run (stalled/collided). Preserve map props
+        # from a pre-setup snapshot instead of an ``id < 1000`` cut-off
+        # (map IDs are ~0-23, spawned actors also start <1000); keep
+        # traffic lights and the spectator before spawning the ego.
+        preexisting_ids = _snapshot_actor_ids(self.world)
+        _sweep_world_actors(self.world, preexisting_ids)
 
         bp_lib = self.world.get_blueprint_library()
         from carla_scenarios import get_scenario
@@ -253,15 +409,14 @@ class CarlaBridge:
         print(f"[bridge] loading planner ({self.cfg.device})...")
         self.planner = SparseDrivePlanner(str(CKPT), device=self.cfg.device)
         self.checker = TrajectoryChecker(str(RULES))
-        self.correctors = {
-            "heuristic": TrajectoryCorrector(
-                self.checker, params={"lateral_shift_m": -2.0}, on_failure="brake"
-            ),
-            "qp": CorrectorQP(self.checker, on_failure="brake"),
-        }
+        self.correctors = self._build_correctors()
         self.planner.begin_sequence()
         actor_hook(self.world, self.ego, self)
         self.world.tick()
+        # Drop any collision events generated by setup ticks so they
+        # cannot be attributed to main-loop tick 1; clear the matching
+        # dedup set with the queue.
+        _clear_collision_state(self.col_queue, self.col_seen)
         loc = self.ego.get_location()
         self.prev_world_pos = np.array([loc.x, loc.y])
         self.wall0 = time.time()
@@ -270,6 +425,29 @@ class CarlaBridge:
             self._view_apply()
             print("[bridge] view: ego-follow enabled")
         print("[bridge] setup complete")
+
+    def _build_correctors(self):
+        """Construct the per-engine corrector dispatch table."""
+        return {
+            "heuristic": TrajectoryCorrector(
+                self.checker, params={"lateral_shift_m": -2.0}, on_failure="brake"
+            ),
+            "qp": CorrectorQP(
+                self.checker,
+                on_failure="brake",
+                heuristic_params={"lateral_shift_m": -2.0},
+                frenet_repair_enabled=False,
+            ),
+            "stl": BaselineCorrectorAdapter(
+                "stl", STLRepairer(max_iters=12, step_m=1.5)
+            ),
+            "smt": BaselineCorrectorAdapter(
+                "smt", SMTRepairer(timeout_ms=2000)
+            ),
+            "micp": BaselineCorrectorAdapter(
+                "micp", MICPRepairer(time_limit_s=3.0)
+            ),
+        }
 
     def teardown(self):
         if getattr(self, "scenario_obj", None) is not None:
@@ -540,16 +718,24 @@ class CarlaBridge:
         corrections_count = 0
         corrector_ms = 0.0
         executed = plan_1s
+        engine_meta = None
         if self.cfg.engine != "off":
             if is_safe_raw:
                 fix_flags.append("already_safe_corrector_skipped")
             else:
                 t0 = time.perf_counter()
+                adapter = self.correctors.get(self.cfg.engine)
                 try:
-                    executed, applied = self.correctors.get(
-                        self.cfg.engine, TrajectoryCorrector(self.checker)
+                    executed, applied = (
+                        adapter
+                        if adapter is not None
+                        else TrajectoryCorrector(self.checker)
                     ).correct(plan_1s, **ctx)
                     corrections_count = len(applied)
+                    if self.cfg.engine in BASELINE_ENGINES:
+                        engine_meta = _baseline_meta(
+                            getattr(adapter, "last_result", None)
+                        )
                 except Exception as e:
                     fix_flags.append("revert_to_plan")
                     self.give_ups += 1
@@ -621,6 +807,7 @@ class CarlaBridge:
                 "safe_vs_plan_l2": (
                     None if safe_delta is None else round(safe_delta, 3)
                 ),
+                "engine_meta": engine_meta,
             }
         )
 
@@ -758,59 +945,53 @@ class CarlaBridge:
         )
 
         path = np.asarray(self.last_plan_world, dtype=float)
-        # Lookahead target: point on the plan path at arc-length
-        # (lookahead) ahead of the NEAREST path point to the current
-        # ego position. Falls back to the path end.
-        diffs = np.linalg.norm(path - pos[None, :], axis=1)
-        i_near = int(np.argmin(diffs))
-        arc = np.concatenate(
-            [[0.0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
-        )
-        s0 = float(arc[i_near])
-        s_target = s0 + lookahead
-        j = int(np.searchsorted(arc, s_target))
-        target = path[min(j, len(path) - 1)]
-        end_arc = float(arc[-1])
-        gap = s_target - end_arc
-        if j >= len(path) and len(path) >= 2 and gap > 0:
-            d0 = path[-1] - path[-2]
-            d0 = d0 / max(np.linalg.norm(d0), 1e-6)
-            target = path[-1] + d0 * gap
-
-        # planner-ego convention: y_left = -y_carla; alpha signed so that
-        # alpha > 0 means the target lies to the planner-LEFT of heading.
-        h = np.array([fwd.x, -fwd.y])
-        d = target - pos
-        d = np.array([d[0], -d[1]])
-        norm_h = np.hypot(*h)
-        norm_d = np.hypot(*d)
-        if norm_h < 1e-6 or norm_d < 1e-6:
+        target = _plan_path_target(path, pos, lookahead)
+        if target is None:
+            # Degenerate/held plan (zero arc or zero final segment):
+            # hold steering neutral while the unchanged speed/brake
+            # logic stops the car; never chase a stale anchor.
             alpha = 0.0
+            steer = 0.0
+            dbg_target = pos
         else:
-            cosang = float(np.clip(np.dot(h, d) / (norm_h * norm_d), -1.0, 1.0))
-            cross = h[0] * d[1] - h[1] * d[0]
-            alpha = math.acos(cosang)
-            if cross < 0:
-                alpha = -alpha
+            # planner-ego convention: y_left = -y_carla; alpha signed
+            # so alpha > 0 means the target lies to the planner-LEFT
+            # of heading.
+            h = np.array([fwd.x, -fwd.y])
+            d = target - pos
+            d = np.array([d[0], -d[1]])
+            norm_h = np.hypot(*h)
+            norm_d = np.hypot(*d)
+            if norm_h < 1e-6 or norm_d < 1e-6:
+                alpha = 0.0
+            else:
+                cosang = float(
+                    np.clip(np.dot(h, d) / (norm_h * norm_d), -1.0, 1.0)
+                )
+                cross = h[0] * d[1] - h[1] * d[0]
+                alpha = math.acos(cosang)
+                if cross < 0:
+                    alpha = -alpha
 
-        steer_norm = float(
-            np.clip(
-                self.cfg.steer_gain
-                * self.cfg.wheelbase_m
-                * math.sin(alpha)
-                / max(lookahead, 0.5),
-                -1.0,
-                1.0,
+            steer_norm = float(
+                np.clip(
+                    self.cfg.steer_gain
+                    * self.cfg.wheelbase_m
+                    * math.sin(alpha)
+                    / max(lookahead, 0.5),
+                    -1.0,
+                    1.0,
+                )
             )
-        )
-        if abs(steer_norm) < self.cfg.steer_deadband:
-            steer_norm = 0.0
-        steer = float(np.clip(self.cfg.steer_sign * steer_norm, -1.0, 1.0))
+            if abs(steer_norm) < self.cfg.steer_deadband:
+                steer_norm = 0.0
+            steer = float(np.clip(self.cfg.steer_sign * steer_norm, -1.0, 1.0))
+            dbg_target = target
 
         v_target = float(np.clip(self.last_v_target, 0.0, self.cfg.v_target_cap_ms))
         throttle = 0.0
         brake = 0.0
-        if v_target >= 0.2:
+        if v_target >= BRAKE_V_TARGET_MIN:
             raw = float(
                 np.clip(
                     self.cfg.throttle_gain * (v_target - v_now) / max(v_target, 4.0),
@@ -831,10 +1012,9 @@ class CarlaBridge:
                 steer=steer, throttle=throttle, brake=brake, reverse=False
             )
         )
-        if v_target <= 1.0:
-            self.hold_ticks += 1
-        else:
-            self.hold_ticks = 0
+        self.hold_ticks, self.last_progress_pos = _update_hold_state(
+            self.hold_ticks, self.last_progress_pos, v_target
+        )
 
         if self.cfg.dbg_lines and self.dbg_count % 40 == 0:
             print(
@@ -842,7 +1022,7 @@ class CarlaBridge:
                 f"{loc.y:.1f}) alpha={math.degrees(alpha):+.0f}deg "
                 f"steer={steer:+.2f} thr={throttle:.2f} "
                 f"v={v_now:.2f}/{v_target:.1f} "
-                f"tgt=({target[0]:.1f},{target[1]:.1f})",
+                f"tgt=({dbg_target[0]:.1f},{dbg_target[1]:.1f})",
                 flush=True,
             )
         self.dbg_count += 1
