@@ -164,6 +164,13 @@ def test_manifest_selection_order_and_determinism(tmp_path):
     assert manifest["complete_scene_count_available"] == 2
     assert manifest["selected_scene_count"] == 2
     assert manifest["agent_rank"] == "risk"
+    assert manifest["window_policy"] == {
+        "sample_stride": 16,
+        "max_windows_per_scene": 2,
+        "rationale": hv.WINDOW_POLICY_RATIONALE,
+    }
+    assert "anchor 4" in manifest["window_policy"]["rationale"]
+    assert "overlap" in manifest["window_policy"]["rationale"]
     assert manifest["data_root"] == str(ds["data_root"].resolve())
     assert manifest["version"] == ds["version"]
     assert manifest["git_sha"] is not None
@@ -595,6 +602,11 @@ def test_stage_commands_profiles_and_path_guard(tmp_path):
     )
     assert payload["scene_indices"] == [0, 2]
     assert payload["scene_count"] == 2
+    assert payload["window_policy"] == {
+        "sample_stride": 16,
+        "max_windows_per_scene": 2,
+        "rationale": hv.WINDOW_POLICY_RATIONALE,
+    }
     names = {c["name"] for c in payload["commands"]}
     assert "preflight" in names
     assert "primary_warm_calibration" in names
@@ -626,6 +638,12 @@ def test_stage_commands_profiles_and_path_guard(tmp_path):
     assert extract_primary["argv"][
         extract_primary["argv"].index("--agent-rank") + 1
     ] == "risk"
+    assert extract_primary["argv"][
+        extract_primary["argv"].index("--stride") + 1
+    ] == "16"
+    assert extract_primary["argv"][
+        extract_primary["argv"].index("--max-windows-per-scene") + 1
+    ] == "2"
 
     migrate_ctx = next(
         c
@@ -682,6 +700,184 @@ def test_stage_commands_profiles_and_path_guard(tmp_path):
             "{}",
             repo_root=ROOT,
         )
+
+
+def test_window_policy_cli_defaults_and_overrides(tmp_path):
+    parser = hv.build_parser()
+    for argv in (
+        ["manifest"],
+        ["commands"],
+        ["run"],
+    ):
+        args = parser.parse_args(argv)
+        assert args.window_stride == 16
+        assert args.window_max_per_scene == 2
+
+    ds = _make_fake_dataset(tmp_path)
+    manifest_overridden = hv.build_heldout_manifest(
+        ds["data_root"],
+        version=ds["version"],
+        source_manifest=ds["source_manifest"],
+        window_stride=12,
+        window_max_per_scene=4,
+    )
+    assert manifest_overridden["window_policy"] == {
+        "sample_stride": 12,
+        "max_windows_per_scene": 4,
+        "rationale": hv.WINDOW_POLICY_RATIONALE,
+    }
+    with pytest.raises(ValueError):
+        hv.build_heldout_manifest(
+            ds["data_root"],
+            version=ds["version"],
+            source_manifest=ds["source_manifest"],
+            window_stride=0,
+        )
+    with pytest.raises(ValueError):
+        hv.build_heldout_manifest(
+            ds["data_root"],
+            version=ds["version"],
+            source_manifest=ds["source_manifest"],
+            window_max_per_scene=0,
+        )
+
+    # Manifest CLI override is recorded in the manifest window_policy.
+    manifest_out = tmp_path / "override_manifest.json"
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = hv.main(
+            [
+                "manifest",
+                "--data-root",
+                str(ds["data_root"]),
+                "--version",
+                ds["version"],
+                "--source-manifest",
+                str(ds["source_manifest"]),
+                "--out",
+                str(manifest_out),
+                "--window-stride",
+                "24",
+                "--window-max-per-scene",
+                "3",
+            ]
+        )
+    assert rc == 0
+    written = json.loads(manifest_out.read_text(encoding="utf-8"))
+    assert written["window_policy"]["sample_stride"] == 24
+    assert written["window_policy"]["max_windows_per_scene"] == 3
+
+    out_dir = tmp_path / "stage_out"
+    # build_stage_commands picks up manifest window_policy when not overridden.
+    from_manifest = hv.build_stage_commands(
+        manifest_out,
+        out_dir=out_dir,
+        python_executable="/tmp/env/python",
+        groups=["primary"],
+        repo_root=ROOT,
+    )
+    assert from_manifest["window_policy"]["sample_stride"] == 24
+    assert from_manifest["window_policy"]["max_windows_per_scene"] == 3
+    extract_manifest = next(
+        c for c in from_manifest["commands"]
+        if c["name"] == "primary_extract_windows"
+    )
+    assert extract_manifest["argv"][
+        extract_manifest["argv"].index("--stride") + 1
+    ] == "24"
+    assert extract_manifest["argv"][
+        extract_manifest["argv"].index("--max-windows-per-scene") + 1
+    ] == "3"
+
+    # Explicit build_stage_commands overrides take precedence.
+    explicit = hv.build_stage_commands(
+        manifest_out,
+        out_dir=out_dir,
+        python_executable="/tmp/env/python",
+        groups=["insertion"],
+        repo_root=ROOT,
+        window_stride=8,
+        window_max_per_scene=1,
+    )
+    assert explicit["window_policy"]["sample_stride"] == 8
+    assert explicit["window_policy"]["max_windows_per_scene"] == 1
+    extract_explicit = next(
+        c for c in explicit["commands"]
+        if c["name"] == "insertion_extract_windows"
+    )
+    assert extract_explicit["argv"][
+        extract_explicit["argv"].index("--stride") + 1
+    ] == "8"
+    assert extract_explicit["argv"][
+        extract_explicit["argv"].index("--max-windows-per-scene") + 1
+    ] == "1"
+
+    # Commands CLI overrides propagate to commands metadata and argv.
+    commands_out = tmp_path / "override_commands.json"
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = hv.main(
+            [
+                "commands",
+                "--manifest",
+                str(manifest_out),
+                "--out-dir",
+                str(out_dir),
+                "--python",
+                "/tmp/env/python",
+                "--groups",
+                "primary",
+                "--out",
+                str(commands_out),
+                "--window-stride",
+                "20",
+                "--window-max-per-scene",
+                "5",
+            ]
+        )
+    assert rc == 0
+    payload = json.loads(commands_out.read_text(encoding="utf-8"))
+    assert payload["window_policy"]["sample_stride"] == 20
+    assert payload["window_policy"]["max_windows_per_scene"] == 5
+    extract_cli = next(
+        c for c in payload["commands"]
+        if c["name"] == "primary_extract_windows"
+    )
+    assert extract_cli["argv"][extract_cli["argv"].index("--stride") + 1] == "20"
+    assert extract_cli["argv"][
+        extract_cli["argv"].index("--max-windows-per-scene") + 1
+    ] == "5"
+
+    # Run CLI dry-run accepts overrides without executing anything.
+    run_out = tmp_path / "dry_run_out"
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = hv.main(
+            [
+                "run",
+                "--manifest",
+                str(manifest_out),
+                "--out-dir",
+                str(run_out),
+                "--groups",
+                "primary",
+                "--dry-run",
+                "--window-stride",
+                "20",
+                "--window-max-per-scene",
+                "5",
+            ]
+        )
+    assert rc == 0
+    dry = json.loads(buf.getvalue())
+    assert dry["dry_run"] is True
+    extract_run = next(
+        c for c in dry["commands"]
+        if c["name"] == "primary_extract_windows"
+    )
+    assert extract_run["argv"][extract_run["argv"].index("--stride") + 1] == "20"
+    assert extract_run["argv"][
+        extract_run["argv"].index("--max-windows-per-scene") + 1
+    ] == "5"
+    assert not run_out.exists()
 
 
 if __name__ == "__main__":

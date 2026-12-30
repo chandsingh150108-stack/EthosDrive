@@ -97,6 +97,12 @@ REQUIRED_MAP_FILES = (
     + [f"maps/{png}" for png in DEFAULT_ROOT_MASK_PNGS]
 )
 AGENT_RANK_CHOICES = ("insertion", "risk")
+DEFAULT_WINDOW_STRIDE = 16
+DEFAULT_WINDOW_MAX_PER_SCENE = 2
+WINDOW_POLICY_RATIONALE = (
+    "anchor 4 then next >=16 keyframes later > 5-frame history so windows "
+    "don't overlap"
+)
 
 # Frozen mini artifact filename patterns.  These are never output targets.
 PROTECTED_MINI_BASENAME_GLOBS = (
@@ -325,6 +331,29 @@ def _source_complete_entries(source: dict) -> tuple[list[dict], dict]:
     )
 
 
+def build_window_policy(
+    window_stride: int = DEFAULT_WINDOW_STRIDE,
+    window_max_per_scene: int = DEFAULT_WINDOW_MAX_PER_SCENE,
+) -> dict:
+    """Validate and describe the predeclared non-overlapping window policy."""
+    try:
+        stride = int(window_stride)
+        max_windows = int(window_max_per_scene)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(
+            "window_stride and window_max_per_scene must be integers"
+        ) from exc
+    if stride < 1:
+        raise ValueError("window_stride must be >= 1")
+    if max_windows < 1:
+        raise ValueError("window_max_per_scene must be >= 1")
+    return {
+        "sample_stride": stride,
+        "max_windows_per_scene": max_windows,
+        "rationale": WINDOW_POLICY_RATIONALE,
+    }
+
+
 def _official_val_count(source: dict, complete_count: int) -> int:
     for container in (source.get("official_val"), source):
         if isinstance(container, dict):
@@ -346,6 +375,8 @@ def build_heldout_manifest(
     max_scenes: int | None = None,
     agent_rank: str = "risk",
     repo_root: Path = ROOT,
+    window_stride: int = DEFAULT_WINDOW_STRIDE,
+    window_max_per_scene: int = DEFAULT_WINDOW_MAX_PER_SCENE,
 ) -> dict:
     """Build deterministic held-out manifest from metadata + source manifest."""
     if agent_rank not in AGENT_RANK_CHOICES:
@@ -355,6 +386,7 @@ def build_heldout_manifest(
         )
     if max_scenes is not None and int(max_scenes) < 1:
         raise ValueError("max_scenes must be >= 1 when provided")
+    window_policy = build_window_policy(window_stride, window_max_per_scene)
     data_root_path = resolve_path(data_root, repo_root)
     source_path = resolve_path(source_manifest, repo_root)
     if not source_path.is_file():
@@ -441,6 +473,7 @@ def build_heldout_manifest(
         "selected_scene_count": len(selected),
         "max_scenes": None if max_scenes is None else int(max_scenes),
         "agent_rank": agent_rank,
+        "window_policy": window_policy,
         "selection_order": "scene_idx_ascending",
         "scenes": selected,
         "protected_mini_artifacts": protected,
@@ -791,12 +824,26 @@ def build_stage_commands(
     python_executable: str | None = None,
     groups: list[str] | None = None,
     repo_root: Path = ROOT,
+    window_stride: int | None = None,
+    window_max_per_scene: int | None = None,
 ) -> dict:
     """Build guarded parameterized Stage-3 held-out command list."""
     root = Path(repo_root).resolve()
     manifest_abs = resolve_path(manifest_path, root)
     manifest = _load_json(manifest_abs, root)
     scene_indices = _load_manifest_scene_indices(manifest_abs, root)
+    manifest_policy = manifest.get("window_policy")
+    if not isinstance(manifest_policy, dict):
+        manifest_policy = {}
+    if window_stride is None:
+        window_stride = manifest_policy.get(
+            "sample_stride", DEFAULT_WINDOW_STRIDE
+        )
+    if window_max_per_scene is None:
+        window_max_per_scene = manifest_policy.get(
+            "max_windows_per_scene", DEFAULT_WINDOW_MAX_PER_SCENE
+        )
+    window_policy = build_window_policy(window_stride, window_max_per_scene)
     scene_arg = ",".join(str(i) for i in scene_indices)
     data_root = str(manifest.get("data_root") or DEFAULT_DATA_ROOT)
     version = str(manifest.get("version") or DEFAULT_VERSION)
@@ -1014,7 +1061,9 @@ def build_stage_commands(
                 "--manifest",
                 manifest_abs,
                 "--stride",
-                "4",
+                str(window_policy["sample_stride"]),
+                "--max-windows-per-scene",
+                str(window_policy["max_windows_per_scene"]),
                 "--agent-rank",
                 agent_rank,
                 "--max-agents",
@@ -1110,6 +1159,7 @@ def build_stage_commands(
         "scene_count": len(scene_indices),
         "scene_indices": scene_indices,
         "groups": selected_groups,
+        "window_policy": window_policy,
         "commands": commands,
     }
 
@@ -1196,6 +1246,24 @@ def build_parser() -> argparse.ArgumentParser:
         choices=list(AGENT_RANK_CHOICES),
         help="agent ranking recorded for primary held-out plan (default risk)",
     )
+    mp.add_argument(
+        "--window-stride",
+        type=int,
+        default=DEFAULT_WINDOW_STRIDE,
+        help=(
+            "keyframe stride between evaluation window anchors "
+            f"(default {DEFAULT_WINDOW_STRIDE})"
+        ),
+    )
+    mp.add_argument(
+        "--window-max-per-scene",
+        type=int,
+        default=DEFAULT_WINDOW_MAX_PER_SCENE,
+        help=(
+            "maximum evaluation windows per scene "
+            f"(default {DEFAULT_WINDOW_MAX_PER_SCENE})"
+        ),
+    )
 
     pp = sub.add_parser(
         "preflight", help="validate metadata, maps, and six camera keyframes"
@@ -1220,6 +1288,24 @@ def build_parser() -> argparse.ArgumentParser:
         default="primary,insertion,baseline",
         help="comma-separated subset of primary,insertion,baseline",
     )
+    cp.add_argument(
+        "--window-stride",
+        type=int,
+        default=DEFAULT_WINDOW_STRIDE,
+        help=(
+            "keyframe stride between evaluation window anchors "
+            f"(default {DEFAULT_WINDOW_STRIDE})"
+        ),
+    )
+    cp.add_argument(
+        "--window-max-per-scene",
+        type=int,
+        default=DEFAULT_WINDOW_MAX_PER_SCENE,
+        help=(
+            "maximum evaluation windows per scene "
+            f"(default {DEFAULT_WINDOW_MAX_PER_SCENE})"
+        ),
+    )
     cp.add_argument("--out", default=None, help="optional JSON output path")
 
     rp = sub.add_parser(
@@ -1232,6 +1318,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--groups",
         default="primary,insertion,baseline",
         help="comma-separated subset of primary,insertion,baseline",
+    )
+    rp.add_argument(
+        "--window-stride",
+        type=int,
+        default=DEFAULT_WINDOW_STRIDE,
+        help=(
+            "keyframe stride between evaluation window anchors "
+            f"(default {DEFAULT_WINDOW_STRIDE})"
+        ),
+    )
+    rp.add_argument(
+        "--window-max-per-scene",
+        type=int,
+        default=DEFAULT_WINDOW_MAX_PER_SCENE,
+        help=(
+            "maximum evaluation windows per scene "
+            f"(default {DEFAULT_WINDOW_MAX_PER_SCENE})"
+        ),
     )
     rp.add_argument("--dry-run", action="store_true")
     rp.add_argument(
@@ -1254,6 +1358,8 @@ def main(argv=None) -> int:
             max_scenes=args.max_scenes,
             agent_rank=args.agent_rank,
             repo_root=repo_root,
+            window_stride=args.window_stride,
+            window_max_per_scene=args.window_max_per_scene,
         )
         out_path = write_manifest(manifest, args.out, repo_root)
         print(
@@ -1267,6 +1373,7 @@ def main(argv=None) -> int:
                     ],
                     "max_scenes": manifest["max_scenes"],
                     "agent_rank": manifest["agent_rank"],
+                    "window_policy": manifest["window_policy"],
                     "scene_names": [
                         s["scene_name"] for s in manifest["scenes"]
                     ],
@@ -1293,6 +1400,8 @@ def main(argv=None) -> int:
             python_executable=args.python_executable,
             groups=groups,
             repo_root=repo_root,
+            window_stride=args.window_stride,
+            window_max_per_scene=args.window_max_per_scene,
         )
         text = json.dumps(payload, indent=2)
         if args.out:
@@ -1309,6 +1418,8 @@ def main(argv=None) -> int:
             python_executable=args.python_executable,
             groups=groups,
             repo_root=repo_root,
+            window_stride=args.window_stride,
+            window_max_per_scene=args.window_max_per_scene,
         )
         if args.dry_run:
             print(
