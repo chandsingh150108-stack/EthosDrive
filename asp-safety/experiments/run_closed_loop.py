@@ -21,27 +21,26 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+EXPERIMENTS = Path(__file__).resolve().parent
+if str(EXPERIMENTS) not in sys.path:
+    sys.path.insert(0, str(EXPERIMENTS))
 
-if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-from carla_bridge import BridgeConfig, CarlaBridge  # noqa: E402
-from carla_context import (  # noqa: E402,F401 (kept so --smoke-context
-    build_agent_context,
-)  # uses the full builders path)
+ENGINES = ["off", "heuristic", "qp", "stl", "smt", "micp"]
+PLAN_ENGINES = ["neural", "lane"]
 
 
-def cli_main(argv=None) -> int:
+def build_parser():
+    """Build the CLI parser without importing CARLA/planner dependencies."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenario", default="S1")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument(
         "--engine",
         default="off",
-        choices=["off", "heuristic", "qp", "stl", "smt", "micp"],
+        choices=ENGINES,
     )
     ap.add_argument("--replan-ticks", type=int, default=40)
-    ap.add_argument("--plan-engine", default="neural", choices=["neural", "lane"])
+    ap.add_argument("--plan-engine", default="neural", choices=PLAN_ENGINES)
     ap.add_argument(
         "--nav-cmd",
         default="right",
@@ -64,7 +63,15 @@ def cli_main(argv=None) -> int:
     )
     ap.add_argument("--log-dir", default=str(ROOT / "experiments" / "runs"))
     ap.add_argument("--out", default=None, help="override output JSON path")
-    args = ap.parse_args(argv)
+    return ap
+
+
+def cli_main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+
+    # Imported lazily so --help works on CPU-only hosts without the CARLA
+    # Python bindings or planner dependencies installed.
+    from carla_bridge import BridgeConfig, CarlaBridge
 
     cfg = BridgeConfig(
         scenario=args.scenario,

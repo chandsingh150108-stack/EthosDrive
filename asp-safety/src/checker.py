@@ -220,6 +220,11 @@ _INTERNAL_RESULT_TYPES = frozenset({"ttc", "threat", "comfort", "future", "any"}
 # every threshold and is pinned by test_step_dt_contract.
 STEP_DT = 1.0
 
+# R11.3 ego_footprint(180) is 180 cm wide -> 90 cm half-extent.  Swept
+# fixed-obstacle checks inflate the obstacle AABB by the same margin so
+# they agree with the point-sampled ASP rule.
+FIXED_OBSTACLE_FOOTPRINT_HALF_M = 0.9
+
 
 class TrajectoryChecker:
     """ASP-based trajectory safety checker.
@@ -843,6 +848,7 @@ class TrajectoryChecker:
             violations,
             trajectory,
             other_vehicles,
+            map_data=map_data,
         )
         if self.profile:
             shown_ms = float(solve_stats.get("shown_scan", 0.0))
@@ -899,11 +905,111 @@ class TrajectoryChecker:
         if not np.all(np.isfinite(trajectory)):
             raise ValueError("Trajectory contains non-finite coordinates")
 
+    @staticmethod
+    def _segment_intersects_aabb(
+        p0, p1, xmin: float, ymin: float, xmax: float, ymax: float
+    ) -> bool:
+        """Liang-Barsky segment-vs-axis-aligned-box overlap test."""
+        x0, y0 = float(p0[0]), float(p0[1])
+        x1, y1 = float(p1[0]), float(p1[1])
+        dx, dy = x1 - x0, y1 - y0
+        t0, t1 = 0.0, 1.0
+        for p, q in (
+            (-dx, x0 - xmin),
+            (dx, xmax - x0),
+            (-dy, y0 - ymin),
+            (dy, ymax - y0),
+        ):
+            if abs(p) <= 1e-12:
+                if q < 0.0:
+                    return False
+            else:
+                r = q / p
+                if p < 0.0:
+                    if r > t1:
+                        return False
+                    if r > t0:
+                        t0 = r
+                else:
+                    if r < t0:
+                        return False
+                    if r < t1:
+                        t1 = r
+        return t0 <= t1
+
+    def _add_swept_fixed_obstacle_findings(
+        self,
+        violations: List[Dict],
+        trajectory: np.ndarray,
+        map_data: Dict,
+    ) -> None:
+        """Catch fixed-obstacle contacts between 1 s grid samples.
+
+        R11.3 is point-sampled at T=0..5, so a pole-sized obstacle can
+        sit between grid states at speed.  Test each ego grid segment
+        against the obstacle AABB inflated by the R11.3 ego footprint
+        half-width and emit ``fixed_obstacle_contact`` at the earlier
+        grid time with ``source='swept'``.  No new catalog rule head is
+        introduced.
+        """
+        obstacles = map_data.get("fixed_obstacles") if map_data else None
+        if not obstacles:
+            return
+        ego = np.asarray(trajectory, dtype=np.float64)
+        if (
+            ego.ndim != 2
+            or ego.shape[1] != 2
+            or len(ego) < 2
+            or not np.all(np.isfinite(ego))
+        ):
+            return
+        margin = FIXED_OBSTACLE_FOOTPRINT_HALF_M
+        for obs in obstacles:
+            if not isinstance(obs, dict):
+                continue
+            try:
+                x1 = float(obs["x1"])
+                y1 = float(obs["y1"])
+                x2 = float(obs["x2"])
+                y2 = float(obs["y2"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not np.all(np.isfinite([x1, y1, x2, y2])):
+                continue
+            xmin, xmax = sorted((x1, x2))
+            ymin, ymax = sorted((y1, y2))
+            xmin -= margin
+            xmax += margin
+            ymin -= margin
+            ymax += margin
+            for t in range(len(ego) - 1):
+                if not self._segment_intersects_aabb(
+                    ego[t], ego[t + 1], xmin, ymin, xmax, ymax
+                ):
+                    continue
+                duplicate = any(
+                    v.get("rule") == "fixed_obstacle_contact"
+                    and int(v.get("time", -1)) == t
+                    for v in violations
+                )
+                if duplicate:
+                    continue
+                violations.append(
+                    {
+                        "rule": "fixed_obstacle_contact",
+                        "vehicle": "ego",
+                        "time": int(t),
+                        "type": "violation",
+                        "source": "swept",
+                    }
+                )
+
     def _add_interstep_findings(
         self,
         violations: List[Dict],
         trajectory: np.ndarray,
         other_vehicles: Optional[List[np.ndarray]],
+        map_data: Optional[Dict] = None,
     ) -> None:
         """Check the continuous 0.5 s sub-samples between 1 s grid points.
 
@@ -911,52 +1017,59 @@ class TrajectoryChecker:
         5-7.5 m between two checked states, so a collision can start and
         clear between samples.  This appends a regular
         ``collision_avoidance`` finding tagged ``source='interstep'``;
-        it does not add a new catalog rule head.
+        it does not add a new catalog rule head.  Fixed obstacles are
+        swept on the same opt-in path and emit ``fixed_obstacle_contact``
+        tagged ``source='swept'``.
         """
-        if not self.interstep_check or not other_vehicles:
+        if not self.interstep_check:
             return
-        ego = np.asarray(trajectory, dtype=np.float64)
-        if ego.ndim != 2 or ego.shape[1] != 2 or len(ego) < 2:
-            return
-        threshold2 = self.interstep_threshold_m * self.interstep_threshold_m
-        fractions = np.linspace(0.0, 1.0, self.interstep_samples)
-        for index, vehicle in enumerate(other_vehicles):
-            agent = np.asarray(vehicle, dtype=np.float64)
-            if (
-                agent.ndim != 2
-                or agent.shape[1] != 2
-                or len(agent) < 2
-                or not np.all(np.isfinite(agent[:2]))
-            ):
-                continue
-            vid = f"vehicle_{index}"
-            limit = min(len(ego), len(agent)) - 1
-            for t in range(max(0, limit)):
-                ego_seg = ego[t] + fractions[:, None] * (ego[t + 1] - ego[t])
-                agent_seg = agent[t] + fractions[:, None] * (
-                    agent[t + 1] - agent[t]
-                )
-                d2 = np.sum((ego_seg - agent_seg) ** 2, axis=1)
-                if float(np.min(d2)) >= threshold2:
+        if other_vehicles:
+            ego = np.asarray(trajectory, dtype=np.float64)
+            if ego.ndim != 2 or ego.shape[1] != 2 or len(ego) < 2:
+                return
+            threshold2 = self.interstep_threshold_m * self.interstep_threshold_m
+            fractions = np.linspace(0.0, 1.0, self.interstep_samples)
+            for index, vehicle in enumerate(other_vehicles):
+                agent = np.asarray(vehicle, dtype=np.float64)
+                if (
+                    agent.ndim != 2
+                    or agent.shape[1] != 2
+                    or len(agent) < 2
+                    or not np.all(np.isfinite(agent[:2]))
+                ):
                     continue
-                duplicate = any(
-                    v.get("rule") == "collision_avoidance"
-                    and int(v.get("time", -1)) == t
-                    and str(v.get("vehicle2", "")) == vid
-                    for v in violations
-                )
-                if duplicate:
-                    continue
-                violations.append(
-                    {
-                        "rule": "collision_avoidance",
-                        "vehicle": "ego",
-                        "vehicle2": vid,
-                        "time": int(t),
-                        "type": "violation",
-                        "source": "interstep",
-                    }
-                )
+                vid = f"vehicle_{index}"
+                limit = min(len(ego), len(agent)) - 1
+                for t in range(max(0, limit)):
+                    ego_seg = ego[t] + fractions[:, None] * (ego[t + 1] - ego[t])
+                    agent_seg = agent[t] + fractions[:, None] * (
+                        agent[t + 1] - agent[t]
+                    )
+                    d2 = np.sum((ego_seg - agent_seg) ** 2, axis=1)
+                    if float(np.min(d2)) >= threshold2:
+                        continue
+                    duplicate = any(
+                        v.get("rule") == "collision_avoidance"
+                        and int(v.get("time", -1)) == t
+                        and str(v.get("vehicle2", "")) == vid
+                        for v in violations
+                    )
+                    if duplicate:
+                        continue
+                    violations.append(
+                        {
+                            "rule": "collision_avoidance",
+                            "vehicle": "ego",
+                            "vehicle2": vid,
+                            "time": int(t),
+                            "type": "violation",
+                            "source": "interstep",
+                        }
+                    )
+        if map_data:
+            self._add_swept_fixed_obstacle_findings(
+                violations, trajectory, map_data
+            )
 
     def _invariant_facts_text(
         self,

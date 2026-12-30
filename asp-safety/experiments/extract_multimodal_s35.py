@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 import numpy as np  # noqa: E402
 
 from data_loader import (  # noqa: E402
+    AGENT_RANK_MODES,
     NuScenesLoader,
     estimate_ego_status,
     infer_controls_approach,
@@ -47,7 +48,22 @@ def _agent_list(agents):
     ]
 
 
-def extract(data_root, device, scenes, out, data_version, infer_map, infer_lights):
+def extract(
+    data_root,
+    device,
+    scenes,
+    out,
+    data_version,
+    infer_map,
+    infer_lights,
+    agent_rank="insertion",
+    max_agents=20,
+):
+    if agent_rank not in AGENT_RANK_MODES:
+        raise ValueError(
+            f"Invalid agent_rank: {agent_rank!r}. "
+            f"Must be one of {AGENT_RANK_MODES}"
+        )
     loader = NuScenesLoader(data_root, version=data_version)
     if loader.use_placeholder:
         raise RuntimeError(f"no nuScenes data at {data_root}")
@@ -62,6 +78,8 @@ def extract(data_root, device, scenes, out, data_version, infer_map, infer_light
             "device": device,
             "inferred_map_attributes": bool(infer_map),
             "inferred_traffic_lights": bool(infer_lights),
+            "agent_rank": agent_rank,
+            "max_agents": int(max_agents),
             "generated_at": time.strftime("%Y-%m-%dT%H:%M:%S"),
         },
         "scenes": {},
@@ -94,7 +112,12 @@ def extract(data_root, device, scenes, out, data_version, infer_map, infer_light
             prev_g, prev_t = frame["ego2global"], frame["timestamp"]
         planner.end_sequence()
         gt = loader.get_trajectory(idx)
-        agents = loader.get_tracked_agents(idx)
+        agents = loader.get_tracked_agents(
+            idx,
+            max_agents=max_agents,
+            agent_rank=agent_rank,
+            ego_trajectory=gt,
+        )
         map_data = loader.get_map_data(
             idx, infer_map_attributes=infer_map
         )
@@ -156,6 +179,19 @@ def main():
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--infer-map", action="store_true")
     ap.add_argument("--infer-lights", action="store_true")
+    ap.add_argument(
+        "--agent-rank",
+        default="insertion",
+        choices=list(AGENT_RANK_MODES),
+        help="Stage 2 tracked-agent ordering before max-agents cap "
+        "(default insertion preserves frozen mini comparability)",
+    )
+    ap.add_argument(
+        "--max-agents",
+        type=int,
+        default=20,
+        help="tracked-agent cap (default 20)",
+    )
     args = ap.parse_args()
     scenes = [int(s) for s in args.scenes.split(",") if s.strip()]
     extract(
@@ -166,6 +202,8 @@ def main():
         args.version,
         args.infer_map,
         args.infer_lights,
+        args.agent_rank,
+        args.max_agents,
     )
 
 

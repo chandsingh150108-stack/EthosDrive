@@ -27,6 +27,7 @@ from neural_planner import SparseDrivePlanner  # noqa: E402
 from checker import TrajectoryChecker, STEP_DT  # noqa: E402
 from corrector import TrajectoryCorrector, CorrectorQP  # noqa: E402
 from data_loader import (  # noqa: E402
+    AGENT_RANK_MODES,
     NuScenesLoader,
     build_context_dump,
     infer_controls_approach,
@@ -142,7 +143,14 @@ def run_replay(
     multimodal=False,
     top_k=1,
     max_repair_modes=2,
+    agent_rank="insertion",
+    max_agents=20,
 ):
+    if agent_rank not in AGENT_RANK_MODES:
+        raise ValueError(
+            f"Invalid agent_rank: {agent_rank!r}. "
+            f"Must be one of {AGENT_RANK_MODES}"
+        )
     base_dir = Path(__file__).parent.parent
     if rules_dir is None:
         rules_dir = str(base_dir / "rules")
@@ -265,7 +273,12 @@ def run_replay(
         sample = loader.get_scene_sample(idx)
         gt = loader.get_trajectory(idx)
         map_data = loader.get_map_data(idx, infer_map_attributes=infer_map)
-        agents = loader.get_tracked_agents(idx)
+        agents = loader.get_tracked_agents(
+            idx,
+            max_agents=max_agents,
+            agent_rank=agent_rank,
+            ego_trajectory=gt,
+        )
         traffic_lights = None
         if infer_lights:
             traffic_lights = infer_traffic_lights(map_data, agents, gt)
@@ -548,6 +561,8 @@ def run_replay(
         "max_repair_modes": int(max_repair_modes),
         "inferred_map_attributes": bool(infer_map),
         "inferred_traffic_lights": bool(infer_lights),
+        "agent_rank": agent_rank,
+        "max_agents": int(max_agents),
         "n_tracked_total": n_moving + n_parked,
         "n_moving": n_moving,
         "n_parked": n_parked,
@@ -659,6 +674,8 @@ def run_replay(
                 "corrector_mode": corrector_mode,
                 "inferred_map_attributes": bool(infer_map),
                 "inferred_traffic_lights": bool(infer_lights),
+                "agent_rank": agent_rank,
+                "max_agents": int(max_agents),
                 "interstep_check": bool(interstep),
             },
             "scenes": contexts,
@@ -711,6 +728,19 @@ if __name__ == "__main__":
         action="store_true",
         help="S32: opt-in stop-behavior red-light inference "
         "(default off keeps nuScenes lights empty)",
+    )
+    ap.add_argument(
+        "--agent-rank",
+        default="insertion",
+        choices=list(AGENT_RANK_MODES),
+        help="Stage 2 tracked-agent ordering before max-agents cap "
+        "(default insertion preserves frozen mini comparability)",
+    )
+    ap.add_argument(
+        "--max-agents",
+        type=int,
+        default=20,
+        help="tracked-agent cap (default 20)",
     )
     ap.add_argument(
         "--trace-out",
@@ -786,6 +816,8 @@ if __name__ == "__main__":
         multimodal=args.multimodal,
         top_k=args.top_k,
         max_repair_modes=args.max_repair_modes,
+        agent_rank=args.agent_rank,
+        max_agents=args.max_agents,
     )
     if args.out:
         Path(args.out).write_text(json.dumps(summary, indent=2))

@@ -9,8 +9,8 @@ correctors with the anchor contract enabled.  Reports:
 - anchor-valid fixes (T=0 bit-identical to the input);
 - start-state uncorrectable counts.
 
-Writes experiments/gate_a_s37.json and .md.  Frozen artifacts are not
-overwritten.
+Writes experiments/gate_a_s37.json and .md by default.  Frozen mini
+artifacts are not overwritten when explicit --out/--md paths are supplied.
 
 Usage (from asp-safety/):
     python experiments/gate_a_s37.py
@@ -219,14 +219,20 @@ def _md(ledger):
     return "\n".join(lines) + "\n"
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument("--rules-dir", default=str(ROOT / "rules"))
     parser.add_argument("--engines", default="heuristic,qp")
     parser.add_argument("--raw", default=str(RAW))
     parser.add_argument("--frame", default=str(FRAME))
+    parser.add_argument("--out", default=str(OUT))
+    parser.add_argument("--md", default=str(MD))
     parser.add_argument("--interstep", action="store_true")
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
 
     runs = {}
     for engine in [e.strip() for e in args.engines.split(",") if e.strip()]:
@@ -253,8 +259,14 @@ def main():
         "interstep_check": bool(args.interstep),
         "runs": runs,
     }
-    OUT.write_text(json.dumps(ledger, indent=2, sort_keys=True), encoding="utf-8")
-    MD.write_text(_md(ledger), encoding="utf-8")
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
+        json.dumps(ledger, indent=2, sort_keys=True), encoding="utf-8"
+    )
+    md_path = Path(args.md)
+    md_path.parent.mkdir(parents=True, exist_ok=True)
+    md_path.write_text(_md(ledger), encoding="utf-8")
     print(json.dumps({k: v["summary"] for k, v in runs.items()}, indent=2))
 
 

@@ -55,6 +55,48 @@ def test_interstep_collision_opt_in():
     print("  [PASS] Inter-step collision opt-in")
 
 
+def test_fixed_obstacle_swept_opt_in():
+    """Fixed pole between 1 s grid samples is swept only when opted in."""
+    ego = np.array(
+        [[0.0, 0.0], [10.0, 0.0], [20.0, 0.0], [30.0, 0.0], [40.0, 0.0], [50.0, 0.0]],
+        dtype=np.float32,
+    )
+    map_data = {
+        "fixed_obstacles": [
+            {"id": "pole", "x1": 4.9, "y1": -0.2, "x2": 5.1, "y2": 0.2}
+        ]
+    }
+    off = _checker()
+    safe_off, v_off = off.check(ego, map_data=map_data)
+    assert safe_off, f"grid samples miss the pole: {v_off}"
+    on = _checker(interstep_check=True)
+    safe_on, violations = on.check(ego, map_data=map_data)
+    assert not safe_on
+    swept = [
+        v
+        for v in violations
+        if v.get("rule") == "fixed_obstacle_contact"
+        and v.get("source") == "swept"
+    ]
+    assert swept and swept[0]["time"] == 0, violations
+
+    # Offset path never touches the pole.
+    offset = {
+        "fixed_obstacles": [
+            {"id": "pole", "x1": 4.9, "y1": 4.0, "x2": 5.1, "y2": 4.5}
+        ]
+    }
+    _, v_offset = on.check(ego, map_data=offset)
+    assert not any(
+        v.get("rule") == "fixed_obstacle_contact" for v in v_offset
+    ), v_offset
+
+    # No fixed obstacles: interstep path adds nothing new for a clean ego.
+    safe_plain, v_plain = on.check(ego)
+    assert safe_plain, v_plain
+    print("  [PASS] Fixed-obstacle swept check is opt-in and offset-safe")
+
+
 def test_malformed_agents_skipped():
     """Empty/malformed other_vehicles entries are skipped, not fatal."""
     c = _checker()
@@ -619,6 +661,7 @@ def test_fact_cache_parity_and_invalidation():
 if __name__ == "__main__":
     test_shape_validation()
     test_interstep_collision_opt_in()
+    test_fixed_obstacle_swept_opt_in()
     test_malformed_agents_skipped()
     test_cull_radius()
     test_warnings_never_unsafe()

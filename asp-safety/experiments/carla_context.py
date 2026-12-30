@@ -43,6 +43,23 @@ MAX_AGENTS = 20
 AGENT_PATTERNS = ("vehicle.*", "walker.*")
 LIGHT_COLOR_MAP = {"Green": "green", "Yellow": "yellow", "Red": "red"}
 
+# Static-obstacle awareness (Stage 2).  Only solid, collision-hazard
+# environment-object labels observed on Town10HD_Opt are allowlisted:
+# Poles (streetlights/power poles/flagpoles; pre-fix S1/S3 pole hits),
+# Motorcycle (static.motorcycle case), parked Car/Truck/Bicycle, and
+# Fences/Walls.  Road surface (Roads/RoadLines/Ground/Sidewalks/
+# Terrain), Vegetation, Buildings, Water, RailTrack, TrafficSigns and
+# TrafficLight components, plus the heterogeneous Static/Dynamic/Other
+# buckets (dominated by instanced foliage and overhead wires) are
+# excluded to avoid drivable-surface and overhead false positives.
+STATIC_HAZARD_LABELS = frozenset(
+    {"Poles", "Motorcycle", "Car", "Truck", "Bicycle", "Fences", "Walls"}
+)
+STATIC_CORRIDOR_FORWARD_M = 60.0
+STATIC_CORRIDOR_BACKWARD_M = 20.0
+STATIC_CORRIDOR_LATERAL_M = 20.0
+MAX_STATIC_OBSTACLES = 32
+
 
 def world_point_to_ego(p_world: np.ndarray, t_world_veh: np.ndarray):
     """World point (3,) -> planner-ego point (3,)."""
@@ -379,6 +396,224 @@ def build_map_context(
                 lid: [float(d[0] / norm), float(d[1] / norm)]
             }  # [dx, dy] list
     return mapd
+
+
+# ---------------------------------------------------------------------------
+# static obstacles
+
+
+def _label_name(label) -> str:
+    """CityObjectLabel -> canonical label name (or plain string)."""
+    name = getattr(label, "name", None)
+    if isinstance(name, str) and name:
+        return name
+    return str(label).rsplit(".", 1)[-1]
+
+
+def _sanitized_obstacle_id(raw) -> str:
+    """ASP-safe lowercase identifier fragment (injective escaping)."""
+    text = str(raw).lower() if raw is not None else "unknown"
+    out = []
+    for ch in text:
+        if ("a" <= ch <= "z") or ("0" <= ch <= "9"):
+            out.append(ch)
+        else:
+            out.append(f"_x{ord(ch):x}_")
+    return "".join(out) or "unknown"
+
+
+def _box_corners_world(center, yaw_deg, ex, ey):
+    """Four corners of a horizontal oriented box in world coordinates."""
+    yaw = np.radians(float(yaw_deg))
+    ca, sa = float(np.cos(yaw)), float(np.sin(yaw))
+    ex, ey = abs(float(ex)), abs(float(ey))
+    corners = []
+    for sx, sy in ((-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)):
+        dx, dy = sx * ex, sy * ey
+        corners.append(
+            np.array(
+                [
+                    center[0] + ca * dx - sa * dy,
+                    center[1] + sa * dx + ca * dy,
+                    center[2],
+                ],
+                dtype=np.float64,
+            )
+        )
+    return corners
+
+
+def _corners_to_ego_aabb(corners, t_wv):
+    xs, ys = [], []
+    for corner in corners:
+        p = world_point_to_ego(corner, t_wv)
+        if not np.all(np.isfinite(p[:2])):
+            return None
+        xs.append(float(p[0]))
+        ys.append(float(p[1]))
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _env_object_candidate(obj, t_wv):
+    try:
+        if _label_name(obj.type) not in STATIC_HAZARD_LABELS:
+            return None
+        bb = obj.bounding_box
+        ex, ey = abs(float(bb.extent.x)), abs(float(bb.extent.y))
+        if not (ex > 0.0 or ey > 0.0):
+            return None
+        c = bb.location
+        center = (float(c.x), float(c.y), float(c.z))
+        rot = getattr(bb, "rotation", None)
+        yaw = float(getattr(rot, "yaw", 0.0))
+        corners = _box_corners_world(center, yaw, ex, ey)
+        aabb = _corners_to_ego_aabb(corners, t_wv)
+        if aabb is None:
+            return None
+        return (
+            str(getattr(obj, "id", "unknown")),
+            str(getattr(obj, "name", "")),
+            aabb,
+        )
+    except (RuntimeError, AttributeError, TypeError, ValueError):
+        return None
+
+
+def _static_actor_candidate(actor, t_wv):
+    try:
+        type_id = str(getattr(actor, "type_id", ""))
+        if not type_id.startswith("static"):
+            return None
+        bb = actor.bounding_box
+        ex, ey = abs(float(bb.extent.x)), abs(float(bb.extent.y))
+        if not (ex > 0.0 or ey > 0.0):
+            return None
+        t_actor = transform_matrix(actor.get_transform())
+        bl = bb.location
+        rot = getattr(bb, "rotation", None)
+        yaw_deg = float(getattr(rot, "yaw", 0.0))
+        local_corners = _box_corners_world(
+            (float(bl.x), float(bl.y), float(bl.z)), yaw_deg, ex, ey
+        )
+        world_corners = []
+        for corner in local_corners:
+            w = t_actor @ np.array([corner[0], corner[1], corner[2], 1.0])
+            world_corners.append(w[:3])
+        aabb = _corners_to_ego_aabb(world_corners, t_wv)
+        if aabb is None:
+            return None
+        return (
+            str(getattr(actor, "id", "unknown")),
+            type_id,
+            aabb,
+        )
+    except (RuntimeError, AttributeError, TypeError, ValueError):
+        return None
+
+
+def build_static_obstacle_context(
+    world,
+    ego_transform=None,
+    forward_m: float = STATIC_CORRIDOR_FORWARD_M,
+    backward_m: float = STATIC_CORRIDOR_BACKWARD_M,
+    lateral_m: float = STATIC_CORRIDOR_LATERAL_M,
+    max_obstacles: int = MAX_STATIC_OBSTACLES,
+    cull_range_m: Optional[float] = None,
+) -> List[Dict]:
+    """Nearby static collision hazards -> checker ``fixed_obstacles``.
+
+    Primary source: ``world.get_environment_objects(CityObjectLabel.Any)``
+    filtered to the observed solid-prop allowlist (poles, parked
+    motorcycles/cars/trucks/bicycles, fences, walls).  Fallback when
+    environment objects are unavailable/empty: ``world.get_actors()``
+    entries whose ``type_id`` starts with ``static`` (mapped CARLA props
+    are environment objects, so this covers dynamically spawned props).
+
+    EnvironmentObject bounding boxes are world-frame; actor bounding
+    boxes are actor-local and receive the actor world matrix first.
+    Oriented corners convert to planner-ego via ``world_point_to_ego``
+    and collapse to an axis-aligned ``(x1, y1, x2, y2)`` box in meters.
+    Boxes not intersecting the ego corridor (forward/back/lateral) and
+    degenerate/non-finite boxes are dropped, remaining boxes sort by
+    (distance to ego, source id, name) and cap at ``max_obstacles``.
+    Ids are deterministic, unique ASP-safe strings (``obs_<escaped>``).
+    """
+    t_wv = transform_matrix(ego_transform) if ego_transform is not None else np.eye(4)
+    if cull_range_m is not None:
+        forward_m = float(cull_range_m)
+    forward_m = max(0.0, float(forward_m))
+    backward_m = max(0.0, float(backward_m))
+    lateral_m = max(0.0, float(lateral_m))
+    max_obstacles = max(0, int(max_obstacles))
+    if max_obstacles == 0:
+        return []
+
+    env_objs = None
+    if hasattr(world, "get_environment_objects"):
+        try:
+            try:
+                import carla
+
+                label_any = carla.CityObjectLabel.Any
+            except Exception:
+                label_any = None
+            if label_any is not None:
+                env_objs = world.get_environment_objects(label_any)
+            else:
+                env_objs = world.get_environment_objects()
+        except Exception:
+            env_objs = None
+
+    drafts = []
+    if env_objs:
+        for obj in env_objs:
+            cand = _env_object_candidate(obj, t_wv)
+            if cand is not None:
+                drafts.append(cand)
+    else:
+        try:
+            actors = list(world.get_actors())
+        except Exception:
+            actors = []
+        for actor in actors:
+            cand = _static_actor_candidate(actor, t_wv)
+            if cand is not None:
+                drafts.append(cand)
+
+    selected = []
+    for raw_id, name, (x1, y1, x2, y2) in drafts:
+        if x2 < -backward_m or x1 > forward_m:
+            continue
+        if y2 < -lateral_m or y1 > lateral_m:
+            continue
+        dx = x1 if x1 > 0.0 else (-x2 if x2 < 0.0 else 0.0)
+        dy = y1 if y1 > 0.0 else (-y2 if y2 < 0.0 else 0.0)
+        dist = float(np.hypot(dx, dy))
+        selected.append(
+            (dist, raw_id, name, x1, y1, x2, y2)
+        )
+
+    selected.sort(key=lambda r: (r[0], r[1], r[2], r[3], r[4], r[5], r[6]))
+    used = set()
+    out = []
+    for _dist, raw_id, _name, x1, y1, x2, y2 in selected[:max_obstacles]:
+        frag = _sanitized_obstacle_id(raw_id)
+        oid = f"obs_{frag}"
+        suffix = 2
+        while oid in used:
+            oid = f"obs_{frag}_{suffix}"
+            suffix += 1
+        used.add(oid)
+        out.append(
+            {
+                "id": oid,
+                "x1": float(x1),
+                "y1": float(y1),
+                "x2": float(x2),
+                "y2": float(y2),
+            }
+        )
+    return out
 
 
 def build_zone_context(scenario_cfg) -> None:

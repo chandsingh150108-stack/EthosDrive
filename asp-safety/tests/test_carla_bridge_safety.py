@@ -28,9 +28,11 @@ except ImportError:
 
 import carla_bridge  # noqa: E402
 from carla_bridge import (  # noqa: E402
+    BaselineCorrectorAdapter,
     BridgeConfig,
     CarlaBridge,
     _clear_collision_state,
+    _collision_dedupe_key,
     _plan_path_target,
     _snapshot_actor_ids,
     _sweep_world_actors,
@@ -320,3 +322,137 @@ def test_control_tick_non_degenerate_curved_path_still_steers(monkeypatch):
     bridge._control_tick()
     assert bridge.hold_ticks == 0
     assert abs(ego.last_control.steer) > 0.0
+
+def test_collision_dedupe_key_distinguishes_static_prop_types():
+    # Static map props report actor id 0; type must be part of the key.
+    assert _collision_dedupe_key(0, "static.pole") == (0, "static.pole")
+    assert _collision_dedupe_key(0, "static.pole") != _collision_dedupe_key(
+        0, "static.motorcycle"
+    )
+    assert _collision_dedupe_key(0, "static.pole") == _collision_dedupe_key(
+        0, "static.pole"
+    )
+    assert _collision_dedupe_key(None, "static.pole") is None
+
+
+def test_baseline_adapter_resets_last_result_on_repair_exception():
+    class _BoomRepairer:
+        def repair(self, points, agents=None, map_data=None):
+            raise RuntimeError("repair exploded")
+
+    adapter = BaselineCorrectorAdapter("stl", _BoomRepairer())
+    adapter.last_result = {"stale": True, "points": np.zeros((2, 2))}
+    raised = False
+    try:
+        adapter.correct(np.zeros((2, 2)))
+    except RuntimeError as exc:
+        raised = "repair exploded" in str(exc)
+    assert raised
+    assert adapter.last_result is None
+
+
+def test_baseline_adapter_records_result_on_success():
+    class _IdentityRepairer:
+        def repair(self, points, agents=None, map_data=None):
+            return {"points": points.copy(), "meta": "ok"}
+
+    adapter = BaselineCorrectorAdapter("smt", _IdentityRepairer())
+    points = np.zeros((3, 2))
+    repaired, applied = adapter.correct(points)
+    assert np.allclose(repaired, points)
+    assert applied == []
+    assert adapter.last_result is not None
+    assert adapter.last_result["meta"] == "ok"
+
+
+def test_replan_merges_static_fixed_obstacles_into_map_data(monkeypatch):
+    bridge = _make_bridge()
+    bridge.cfg.plan_engine = "lane"
+    bridge.cfg.engine = "off"
+    bridge._sync_frames = lambda: np.zeros((6, 3, 2, 2), dtype=np.float32)
+    bridge._lane_plan = lambda ego_tf, ego_g: np.array(
+        [[0.0, 0.0], [5.0, 0.0], [10.0, 0.0]], dtype=np.float32
+    )
+    bridge.world = types.SimpleNamespace(get_map=lambda: object())
+    bridge.ego = types.SimpleNamespace(
+        id=1,
+        get_transform=lambda: types.SimpleNamespace(
+            location=types.SimpleNamespace(x=0.0, y=0.0, z=0.0),
+            get_matrix=lambda: np.eye(4),
+        ),
+    )
+    fixed = [{"id": "obs_1", "x1": 5.0, "y1": -0.2, "x2": 5.2, "y2": 0.2}]
+    seen = {}
+
+    class _CapturingChecker:
+        def check(self, trajectory, **ctx):
+            seen["ctx"] = ctx
+            return True, []
+
+    bridge.checker = _CapturingChecker()
+    monkeypatch.setattr(
+        carla_bridge,
+        "build_map_context",
+        lambda *a, **k: {"lanes": {"l1": []}, "lane_width": {"l1": 3.5}},
+    )
+    monkeypatch.setattr(
+        carla_bridge,
+        "build_static_obstacle_context",
+        lambda world, ego_tf: list(fixed),
+    )
+    monkeypatch.setattr(carla_bridge, "build_light_context", lambda *a, **k: ({}, {}))
+    monkeypatch.setattr(carla_bridge, "build_agent_context", lambda *a, **k: [])
+    bridge._replan(40)
+    assert seen["ctx"]["map_data"]["fixed_obstacles"] == fixed
+
+    # Empty obstacle list leaves map_data without the key.
+    bridge._sync_frames = lambda: np.zeros((6, 3, 2, 2), dtype=np.float32)
+    bridge.replans = 0
+    monkeypatch.setattr(
+        carla_bridge,
+        "build_static_obstacle_context",
+        lambda world, ego_tf: [],
+    )
+    bridge._replan(40)
+    assert "fixed_obstacles" not in seen["ctx"]["map_data"]
+
+
+
+def test_bridge_checker_construction_enables_interstep_fixed_obstacles(monkeypatch):
+    """Bridge checker opts into swept interstep checks (including poles)."""
+    captured = {}
+
+    class _RecordingChecker:
+        def __init__(self, rules_dir, **kwargs):
+            captured["rules_dir"] = rules_dir
+            captured["kwargs"] = kwargs
+
+    monkeypatch.setattr(carla_bridge, "TrajectoryChecker", _RecordingChecker)
+    built = carla_bridge._make_bridge_checker()
+    assert built is not None
+    assert captured["rules_dir"] == str(carla_bridge.RULES)
+    assert captured["kwargs"].get("interstep_check") is True
+
+    # Real checker built through the same bridge helper catches a pole
+    # between 1 s grid samples on a 10 m/s straight trajectory.
+    monkeypatch.undo()
+    checker = carla_bridge._make_bridge_checker()
+    assert checker.interstep_check is True
+    ego = np.array(
+        [[0.0, 0.0], [10.0, 0.0], [20.0, 0.0], [30.0, 0.0], [40.0, 0.0], [50.0, 0.0]],
+        dtype=np.float32,
+    )
+    map_data = {
+        "fixed_obstacles": [
+            {"id": "pole", "x1": 4.9, "y1": -0.2, "x2": 5.1, "y2": 0.2}
+        ]
+    }
+    ok, violations = checker.check(ego, map_data=map_data)
+    assert not ok
+    swept = [
+        v
+        for v in violations
+        if v.get("rule") == "fixed_obstacle_contact"
+        and v.get("source") == "swept"
+    ]
+    assert swept, violations

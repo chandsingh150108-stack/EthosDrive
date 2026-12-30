@@ -7,6 +7,8 @@ experiments/runs/ and emits the frozen metric set (nextstep.md 7.2)
 
 Writes experiments/carla_metrics.json and prints a per-run table.
 
+Engines: off (no shield) | heuristic | qp | stl | smt | micp.
+
 Metrics (mean over completed runs unless noted):
   collision_rate_pct   share of runs whose ego collided
   route_completion_pct share with status distance_reached and no collision
@@ -28,23 +30,36 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MILES_PER_KM = 0.621371
+ENGINES = ("off", "heuristic", "qp", "stl", "smt", "micp")
 
 
 def _rows(run):
     return run.get("rows", [])
 
 
+def _is_run_record(run):
+    """True for a closed-loop run JSON, false for summaries/manifests."""
+    return (
+        isinstance(run, dict)
+        and isinstance(run.get("rows"), list)
+        and "scenario" in run
+        and "seed" in run
+        and "engine" in run
+        and "status" in run
+    )
+
+
 def _n_violations(run):
-    return sum(len(r.get("violations", [])) for r in _rows(run))
+    return sum(len(r.get("violations") or []) for r in _rows(run))
 
 
 def _n_corrected(run):
+    if run.get("engine", "off") == "off":
+        return 0
     n = 0
     for r in _rows(run):
-        if run.get("engine", "off") == "off":
-            break
         l2 = r.get("safe_vs_plan_l2")
-        flags = r.get("fix_flags", [])
+        flags = r.get("fix_flags") or []
         touched = (l2 is not None and l2 > 0.0) or ("revert_to_plan" in flags)
         n += int(touched)
     return n
@@ -118,6 +133,9 @@ def aggregate(paths):
         except (json.JSONDecodeError, OSError) as e:
             print(f"  [skip] {p}: {e}")
             continue
+        if not _is_run_record(run):
+            print(f"  [skip] {p}: not a run JSON")
+            continue
         rows = _rows(run)
         n_rep = max(run.get("replans", 0), len(rows), 1)
         km = run.get("sim_km", 0.0)
@@ -126,7 +144,7 @@ def aggregate(paths):
             "scenario": run.get("scenario"),
             "seed": run.get("seed"),
             "engine": run.get("engine"),
-            "plan_engine": run.get("config", {}).get("plan_engine")
+            "plan_engine": (run.get("config") or {}).get("plan_engine")
             or run.get("plan_engine"),
             "status": run.get("status"),
             "collided": run.get("collided"),

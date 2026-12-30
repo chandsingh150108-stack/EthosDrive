@@ -60,6 +60,7 @@ from carla_context import (  # noqa: E402
     build_agent_context,
     build_light_context,
     build_map_context,
+    build_static_obstacle_context,
     build_zone_context,
     transform_matrix,
     to_planner_ego_matrix,
@@ -90,6 +91,11 @@ CAM_ORDER = ["FRONT", "FRONT_LEFT", "FRONT_RIGHT", "BACK", "BACK_LEFT", "BACK_RI
 CKPT = ROOT / "SparseDrive/ckpt/sparsedrive_stage2.pth"
 RULES = ROOT / "rules"
 
+
+def _make_bridge_checker():
+    """Build the live bridge checker with swept interstep checks active."""
+    return TrajectoryChecker(str(RULES), interstep_check=True)
+
 # S34 Phase 4: converter layout [1,0,0]=Right, [0,1,0]=Left,
 # [0,0,1]=Straight (see docs/sparsedrive_integration.md).
 NAV_CMDS = {
@@ -114,6 +120,9 @@ class BaselineCorrectorAdapter:
         points = np.asarray(trajectory, dtype=float)
         agents = list(ctx.get("other_vehicles") or [])
         map_data = ctx.get("map_data")
+        # Clear stale metadata before repair: an exception must leave
+        # last_result=None instead of the previous replan's result.
+        self.last_result = None
         result = self.repairer.repair(
             points, agents=agents, map_data=map_data
         )
@@ -189,6 +198,13 @@ def _sweep_world_actors(world, preexisting_ids) -> int:
         except Exception:
             pass
     return destroyed
+
+
+def _collision_dedupe_key(other_id, other_type):
+    """Collision dedupe key distinguishing static prop types sharing id 0."""
+    if other_id is None:
+        return None
+    return (other_id, other_type)
 
 
 def _clear_collision_state(col_queue, col_seen) -> None:
@@ -413,7 +429,7 @@ class CarlaBridge:
 
         print(f"[bridge] loading planner ({self.cfg.device})...")
         self.planner = SparseDrivePlanner(str(CKPT), device=self.cfg.device)
-        self.checker = TrajectoryChecker(str(RULES))
+        self.checker = _make_bridge_checker()
         self.correctors = self._build_correctors()
         self.planner.begin_sequence()
         actor_hook(self.world, self.ego, self)
@@ -531,10 +547,11 @@ class CarlaBridge:
                 other = getattr(ev, "other_actor", None)
                 other_id = getattr(other, "id", None)
                 other_type = getattr(other, "type_id", str(other))
-                if other_id is not None and other_id in self.col_seen:
+                col_key = _collision_dedupe_key(other_id, other_type)
+                if col_key is not None and col_key in self.col_seen:
                     continue
-                if other_id is not None:
-                    self.col_seen.add(other_id)
+                if col_key is not None:
+                    self.col_seen.add(col_key)
                 i_vec = getattr(ev, "normal_impulse", None)
                 loc = self.ego.get_location() if self.ego else None
                 self.collision_events.append(
@@ -695,6 +712,12 @@ class CarlaBridge:
         mapd = build_map_context(
             self.world.get_map(), ego_tf.location, ego_transform=ego_tf
         )
+        try:
+            fixed_obstacles = build_static_obstacle_context(self.world, ego_tf)
+        except Exception:
+            fixed_obstacles = []
+        if fixed_obstacles:
+            mapd["fixed_obstacles"] = fixed_obstacles
         inter, lights = build_light_context(
             self.world, ego_tf.location, ego_transform=ego_tf
         )

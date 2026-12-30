@@ -31,6 +31,174 @@ MAP_CROSSWALK_POLYS = 8
 MAP_WALKWAY_POLYS = 8
 MAP_CENTERLINE_RES = 2.0
 
+# Stage 2 opt-in tracked-agent ordering for the 20-agent cap.
+AGENT_RANK_MODES = ("insertion", "risk")
+AGENT_NEAR_COLLISION_M = 5.0  # matches bare collision R4/R13 radius (5 m)
+
+
+def _validate_agent_rank(agent_rank: str) -> None:
+    if agent_rank not in AGENT_RANK_MODES:
+        raise ValueError(
+            f"Invalid agent_rank: {agent_rank!r}. "
+            f"Must be one of {AGENT_RANK_MODES}"
+        )
+
+
+def agent_risk_key(
+    instance_token: str,
+    trajectory,
+    ego_trajectory=None,
+) -> tuple:
+    """Return the deterministic risk-sort key for one tracked agent.
+
+    Highest risk sorts first:
+      1. near-collision flag: agent within 5 m of the ego at any
+         checked timestep sorts before agents that are not;
+      2. TTC in seconds from the minimum positive per-step closing
+         rate (``inf`` when not closing);
+      3. minimum Euclidean gap in metres;
+      4. closing rate in metres per step, larger first;
+      5. full ``instance_token`` lexicographic tie-break.
+
+    The ego trajectory is optional. When omitted, the ego is assumed
+    stationary at the local origin (the anchor ego pose), which keeps
+    ranking deterministic for callers without an ego plan.
+    """
+    agent = np.asarray(trajectory, dtype=float)
+    token = str(instance_token)
+    if agent.ndim != 2 or agent.shape[1] != 2 or len(agent) == 0:
+        return (1, float("inf"), float("inf"), 0.0, token)
+    if ego_trajectory is None:
+        ego = np.zeros_like(agent)
+    else:
+        ego = np.asarray(ego_trajectory, dtype=float)
+        if ego.ndim != 2 or ego.shape[1] != 2 or len(ego) == 0:
+            ego = np.zeros_like(agent)
+    n = min(len(agent), len(ego))
+    if n == 0:
+        return (1, float("inf"), float("inf"), 0.0, token)
+    gaps = np.linalg.norm(agent[:n] - ego[:n], axis=1)
+    gaps = np.where(np.isfinite(gaps), gaps, float("inf"))
+    min_gap = float(np.min(gaps))
+    near_collision = bool(min_gap < AGENT_NEAR_COLLISION_M)
+    closing = 0.0
+    ttc = float("inf")
+    for t in range(n):
+        if t > 0:
+            cr = float(gaps[t - 1] - gaps[t])
+        elif n > 1:
+            cr = float(gaps[0] - gaps[1])
+        else:
+            cr = 0.0
+        if not np.isfinite(cr) or cr <= 1e-9:
+            continue
+        if cr > closing:
+            closing = cr
+        if np.isfinite(gaps[t]):
+            candidate_ttc = float(gaps[t]) / cr
+            if candidate_ttc < ttc:
+                ttc = candidate_ttc
+    return (not near_collision, ttc, min_gap, -closing, token)
+
+
+def rank_agent_candidates(candidates, ego_trajectory=None) -> list:
+    """Sort agent candidates highest-risk first via ``agent_risk_key``.
+
+    Candidates may be dicts containing ``instance_token`` and
+    ``trajectory`` (all other keys are preserved) or
+    ``(instance_token, trajectory)`` pairs. Sorting is deterministic
+    and uses the full ``instance_token`` as the final tie-break.
+    """
+
+    def _parts(candidate):
+        if isinstance(candidate, dict):
+            return (
+                candidate["instance_token"],
+                candidate["trajectory"],
+            )
+        token, trajectory = candidate
+        return token, trajectory
+
+    return sorted(
+        candidates,
+        key=lambda candidate: agent_risk_key(
+            *_parts(candidate), ego_trajectory=ego_trajectory
+        ),
+    )
+
+
+def _interp_track_candidate(
+    inst: str,
+    tr: Dict,
+    base_inv: np.ndarray,
+    targets: np.ndarray,
+) -> Optional[Dict]:
+    """Interpolate one raw track into the ego frame on ``targets``."""
+    times = np.array(tr["times"], dtype=float)
+    order = np.argsort(times)
+    times = times[order]
+    pts = np.array(tr["pts"], dtype=float)[order]
+    if len(times) < 2 or times[-1] - times[0] < 3.0:
+        return None
+    xs = np.interp(targets, times, pts[:, 0])
+    ys = np.interp(targets, times, pts[:, 1])
+    n = len(targets)
+    glob = np.column_stack([xs, ys, np.zeros(n), np.ones(n)])
+    local = (base_inv @ glob.T).T[:, :2].astype(np.float32)
+    disp = float(np.linalg.norm(local[-1] - local[0]))
+    return {
+        "instance_token": inst,
+        "trajectory": local,
+        "parked": disp < 0.5,
+        "category": tr["category"],
+    }
+
+
+def _assemble_agents(
+    tracks: Dict[str, Dict],
+    base_inv: np.ndarray,
+    horizon_steps: int,
+    max_agents: int,
+    agent_rank: str,
+    ego_trajectory=None,
+) -> Dict[str, Dict]:
+    """Build the ``inst[:8]`` agent dict, inserting or risk-ranking."""
+    _validate_agent_rank(agent_rank)
+    targets = np.arange(horizon_steps, dtype=float)
+    if agent_rank == "insertion":
+        out: Dict[str, Dict] = {}
+        for inst, tr in tracks.items():
+            candidate = _interp_track_candidate(
+                inst, tr, base_inv, targets
+            )
+            if candidate is None:
+                continue
+            out[candidate["instance_token"][:8]] = {
+                "trajectory": candidate["trajectory"],
+                "parked": candidate["parked"],
+                "category": candidate["category"],
+            }
+            if len(out) >= max_agents:
+                break
+        return out
+    candidates = []
+    for inst, tr in tracks.items():
+        candidate = _interp_track_candidate(inst, tr, base_inv, targets)
+        if candidate is not None:
+            candidates.append(candidate)
+    ranked = rank_agent_candidates(
+        candidates, ego_trajectory=ego_trajectory
+    )
+    limit = max(0, int(max_agents))
+    out = {}
+    for candidate in ranked[:limit]:
+        out[candidate["instance_token"][:8]] = {
+            "trajectory": candidate["trajectory"],
+            "parked": candidate["parked"],
+            "category": candidate["category"],
+        }
+    return out
+
 
 def _jsonable(value):
     """Recursively convert numpy/container values to JSON-safe types."""
@@ -548,8 +716,16 @@ class NuScenesLoader:
         sample_idx: int,
         horizon_steps: int = 4,
         max_agents: int = 20,
+        agent_rank: str = "insertion",
+        ego_trajectory=None,
     ) -> Dict[str, Dict]:
-        """Tracked-agent trajectories at a window anchor (S36)."""
+        """Tracked-agent trajectories at a window anchor (S36).
+
+        ``agent_rank='insertion'`` preserves the historical order and
+        early cap; ``'risk'`` collects every candidate first, then
+        keeps the highest-risk ``max_agents`` (see ``agent_risk_key``).
+        """
+        _validate_agent_rank(agent_rank)
         if self.use_placeholder:
             return {}
         tokens = self.get_scene_tokens(scene_idx)
@@ -603,30 +779,14 @@ class NuScenesLoader:
                         float(ann["translation"][1]),
                     )
                 )
-        out: Dict[str, Dict] = {}
-        targets = np.arange(horizon_steps, dtype=float)
-        for inst, tr in tracks.items():
-            times = np.array(tr["times"], dtype=float)
-            order = np.argsort(times)
-            times = times[order]
-            pts = np.array(tr["pts"], dtype=float)[order]
-            if len(times) < 2 or times[-1] - times[0] < 3.0:
-                continue
-            xs = np.interp(targets, times, pts[:, 0])
-            ys = np.interp(targets, times, pts[:, 1])
-            glob = np.column_stack(
-                [xs, ys, np.zeros(horizon_steps), np.ones(horizon_steps)]
-            )
-            local = (base_inv @ glob.T).T[:, :2].astype(np.float32)
-            disp = float(np.linalg.norm(local[-1] - local[0]))
-            out[inst[:8]] = {
-                "trajectory": local,
-                "parked": disp < 0.5,
-                "category": tr["category"],
-            }
-            if len(out) >= max_agents:
-                break
-        return out
+        return _assemble_agents(
+            tracks,
+            base_inv,
+            horizon_steps,
+            max_agents,
+            agent_rank,
+            ego_trajectory,
+        )
 
     def get_map_data_at(
         self,
@@ -676,19 +836,35 @@ class NuScenesLoader:
         n_past: int = 4,
         horizon_steps: int = 4,
         infer_map_attributes: bool = False,
+        agent_rank: str = "insertion",
+        max_agents: int = 20,
+        ego_trajectory=None,
     ) -> Dict:
-        """Convenience bundle for one strided evaluation window (S36)."""
+        """Convenience bundle for one strided evaluation window (S36).
+
+        The computed ground-truth ego trajectory is passed to risk
+        ranking as ``ego_trajectory`` when ``agent_rank='risk'`` (an
+        explicit ``ego_trajectory`` overrides it if supplied).
+        """
+        _validate_agent_rank(agent_rank)
         frames = self.get_scene_frames_at(scene_idx, sample_idx, n_past)
+        gt = self.get_trajectory_window(
+            scene_idx, sample_idx, horizon_steps
+        )
+        ranking_ego = gt if ego_trajectory is None else ego_trajectory
         return {
             "scene_idx": int(scene_idx),
             "sample_idx": int(sample_idx),
             "frames": frames,
             "sample": frames[-1],
-            "gt": self.get_trajectory_window(
-                scene_idx, sample_idx, horizon_steps
-            ),
+            "gt": gt,
             "agents": self.get_tracked_agents_window(
-                scene_idx, sample_idx, horizon_steps
+                scene_idx,
+                sample_idx,
+                horizon_steps,
+                max_agents=max_agents,
+                agent_rank=agent_rank,
+                ego_trajectory=ranking_ego,
             ),
             "map_data": self.get_map_data_at(
                 scene_idx,
@@ -806,7 +982,11 @@ class NuScenesLoader:
         return np.array(local, dtype=np.float32)
 
     def get_tracked_agents(
-        self, scene_idx: int = 0, max_agents: int = 20
+        self,
+        scene_idx: int = 0,
+        max_agents: int = 20,
+        agent_rank: str = "insertion",
+        ego_trajectory=None,
     ) -> Dict[str, Dict]:
         """Extract tracked-agent trajectories from annotations (replay).
 
@@ -826,7 +1006,13 @@ class NuScenesLoader:
         are annotation box centers (global) transformed into ego
         frame -- true tracked histories, unlike CV-projected single
         detections (see docs/replay_eval_design.md).
+
+        ``agent_rank='insertion'`` (default) keeps the historical
+        insertion order and early cap. ``'risk'`` collects all
+        candidates before truncating to ``max_agents`` and orders them
+        by ``agent_risk_key`` using optional ``ego_trajectory``.
         """
+        _validate_agent_rank(agent_rank)
         if self.use_placeholder:
             return {}
         tokens = getattr(self, "_sample_tokens", {})
@@ -868,28 +1054,14 @@ class NuScenesLoader:
                 )
             cur = sample["next"]
 
-        out: Dict[str, Dict] = {}
-        targets = np.arange(6, dtype=float)
-        for inst, tr in tracks.items():
-            times = np.array(tr["times"], dtype=float)
-            order = np.argsort(times)
-            times = times[order]
-            pts = np.array(tr["pts"], dtype=float)[order]
-            if len(times) < 2 or times[-1] - times[0] < 3.0:
-                continue
-            xs = np.interp(targets, times, pts[:, 0])
-            ys = np.interp(targets, times, pts[:, 1])
-            glob = np.column_stack([xs, ys, np.zeros(6), np.ones(6)])
-            local = (base_inv @ glob.T).T[:, :2].astype(np.float32)
-            disp = float(np.linalg.norm(local[-1] - local[0]))
-            out[inst[:8]] = {
-                "trajectory": local,
-                "parked": disp < 0.5,
-                "category": tr["category"],
-            }
-            if len(out) >= max_agents:
-                break
-        return out
+        return _assemble_agents(
+            tracks,
+            base_inv,
+            6,
+            max_agents,
+            agent_rank,
+            ego_trajectory,
+        )
 
     def _generate_placeholder_trajectory(self, scene_idx: int) -> np.ndarray:
         """Generate placeholder trajectory.

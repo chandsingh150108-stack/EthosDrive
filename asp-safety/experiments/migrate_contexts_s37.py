@@ -15,6 +15,10 @@ S34/S36 artifacts are never overwritten.
 
 Usage (from asp-safety/):
     python experiments/migrate_contexts_s37.py
+
+Defaults preserve the frozen mini paths; pass explicit --contexts/--windows
+and --out-* paths for held-out outputs (with --skip-windows/--skip-contexts
+as appropriate).
 """
 
 import argparse
@@ -78,8 +82,8 @@ def _transform_anchored(pred, transform):
     return transform.points(arr, anchored=True)
 
 
-def _migrate_contexts(index):
-    payload = json.loads(CONTEXTS.read_text(encoding="utf-8"))
+def _migrate_contexts(index, contexts_path=CONTEXTS, out_contexts_path=OUT_CONTEXTS):
+    payload = json.loads(Path(contexts_path).read_text(encoding="utf-8"))
     scenes = payload.get("scenes", {})
     rows = []
     for sid, entry in scenes.items():
@@ -109,14 +113,16 @@ def _migrate_contexts(index):
     payload.setdefault("meta", {})
     payload["meta"]["frame_migrated_s37"] = True
     payload["meta"]["frame_migration"] = "lidar_to_ego_s37"
-    OUT_CONTEXTS.write_text(
+    out_path = Path(out_contexts_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
         json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
     )
     return rows
 
 
-def _migrate_windows(index):
-    payload = json.loads(WINDOWS.read_text(encoding="utf-8"))
+def _migrate_windows(index, windows_path=WINDOWS, out_windows_path=OUT_WINDOWS):
+    payload = json.loads(Path(windows_path).read_text(encoding="utf-8"))
     scenes = payload.get("scenes", {})
     rows = []
     for key, entry in scenes.items():
@@ -148,7 +154,9 @@ def _migrate_windows(index):
     payload.setdefault("meta", {})
     payload["meta"]["frame_migrated_s37"] = True
     payload["meta"]["frame_migration"] = "lidar_to_ego_s37"
-    OUT_WINDOWS.write_text(
+    out_path = Path(out_windows_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(
         json.dumps(payload, indent=2, sort_keys=True), encoding="utf-8"
     )
     return rows
@@ -168,27 +176,64 @@ def _summary(rows):
     }
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data-dir", default=str(DEFAULT_DATA))
     parser.add_argument("--version", default="v1.0-mini")
+    parser.add_argument("--contexts", default=str(CONTEXTS))
+    parser.add_argument("--windows", default=str(WINDOWS))
+    parser.add_argument("--out-contexts", default=str(OUT_CONTEXTS))
+    parser.add_argument("--out-windows", default=str(OUT_WINDOWS))
+    parser.add_argument(
+        "--out-ledger", "--out", dest="out_ledger", default=str(OUT_LEDGER)
+    )
+    parser.add_argument(
+        "--out-md", "--md", dest="out_md", default=str(OUT_MD)
+    )
+    parser.add_argument("--skip-contexts", action="store_true")
     parser.add_argument("--skip-windows", action="store_true")
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
 
     index = NuScenesCalibrationIndex(args.data_dir, args.version)
-    context_rows = _migrate_contexts(index)
-    window_rows = [] if args.skip_windows else _migrate_windows(index)
+    context_rows = (
+        []
+        if args.skip_contexts
+        else _migrate_contexts(
+            index,
+            contexts_path=args.contexts,
+            out_contexts_path=args.out_contexts,
+        )
+    )
+    window_rows = (
+        []
+        if args.skip_windows
+        else _migrate_windows(
+            index,
+            windows_path=args.windows,
+            out_windows_path=args.out_windows,
+        )
+    )
     ledger = {
         "kind": "frame_migration_s37",
         "provenance": _provenance(),
         "data_dir": str(args.data_dir),
         "version": args.version,
+        "contexts_input": str(args.contexts),
+        "windows_input": str(args.windows),
+        "contexts_output": str(args.out_contexts),
+        "windows_output": str(args.out_windows),
         "contexts": context_rows,
         "windows": window_rows,
         "summary_contexts": _summary(context_rows),
         "summary_windows": _summary(window_rows) if window_rows else None,
     }
-    OUT_LEDGER.write_text(
+    ledger_path = Path(args.out_ledger)
+    ledger_path.parent.mkdir(parents=True, exist_ok=True)
+    ledger_path.write_text(
         json.dumps(ledger, indent=2, sort_keys=True), encoding="utf-8"
     )
 
@@ -222,11 +267,14 @@ def main():
             f"| {row['scene_idx']} | middle | {row['l2_raw']:.3f} | "
             f"{row['l2_frame']:.3f} |"
         )
-    OUT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    md_path = Path(args.out_md)
+    md_path.parent.mkdir(parents=True, exist_ok=True)
+    md_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(json.dumps({
-        "out_contexts": str(OUT_CONTEXTS),
-        "out_windows": str(OUT_WINDOWS),
-        "ledger": str(OUT_LEDGER),
+        "out_contexts": str(args.out_contexts),
+        "out_windows": str(args.out_windows),
+        "ledger": str(args.out_ledger),
+        "md": str(args.out_md),
         "summary_contexts": ledger["summary_contexts"],
         "summary_windows": ledger["summary_windows"],
     }, indent=2))
