@@ -35,7 +35,11 @@ def cli_main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--scenario", default="S1")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--engine", default="off", choices=["off", "heuristic", "qp"])
+    ap.add_argument(
+        "--engine",
+        default="off",
+        choices=["off", "heuristic", "qp", "stl", "smt", "micp"],
+    )
     ap.add_argument("--replan-ticks", type=int, default=40)
     ap.add_argument("--plan-engine", default="neural", choices=["neural", "lane"])
     ap.add_argument(

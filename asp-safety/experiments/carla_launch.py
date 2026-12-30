@@ -11,17 +11,53 @@ Usage:
 Quality: 0.9.15 has exactly two tiers, Low (default here; shadows and
 postprocess off, 50 m draw distance) and Epic (full detail). When the
 server already answers on :2000 the flags are moot (reuse path).
+
+Set CARLA_HOME to override the install location (defaults: Windows
+C:\\CARLA, POSIX ~/CARLA_0.9.15).
 """
 
 import argparse
+import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 
-EXE = r"C:\CARLA\WindowsNoEditor\CarlaUE4.exe"
-WORK = r"C:\CARLA\WindowsNoEditor"
 SERVER_PORT = 2000
+
+
+def resolve_carla_paths() -> tuple[str, str]:
+    """Return (executable, working directory) for the local CARLA server.
+
+    CARLA_HOME overrides the default install location. On Windows the
+    executable may sit either directly in CARLA_HOME or under
+    WindowsNoEditor/; on POSIX the launcher is CarlaUE4.sh in CARLA_HOME.
+    """
+    env_home = os.environ.get("CARLA_HOME")
+    if sys.platform == "win32":
+        roots = [Path(env_home)] if env_home else [Path(r"C:\CARLA")]
+        candidates = []
+        for root in roots:
+            candidates.extend(
+                [root / "WindowsNoEditor" / "CarlaUE4.exe", root / "CarlaUE4.exe"]
+            )
+    else:
+        root = (
+            Path(env_home).expanduser()
+            if env_home
+            else Path.home() / "CARLA_0.9.15"
+        )
+        candidates = [root / "CarlaUE4.sh"]
+    for exe in candidates:
+        if exe.is_file():
+            return str(exe), str(exe.parent)
+    checked = ", ".join(str(c) for c in candidates)
+    raise FileNotFoundError(
+        f"CARLA server not found (checked: {checked}); install CARLA 0.9.15 "
+        "or set CARLA_HOME to the CARLA root directory"
+    )
 
 
 def port_open(port: int = SERVER_PORT, timeout: float = 2.0) -> bool:
@@ -36,11 +72,23 @@ def port_open(port: int = SERVER_PORT, timeout: float = 2.0) -> bool:
 
 
 def kill_stale_servers() -> bool:
-    """Taskkill every CarlaUE4 server process; call before a fresh run."""
+    """Kill every CarlaUE4 server process; call before a fresh run."""
     killed = False
-    for image in ("CarlaUE4.exe", "CarlaUE4-Win64-Shipping.exe"):
+    if sys.platform == "win32":
+        images = ("CarlaUE4.exe", "CarlaUE4-Win64-Shipping.exe")
+        for image in images:
+            r = subprocess.run(
+                ["taskkill", "/F", "/IM", image],
+                capture_output=True,
+                text=True,
+            )
+            if r.returncode == 0:
+                killed = True
+    else:
+        # The bracketed first character keeps pkill from matching the
+        # pkill command line (or a shell wrapper echoing the pattern).
         r = subprocess.run(
-            ["taskkill", "/F", "/IM", image],
+            ["pkill", "-f", r"[C]arlaUE4-Linux-Shipping"],
             capture_output=True,
             text=True,
         )
@@ -51,7 +99,9 @@ def kill_stale_servers() -> bool:
         time.sleep(5)
     else:
         print("no stale CarlaUE4 server processes to kill", flush=True)
-    while port_open():
+    for _ in range(20):
+        if not port_open():
+            return killed
         time.sleep(3)
         print("waiting for :2000 to drain...", flush=True)
     return killed
@@ -80,7 +130,8 @@ def launch_server(
     if port_open():
         print("server already responding on :2000; reusing", flush=True)
         return True
-    args = [EXE, f"-quality-level={quality}"]
+    exe, work = resolve_carla_paths()
+    args = [exe, f"-quality-level={quality}"]
     if graphics_adapter is not None:
         args.append(f"-graphicsadapter={graphics_adapter}")
     if stream_pool is not None:
@@ -89,12 +140,30 @@ def launch_server(
         args += ["-windowed", "-ResX=1280", "-ResY=720"]
     else:
         args.append("-RenderOffScreen")
+        if sys.platform != "win32":
+            args.append("-nosound")
     if map_name:
         if not map_name.startswith("/Game/"):
             map_name = f"/Game/Carla/Maps/{map_name}"
         args.insert(1, map_name)
     print(f"launching {' '.join(args)} ...", flush=True)
-    subprocess.Popen(args, cwd=WORK)
+    if sys.platform == "win32":
+        subprocess.Popen(args, cwd=work)
+    else:
+        log_path = Path(tempfile.gettempdir()) / "carla_server.log"
+        log_file = open(log_path, "ab")
+        try:
+            proc = subprocess.Popen(
+                args,
+                cwd=work,
+                stdin=subprocess.DEVNULL,
+                stdout=log_file,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        finally:
+            log_file.close()
+        print(f"server pid {proc.pid}, log: {log_path}", flush=True)
     for i in range(max_polls):
         if port_open():
             print(f"port open after {i * poll_s}s", flush=True)
@@ -108,7 +177,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--map", default=None, help="map to start the server with")
     p.add_argument(
-        "--kill", action="store_true", help="kill stale CarlaUE4.exe processes and exit"
+        "--kill",
+        action="store_true",
+        help="kill stale CarlaUE4 server processes and exit",
     )
     p.add_argument(
         "--quality",

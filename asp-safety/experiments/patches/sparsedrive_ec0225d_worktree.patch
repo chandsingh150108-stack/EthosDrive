@@ -1,0 +1,375 @@
+diff --git a/projects/mmdet3d_plugin/models/attention.py b/projects/mmdet3d_plugin/models/attention.py
+index 121f15b..2c2a96e 100644
+--- a/projects/mmdet3d_plugin/models/attention.py
++++ b/projects/mmdet3d_plugin/models/attention.py
+@@ -15,13 +15,21 @@ import torch.utils.checkpoint as cp
+ 
+ 
+ from einops import rearrange
++import torch.nn.functional as F
++
+ try:
+     from flash_attn.flash_attn_interface import flash_attn_unpadded_kvpacked_func
+     print('Use flash_attn_unpadded_kvpacked_func')
+-except:
+-    from flash_attn.flash_attn_interface import  flash_attn_varlen_kvpacked_func as flash_attn_unpadded_kvpacked_func
+-    print('Use flash_attn_varlen_kvpacked_func')
+-from flash_attn.bert_padding import unpad_input, pad_input, index_first_axis
++except ImportError:
++    try:
++        from flash_attn.flash_attn_interface import flash_attn_varlen_kvpacked_func as flash_attn_unpadded_kvpacked_func
++        print('Use flash_attn_varlen_kvpacked_func')
++    except ImportError:
++        flash_attn_unpadded_kvpacked_func = None
++try:
++    from flash_attn.bert_padding import unpad_input, pad_input, index_first_axis
++except ImportError:
++    unpad_input = pad_input = index_first_axis = None
+ 
+ 
+ def _in_projection_packed(q, k, v, w, b = None):
+@@ -49,6 +57,81 @@ class FlashAttention(nn.Module):
+         self.dropout_p = attention_dropout
+         self.fp16_enabled = True
+ 
++    def _sdpa_forward(self, q, kv, causal=False, key_padding_mask=None):
++        """Pure-torch fallback using scaled_dot_product_attention.
++
++        Matches the (B, T, H, D) query / (B, S, 2, H, D) kv layout and
++        softmax_scale semantics of the flash-attn path. key_padding_mask
++        is a bool tensor (B, S) where True marks valid key positions.
++        """
++        assert kv.shape[2] == 2
++        batch_size, seqlen_q, nheads, head_dim = q.shape
++        seqlen_k = kv.shape[1]
++        assert q.shape[0] == kv.shape[0]
++        assert q.shape[-2] == kv.shape[-2] and q.shape[-1] == kv.shape[-1]
++
++        k = kv[:, :, 0]
++        v = kv[:, :, 1]
++        # (B, T/S, H, D) -> (B, H, T/S, D)
++        q_t = q.transpose(1, 2)
++        k_t = k.transpose(1, 2)
++        v_t = v.transpose(1, 2)
++
++        orig_dtype = q_t.dtype
++        compute_dtype = orig_dtype
++        # SDPA fp16/bf16 kernels are not available on CPU in all builds.
++        if q_t.device.type == "cpu" and orig_dtype in (torch.float16, torch.bfloat16):
++            compute_dtype = torch.float32
++            q_t = q_t.float()
++            k_t = k_t.float()
++            v_t = v_t.float()
++
++        dropout_p = self.dropout_p if self.training else 0.0
++        use_is_causal = bool(causal and key_padding_mask is None)
++        attn_mask = None
++        if key_padding_mask is not None or (causal and not use_is_causal):
++            attn_mask = torch.zeros(
++                (batch_size, 1, seqlen_q, seqlen_k),
++                dtype=compute_dtype,
++                device=q_t.device,
++            )
++            if key_padding_mask is not None:
++                mask = key_padding_mask.to(device=q_t.device, dtype=torch.bool)
++                assert mask.shape == (batch_size, seqlen_k), (
++                    f"key_padding_mask shape {mask.shape} != "
++                    f"{(batch_size, seqlen_k)}"
++                )
++                attn_mask = attn_mask.masked_fill(
++                    ~mask[:, None, None, :], float("-inf")
++                )
++            if causal:
++                causal_allowed = torch.ones(
++                    (seqlen_q, seqlen_k), dtype=torch.bool, device=q_t.device
++                ).tril()
++                attn_mask = attn_mask.masked_fill(
++                    ~causal_allowed[None, None, :, :], float("-inf")
++                )
++        output = F.scaled_dot_product_attention(
++            q_t,
++            k_t,
++            v_t,
++            attn_mask=attn_mask,
++            dropout_p=dropout_p,
++            is_causal=use_is_causal,
++            scale=self.softmax_scale,
++        )
++        # Guard fully-masked query rows (all keys masked) against NaN.
++        if key_padding_mask is not None:
++            valid_any = key_padding_mask.to(device=q_t.device, dtype=torch.bool).any(dim=-1)
++            if not torch.all(valid_any):
++                output = torch.where(
++                    valid_any[:, None, None, None], output, torch.zeros_like(output)
++                )
++        output = output.transpose(1, 2).contiguous()
++        if output.dtype != orig_dtype:
++            output = output.to(orig_dtype)
++        return output
++
+     @auto_fp16(apply_to=('q', 'kv'), out_fp32=True)
+     def forward(self, q, kv, 
+                 causal=False, 
+@@ -60,41 +143,51 @@ class FlashAttention(nn.Module):
+             kv: The tensor containing the key, and value. (B, S, 2, H, D) 
+             key_padding_mask: a bool tensor of shape (B, S)
+         """
+-        assert q.dtype in [torch.float16, torch.bfloat16] and kv.dtype in [torch.float16, torch.bfloat16]
+-        assert q.is_cuda and kv.is_cuda
+-        assert q.shape[0] == kv.shape[0] and q.shape[-2] == kv.shape[-2] and q.shape[-1] == kv.shape[-1]
+-
+-        batch_size = q.shape[0]
+-        seqlen_q, seqlen_k = q.shape[1], kv.shape[1]
+-        if key_padding_mask is None:
+-            q, kv = rearrange(q, 'b s ... -> (b s) ...'), rearrange(kv, 'b s ... -> (b s) ...')
+-            max_sq, max_sk = seqlen_q, seqlen_k 
+-            cu_seqlens_q = torch.arange(0, (batch_size + 1) * seqlen_q, step=seqlen_q, dtype=torch.int32,
+-                                    device=q.device)
+-            cu_seqlens_k = torch.arange(0, (batch_size + 1) * seqlen_k, step=seqlen_k, dtype=torch.int32,
+-                                    device=kv.device)                    
+-            output = flash_attn_unpadded_kvpacked_func(
+-                q, kv, cu_seqlens_q, cu_seqlens_k, max_sq, max_sk,
+-                self.dropout_p if self.training else 0.0,
+-                softmax_scale=self.softmax_scale, causal=causal
+-            )
+-            output = rearrange(output, '(b s) ... -> b s ...', b=batch_size)
+-        else:
+-            nheads = kv.shape[-2]
+-            q = rearrange(q, 'b s ... -> (b s) ...')
+-            max_sq = seqlen_q
+-            cu_seqlens_q = torch.arange(0, (batch_size + 1) * seqlen_q, step=seqlen_q, dtype=torch.int32,
+-                                    device=q.device)
+-            x = rearrange(kv, 'b s two h d -> b s (two h d)')
+-            x_unpad, indices, cu_seqlens_k, max_sk = unpad_input(x, key_padding_mask)
+-            x_unpad = rearrange(x_unpad, 'nnz (two h d) -> nnz two h d', two=2, h=nheads)
+-            output_unpad = flash_attn_unpadded_kvpacked_func(
+-                q, x_unpad, cu_seqlens_q, cu_seqlens_k, max_sq, max_sk,
+-                self.dropout_p if self.training else 0.0,
+-                softmax_scale=self.softmax_scale, causal=causal
+-            )
+-            output = rearrange(output_unpad, '(b s) ... -> b s ...', b=batch_size)
++        if (
++            flash_attn_unpadded_kvpacked_func is not None
++            and unpad_input is not None
++            and q.is_cuda
++            and kv.is_cuda
++            and q.dtype in [torch.float16, torch.bfloat16]
++            and kv.dtype in [torch.float16, torch.bfloat16]
++        ):
++            assert q.shape[0] == kv.shape[0] and q.shape[-2] == kv.shape[-2] and q.shape[-1] == kv.shape[-1]
++
++            batch_size = q.shape[0]
++            seqlen_q, seqlen_k = q.shape[1], kv.shape[1]
++            if key_padding_mask is None:
++                q, kv = rearrange(q, 'b s ... -> (b s) ...'), rearrange(kv, 'b s ... -> (b s) ...')
++                max_sq, max_sk = seqlen_q, seqlen_k 
++                cu_seqlens_q = torch.arange(0, (batch_size + 1) * seqlen_q, step=seqlen_q, dtype=torch.int32,
++                                        device=q.device)
++                cu_seqlens_k = torch.arange(0, (batch_size + 1) * seqlen_k, step=seqlen_k, dtype=torch.int32,
++                                        device=kv.device)                    
++                output = flash_attn_unpadded_kvpacked_func(
++                    q, kv, cu_seqlens_q, cu_seqlens_k, max_sq, max_sk,
++                    self.dropout_p if self.training else 0.0,
++                    softmax_scale=self.softmax_scale, causal=causal
++                )
++                output = rearrange(output, '(b s) ... -> b s ...', b=batch_size)
++            else:
++                nheads = kv.shape[-2]
++                q = rearrange(q, 'b s ... -> (b s) ...')
++                max_sq = seqlen_q
++                cu_seqlens_q = torch.arange(0, (batch_size + 1) * seqlen_q, step=seqlen_q, dtype=torch.int32,
++                                        device=q.device)
++                x = rearrange(kv, 'b s two h d -> b s (two h d)')
++                x_unpad, indices, cu_seqlens_k, max_sk = unpad_input(x, key_padding_mask)
++                x_unpad = rearrange(x_unpad, 'nnz (two h d) -> nnz two h d', two=2, h=nheads)
++                output_unpad = flash_attn_unpadded_kvpacked_func(
++                    q, x_unpad, cu_seqlens_q, cu_seqlens_k, max_sq, max_sk,
++                    self.dropout_p if self.training else 0.0,
++                    softmax_scale=self.softmax_scale, causal=causal
++                )
++                output = rearrange(output_unpad, '(b s) ... -> b s ...', b=batch_size)
++            return output, None
+ 
++        output = self._sdpa_forward(
++            q, kv, causal=causal, key_padding_mask=key_padding_mask
++        )
+         return output, None
+ 
+ 
+@@ -191,7 +284,7 @@ class MultiheadFlashAttention(BaseModule):
+             num_heads=num_heads, 
+             attention_dropout=attn_drop, 
+             dtype=torch.float16, 
+-            device='cuda',
++            device='cuda' if torch.cuda.is_available() else 'cpu',
+             **kwargs
+         )
+ 
+diff --git a/projects/mmdet3d_plugin/ops/deformable_aggregation.py b/projects/mmdet3d_plugin/ops/deformable_aggregation.py
+index fe11b69..9b6be30 100644
+--- a/projects/mmdet3d_plugin/ops/deformable_aggregation.py
++++ b/projects/mmdet3d_plugin/ops/deformable_aggregation.py
+@@ -1,7 +1,131 @@
+ import torch
+ from torch.autograd.function import Function, once_differentiable
+ 
+-from . import deformable_aggregation_ext
++try:
++    from . import deformable_aggregation_ext
++    _HAS_CUDA_EXT = True
++except ImportError:
++    deformable_aggregation_ext = None
++    _HAS_CUDA_EXT = False
++
++
++def _deformable_aggregation_forward_torch(
++    mc_ms_feat,
++    spatial_shape,
++    scale_start_index,
++    sampling_location,
++    weights,
++):
++    """Pure-torch fallback matching the CUDA deformable aggregation op.
++
++    Inputs follow feature_maps_format:
++        mc_ms_feat: (bs, num_feat, num_embeds), flattened camera/level maps
++        spatial_shape: (num_cams, num_levels, 2) as [height, width]
++        scale_start_index: (num_cams, num_levels) start offsets in num_feat
++        sampling_location: (bs, num_anchors, num_pts, num_cams, 2)
++            normalized (w, h) in (0, 1); points outside are skipped
++        weights: (bs, num_anchors, num_pts, num_cams, num_levels, num_groups)
++    Returns:
++        (bs * num_anchors, num_embeds) accumulated features.
++    """
++    feat_device = mc_ms_feat.device
++    feat = mc_ms_feat.contiguous().float()
++    spatial_shape = spatial_shape.contiguous().to(
++        device=feat_device, dtype=torch.long
++    )
++    scale_start_index = scale_start_index.contiguous().to(
++        device=feat_device, dtype=torch.long
++    )
++    sampling_location = sampling_location.contiguous().float().to(feat_device)
++    weights = weights.contiguous().float().to(feat_device)
++
++    bs, num_feat, num_embeds = feat.shape
++    bs_loc, num_anchors, num_pts, num_cams, two = sampling_location.shape
++    if bs_loc != bs or two != 2:
++        raise ValueError(
++            "sampling_location shape mismatch: "
++            f"{tuple(sampling_location.shape)} for feat {tuple(feat.shape)}"
++        )
++    num_scale = spatial_shape.shape[1]
++    num_groups = weights.shape[-1]
++    if num_embeds % num_groups != 0:
++        raise ValueError("num_embeds must be divisible by num_groups")
++    group_dims = num_embeds // num_groups
++    weights = weights.reshape(
++        bs, num_anchors, num_pts, num_cams, num_scale, num_groups
++    )
++
++    feat_flat = feat.reshape(bs * num_feat, num_embeds)
++    batch_offset = (
++        torch.arange(bs, device=feat_device, dtype=torch.long).view(bs, 1, 1, 1)
++        * num_feat
++    )
++    loc_w = sampling_location[..., 0]
++    loc_h = sampling_location[..., 1]
++    # CUDA kernel: if (loc_w <= 0 || loc_w >= 1) return; same for loc_h.
++    valid_loc = (
++        torch.isfinite(loc_w)
++        & torch.isfinite(loc_h)
++        & (loc_w > 0)
++        & (loc_w < 1)
++        & (loc_h > 0)
++        & (loc_h < 1)
++    )
++
++    output = feat.new_zeros((bs, num_anchors, num_embeds))
++    for scale_idx in range(num_scale):
++        hs = spatial_shape[:, scale_idx, 0].view(1, 1, 1, num_cams)
++        ws = spatial_shape[:, scale_idx, 1].view(1, 1, 1, num_cams)
++        start = scale_start_index[:, scale_idx].view(1, 1, 1, num_cams)
++
++        h_im = loc_h * hs.to(loc_h.dtype) - 0.5
++        w_im = loc_w * ws.to(loc_w.dtype) - 0.5
++        h_low = torch.floor(h_im)
++        w_low = torch.floor(w_im)
++        lh = h_im - h_low
++        lw = w_im - w_low
++        hh = 1.0 - lh
++        hw = 1.0 - lw
++
++        h_low_i = h_low.to(torch.long)
++        w_low_i = w_low.to(torch.long)
++        h_high_i = h_low_i + 1
++        w_high_i = w_low_i + 1
++
++        # Match the CUDA kernel's per-corner bounds checks exactly. For
++        # valid loc in (0,1), h_low/w_low are in [-1, H/W-1].
++        m1 = (h_low_i >= 0) & (w_low_i >= 0)
++        m2 = (h_low_i >= 0) & (h_low_i <= hs.to(torch.long) - 1) & (
++            w_high_i >= 0
++        ) & (w_high_i <= ws.to(torch.long) - 1)
++        m3 = (h_high_i >= 0) & (h_high_i <= hs.to(torch.long) - 1) & (
++            w_low_i >= 0
++        ) & (w_low_i <= ws.to(torch.long) - 1)
++        m4 = (h_high_i >= 0) & (h_high_i <= hs.to(torch.long) - 1) & (
++            w_high_i >= 0
++        ) & (w_high_i <= ws.to(torch.long) - 1)
++
++        corners = (
++            (valid_loc & m1, h_low_i, w_low_i, hh * hw),
++            (valid_loc & m2, h_low_i, w_high_i, hh * lw),
++            (valid_loc & m3, h_high_i, w_low_i, lh * hw),
++            (valid_loc & m4, h_high_i, w_high_i, lh * lw),
++        )
++        group_weight = weights[..., scale_idx, :]
++        group_weight = group_weight.repeat_interleave(group_dims, dim=-1)
++        h_max = hs.to(torch.long) - 1
++        w_max = ws.to(torch.long) - 1
++        for mask, hi, wi, bilinear_w in corners:
++            hi_c = torch.minimum(torch.maximum(hi, torch.zeros_like(hi)), h_max)
++            wi_c = torch.minimum(torch.maximum(wi, torch.zeros_like(wi)), w_max)
++            flat_index = start + hi_c * ws.to(torch.long) + wi_c + batch_offset
++            values = feat_flat.index_select(
++                0, flat_index.reshape(-1)
++            ).view(bs, num_anchors, num_pts, num_cams, num_embeds)
++            factor = bilinear_w * mask.to(feat.dtype)
++            weighted = values * (factor.unsqueeze(-1) * group_weight)
++            output = output + weighted.sum(dim=(2, 3))
++    return output.reshape(bs * num_anchors, num_embeds)
+ 
+ 
+ class DeformableAggregationFunction(Function):
+@@ -14,7 +138,17 @@ class DeformableAggregationFunction(Function):
+         sampling_location,
+         weights,
+     ):
+-        # output: [bs, num_pts, num_embeds]
++        # output: [bs * num_anchors, num_embeds]
++        if not _HAS_CUDA_EXT:
++            ctx.use_cuda_ext = False
++            return _deformable_aggregation_forward_torch(
++                mc_ms_feat,
++                spatial_shape,
++                scale_start_index,
++                sampling_location,
++                weights,
++            )
++        ctx.use_cuda_ext = True
+         mc_ms_feat = mc_ms_feat.contiguous().float()
+         spatial_shape = spatial_shape.contiguous().int()
+         scale_start_index = scale_start_index.contiguous().int()
+@@ -39,6 +173,11 @@ class DeformableAggregationFunction(Function):
+     @staticmethod
+     @once_differentiable
+     def backward(ctx, grad_output):
++        if not getattr(ctx, "use_cuda_ext", True):
++            raise NotImplementedError(
++                "Pure-torch deformable aggregation fallback supports inference "
++                "only; compile the CUDA extension for backward."
++            )
+         (
+             mc_ms_feat,
+             spatial_shape,

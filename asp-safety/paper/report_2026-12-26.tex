@@ -1,0 +1,755 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\title{An ASP-Based Safety Layer for Autonomous Driving:\\
+A Neurosymbolic Shield over SparseDrive}
+
+\author{
+\IEEEauthorblockN{Chand Singh}
+\IEEEauthorblockA{\textit{Dept. of Computer Science (AI \& ML)} \\
+\textit{Vishwakarma Institute of Technology} \\
+Pune, India}
+\and
+\IEEEauthorblockN{Grishma Bobhate}
+\IEEEauthorblockA{\textit{Dept. of Computer Science (AI \& ML)} \\
+\textit{Vishwakarma Institute of Technology} \\
+Pune, India}
+\and
+\IEEEauthorblockN{Vikalp Chikane}
+\IEEEauthorblockA{\textit{Dept. of Computer Science (AI \& ML)} \\
+\textit{Vishwakarma Institute of Technology} \\
+Pune, India}
+\and
+\IEEEauthorblockN{Chetana Nachane}
+\IEEEauthorblockA{\textit{Dept. of Computer Science (AI \& ML)} \\
+\textit{Vishwakarma Institute of Technology} \\
+Pune, India}
+\and
+\IEEEauthorblockN{Neil Cis}
+\IEEEauthorblockA{\textit{Dept. of Computer Science (AI \& ML)} \\
+\textit{Vishwakarma Institute of Technology} \\
+Pune, India}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+End-to-end planners are evaluated by open-loop displacement and collision
+metrics, which do not establish traffic-rule compliance. We propose a
+neurosymbolic safety layer coupling SparseDrive with integer Answer Set
+Programming (ASP) and trajectory repair. It encodes trajectories as
+quantized integer facts, checks them with Clingo against 67 rules and 72
+finding heads, and uses rule-emitted bounds to steer a map-aware heuristic
+fixpoint or an ASP-constrained projected-gradient corrector; outputs are
+re-checked by the same checker. On ten in-sample nuScenes mini contexts, the
+anchor-locked gate and tracked replay repair 3/8 unsafe plans each and the
+80-window benchmark repairs 28/44. S39 runtime slicing keeps 91 of 310
+clauses active, cutting grounded rules 10{,}350 $\to$ 4{,}799 ($-53.6\%$)
+and the profiled check core 57.3 $\to$ 31.8\,ms at exact parity. After
+collision-safety fixes, the final 30-run CARLA matrix records 0/30
+collisions (95\% Wilson upper bound 11.4\%), 46.7\% route completion, 53.3\%
+safe holds, and 15.3\,ms mean replan, versus 6/30 pre-fix collisions; a
+targeted 9-run validation is 9/9 non-colliding. The 45-run STL/SMT/MICP
+baselines collided in 33.3\%/13.3\%/6.7\% of runs, and final open-loop
+latency is 74.92\,ms heuristic and 74.54\,ms \texttt{CorrectorQP} with
+identical semantic rows. These are checker-clean, not independently
+certified safe.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Autonomous driving, answer set programming, neurosymbolic systems,
+runtime assurance, trajectory repair, nuScenes, CARLA.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:intro}
+
+Autonomous driving systems learn a mapping from sensors to plans; a
+trajectory that exceeds the speed limit, trails a stopped vehicle, or crosses
+a red signal can still have low L2 to a logged path. This paper presents a
+safety layer, not a planner: it takes SparseDrive
+trajectories~\cite{sparsedrive}, checks them against an implemented catalog
+with ASP and Clingo~\cite{clingo}, corrects violations, and re-checks the
+result. Rules use quantized integer facts and squared distances; this
+exactness applies to grounded facts and does not remove upstream quantization
+or grid error. ``Checker-clean'' means accepted by the implemented ASP
+checker, not independent safety certification.
+
+Our contributions are:
+\begin{itemize}
+  \item A catalog of 67 traffic-rule identifiers and 72 finding heads in 15
+  families, grounded over six native 0.5\,s waypoints resampled to four
+  checker points at $T=0,\ldots,3$\,s.
+  \item A checker using fact culling, demand gates, one-shot batching,
+  \texttt{\#show} scans, and S39 predicate-level slicing with cached AST
+  loading, fast keys, and bounded exact-result caching: grounded rules fall
+  53.6\% and the profiled check core falls 57.3 $\to$ 31.8\,ms at exact
+  parity; pre-S39 synthetic 20-agent and bare checks stay within 100/50\,ms,
+  while real-map checks take longer.
+  \item Constraint emission: bound-admitting rules mirror violation bodies
+  as speed caps, corridors, hold boxes, or acceleration caps; a
+  projected-gradient corrector uses these bounds and is re-validated by the
+  same ASP check.
+  \item Collision-safe rule and bridge fixes (overflow-guarded collision
+  arithmetic, ASP-safe negative CARLA lane IDs, nearest-zero one-sided
+  projection, bridge/lateral-hold safety); the final 30-run CARLA matrix
+  records 0/30 collisions, 46.7\% route, 53.3\% safe holds, and 15.3\,ms
+  mean replan versus 6/30 pre-fix collisions, with 9/9 targeted non-colliding
+  validation.
+  \item A measured ledger across frozen-dump correction, S37 gate, tracked
+  replay, 80-window benchmark, S39 open-loop latency, and a shield-only
+  CARLA test with 45-run STL/SMT/MICP baselines.
+\end{itemize}
+
+Open-loop experiments use the ten-scene nuScenes v1.0-mini split; because no
+checkpoint is documented as excluding these scenes, results are treated as
+in-sample, not population estimates.
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{End-to-end neural planners.} UniAD~\cite{uniad}, VAD~\cite{vad},
+TransFuser~\cite{transfuser}, and
+SparseDrive~\cite{sparsedrive,sparsedrive2025} jointly forecast and plan;
+SparseDriveV2~\cite{sparsedrivev2}, Hydra-MDP~\cite{hydramdp}, and
+MomAD~\cite{momad} add scoring, distillation, and momentum-aware planning.
+Continuous outputs lack a symbolic rule interface, and L2 or collision rates
+do not establish compliance; the shield treats the planner as a black-box
+proposer.
+
+\textbf{Traffic-rule codification and repair.} RSS gives safe-distance
+guarantees~\cite{rss}; temporal logic monitors
+signals/robustness~\cite{maler2004stl,donze2010robust} and intersection
+rules~\cite{maierhofer2022}; rulebooks prioritize conflicting
+rules~\cite{censi2019rulebooks}; SMT with reachability repairs
+violations~\cite{lin2025smt}; tutorials/surveys cover compliance and
+scenario assessment~\cite{althoff2025tutorial,riedmaier2020}. Our catalog
+instead uses 67 rule identifiers on a short quantized grid with explicit
+bounds and priority resolution via defeasible default negation
+(\texttt{override\_active/2}). ASP supports rule-heavy planning and
+robotics~\cite{erdem2016asp}, with Clingo ground-and-solve
+~\cite{clingo,gebser2019clingo}; closest work couples LLM rule extraction
+with ASP arbitration and a kinematic decoder~\cite{wei2026neuro}, while
+Road2Code synthesizes Scenic scenes~\cite{road2code}.
+
+\textbf{Shielding and constrained repair.} Temporal-logic
+shielding~\cite{alshiekh2018safe}, model-predictive~\cite{bastani2021mps}, and
+bounded-prescience~\cite{giacobbe2021atari} shields block or switch unsafe
+decisions; CBF-QP controllers balance safety and
+performance~\cite{ames2017cbfqp,ames2019cbfsurvey}; reachability-based action
+projection repairs unsafe actions~\cite{kochdumper2023projection}. Our loop
+adds discrete ASP evaluation to bound emission (eight heads), and the same
+ASP check re-validates the repaired plan; finite-state shields also express
+discrete modes, so our claim concerns this integration.
+
+\textbf{Benchmarks.} nuScenes~\cite{nuscenes} is the open-loop substrate;
+NAVSIM~\cite{navsim}, Bench2Drive~\cite{bench2drive}, nuPlan~\cite{nuplan},
+and CARLA~\cite{carla} provide safety-aware and closed-loop protocols;
+black-box surveys~\cite{corso2021} bound scripted testing. The CARLA matrix
+(30-run ASP plus 45-run STL/SMT/MICP baselines) is a shield-only kinematic
+stress test, not an end-to-end benchmark or validation of SparseDrive.
+
+\section{Method}
+\label{sec:method}
+
+\subsection{Architecture}
+
+\begin{figure}[!t]
+\centering
+\definecolor{ethbluefill}{RGB}{222,235,247}
+\definecolor{ethblueborder}{RGB}{46,92,138}
+\definecolor{ethgreenfill}{RGB}{217,234,211}
+\definecolor{ethgreenborder}{RGB}{56,118,29}
+\definecolor{ethorangefill}{RGB}{255,230,204}
+\definecolor{ethorangeborder}{RGB}{215,155,0}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  box/.style={draw, rounded corners=2pt, align=center,
+              inner sep=1.5pt, line width=0.4pt},
+  bluebox/.style={box, fill=ethbluefill, draw=ethblueborder},
+  greenbox/.style={box, fill=ethgreenfill, draw=ethgreenborder},
+  orangebox/.style={box, fill=ethorangefill, draw=ethorangeborder},
+  arrow/.style={-{Latex[length=1.3mm]}, thick},
+  lbl/.style={font=\tiny, inner sep=1pt}
+]
+\node[bluebox, text width=56mm] (input)
+  {\textbf{Input Scene} $\to$ \textbf{SparseDrive Planner}};
+\node[bluebox, text width=56mm, below=0.8mm of input] (traj)
+  {\textbf{Trajectory Processing}: ego frame + ASP facts};
+\node[bluebox, text width=56mm, below=0.8mm of traj] (asp)
+  {\textbf{ASP Verification}: 67 rules, 15 families, Clingo};
+\node[bluebox, text width=34mm, below=1mm of asp] (decision)
+  {\textbf{Violation Detected?}};
+\path (decision.south) ++(-16mm,-6mm) coordinate (lpos);
+\path (decision.south) ++(16mm,-6mm) coordinate (rpos);
+\node[greenbox, text width=27mm] (accept) at (lpos)
+  {\textbf{Accept Trajectory}};
+\node[orangebox, text width=27mm] (correct) at (rpos)
+  {\textbf{Correction Module}};
+\node[greenbox, text width=27mm, below=1mm of correct] (recheck)
+  {\textbf{Re-validation (Clingo)}};
+\path (recheck.south) ++(-16mm,-2mm) coordinate (fpos);
+\node[greenbox, text width=56mm, anchor=north] (final) at (fpos)
+  {\textbf{Final Output}: verified trajectory or failure};
+\draw[arrow] (input) -- (traj);
+\draw[arrow] (traj) -- (asp);
+\draw[arrow] (asp) -- (decision);
+\draw[arrow] (decision.south) -- node[lbl, above left] {No} (accept.north);
+\draw[arrow] (decision.south) -- node[lbl, above right] {Yes} (correct.north);
+\draw[arrow] (correct) -- (recheck);
+\draw[arrow] (accept.south) -- (accept.south |- final.north);
+\draw[arrow] (recheck.south) -- (recheck.south |- final.north);
+\end{tikzpicture}
+\caption{EthosDrive architecture. The checker consumes four points on a
+1\,s grid covering the 3\,s horizon; corrections must pass the same ASP
+check.}
+\label{fig:architecture}
+\end{figure}
+
+Fig.~\ref{fig:architecture} summarizes the path. SparseDrive emits six
+cumulative waypoints at 0.5\,s covering 0.5--3.0\,s; after anchoring at
+$T=0$, the checker resamples to four points at $T=0,1,2,3$\,s. Extrapolating
+to 6\,s by constant velocity was measured and rejected (+20 artifact rule
+hits, fix rate 1.00 $\to$ 0.90); extending the head requires retraining
+(\texttt{plan\_reg\_branch} is hard-shaped at 12$\times$256). The ASP time
+domain is \texttt{time(0..5)}, so rules requiring $T=4,5$ cannot fire;
+backward-difference velocity at $T=0$ and forward-difference heading at the
+final point are undefined.
+
+\subsection{Units and arithmetic}
+All ASP arithmetic is integer after centimeter quantization: ego-frame
+positions ($\times$100), 1.0\,s checker timestep, speeds in cm/step.
+Proximity uses squared distances and limit comparisons avoid division via
+cross-multiplication (e.g.\ $D/S \ge 2$ is $D\cdot 100 \ge S\cdot 200$). The
+50\,km/h cap rounds to 1389\,cm/step (50.004\,km/h; squared 1{,}929{,}321)
+rather than 1388.89, slightly less conservative than a strict floor of 1388;
+it is gated to bare trajectories because nuScenes maps carry no posted
+limits.
+
+\subsection{Frame, anchor, and inter-step contract (S37)}
+SparseDrive emits cumulative waypoints in LIDAR\_TOP. The shield applies
+per-sample \texttt{ego\_T\_lidar} calibration once at the planner boundary,
+so predictions, detections, velocities, and modes enter in the ego frame;
+ground truth, agents, and maps remain there. $T=0$ is the current pose and
+is never moved; positional $T=0$ findings are reported as
+\texttt{start\_state\_uncorrectable}, and heading/swept-clearance findings
+edit $T=1$. A 0.5\,s inter-step swept-clearance check is pipeline-enabled but
+raw-checker opt-in.
+
+\subsection{The 67-rule catalog}
+
+\begin{table*}[!t]
+\centering\small
+\caption{Rule catalog by family and priority.}
+\label{tab:catalog}
+\begin{tabular}{llcccc}
+\toprule
+Family & Rules & Crit. & High & Med. & Low \\
+\midrule
+1 Speed regulation & R1.1--R1.5 & 1 & 3 & 1 & 0 \\
+2 Lane discipline & R2.1--R2.5 & 1 & 2 & 1 & 1 \\
+3 Following behavior & R3.1--R3.4 & 0 & 3 & 1 & 0 \\
+4 Collision avoidance & R4.1--R4.5 & 3 & 2 & 0 & 0 \\
+5 Traffic control & R5.1--R5.5 & 3 & 1 & 1 & 0 \\
+6 Right-of-way & R6.1--R6.5 & 5 & 0 & 0 & 0 \\
+7 Turning rules & R7.1--R7.5 & 2 & 2 & 1 & 0 \\
+8 Overtaking & R8.1--R8.4 & 2 & 2 & 0 & 0 \\
+9 VRU safety & R9.1--R9.5 & 4 & 1 & 0 & 0 \\
+10 Intersection behavior & R10.1--R10.4 & 2 & 1 & 1 & 0 \\
+11 Emergency & R11.1--R11.4 & 4 & 0 & 0 & 0 \\
+12 Comfort \& ride quality & R12.1--R12.4 & 0 & 0 & 0 & 4 \\
+13 Predictive safety & R13.1--R13.4 & 4 & 0 & 0 & 0 \\
+14 Environmental & R14.1--R14.4 & 0 & 3 & 1 & 0 \\
+15 Complex interactions & R15.1--R15.4 & 1 & 1 & 2 & 0 \\
+\midrule
+Total & 67 & 32 & 21 & 9 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Rules are grouped in 15 \texttt{.lp} files over shared helpers
+(\texttt{in\_lane}, \texttt{heading}, \texttt{perp\_dist2},
+\texttt{inside\_zone}, \texttt{dist2}, \texttt{arrival\_time}, \ldots); 50
+specification divergences are logged with dispositions.
+Table~\ref{tab:catalog} describes the implemented catalog, not demonstrated
+coverage: firing tests trigger each finding head with constructed facts, not
+legal accuracy. Many families are silent on real nuScenes contexts because
+posted limits, light phases, intent, pedestrian, and weather facts are absent;
+only seven labels appear in post-S37 tracked replay.
+
+\subsection{Checker performance engineering}
+Solve cost is dominated by grounding; the checker culls agent candidates by
+range with conflict-aware retention (a fast closing agent at 160\,m is
+kept), builds facts under demand gates, batches insertion in one
+\texttt{Control.add}, and scans output by \texttt{\#show}. Pre-S39
+measurements report a 37\,ms synthetic 20-agent check (budget 100\,ms), a
+bare check below 50\,ms, and real map-tile scenes at 100--148\,ms (877
+$\to$ 384 tiles left verdicts unchanged). Because the default result cache
+returns repeated identical calls, the budget test is a cache-hit check, not
+an uncached solve. S39 adds slicing, cached AST loading, fast keys, and
+bounded exact-result caching (Section~\ref{sec:s39latency}).
+
+\subsection{Constraint emission}
+Each bound-emitting rule mirrors its violation body minus the comparison and
+asserts one of eight heads: \texttt{v\_max}, \texttt{v\_min},
+\texttt{x\_bounds}, \texttt{y\_bounds}, \texttt{x\_bounds\_range},
+\texttt{y\_bounds\_range}, \texttt{a\_max}, \texttt{lane\_center}. Holds
+become stop boxes; gaps become one-sided hold-back boxes because centered
+boxes attracted the closest-point optimizer toward the lead vehicle; speed,
+weather, and following rules become caps; comfort rules emit \texttt{a\_max}
+without the override flag. Twelve hard rule identifiers (18 with
+advisory/internal) have documented exemptions (wrong-way, U-turn, signals,
+turning radius, bike lanes, sidewalk caps, TTC bands, threat arbitration,
+aggregation, parameter layers, comfort). Lane corridor and lane-center
+bounds are emitted only for axis-aligned segments, sparse on curved nuScenes
+maps, so bound coverage is limited to emitted constraints.
+
+\subsection{Correction}
+\textbf{Heuristic fixpoint} (default): per-family dispatch strategies,
+map-aware targets (nearest lane centerline, zone speed floors), tail-rigid
+collision shifts, per-group caps, a stagnation break, and fail-loud /
+max-braking fallback. \textbf{ASP-constrained projected-gradient corrector}
+(\texttt{CorrectorQP}, opt-in) alternates projection over the $T\times2$
+position grid: gradient step toward the proposal, box clipping, rescaling
+under \texttt{v\_max}/\texttt{v\_min}, forward \texttt{a\_max} clamping, and
+a weak lane-center spring, tightest box winning. It is not a Hessian QP;
+``optimal'' denotes internal interval satisfaction, not a KKT/global
+certificate. Up to three warm-started rounds run; failure falls back to the
+heuristic (flagged) and reuses the prechecked initial result (S39). The
+fallback never receives \texttt{include\_constraints} (a legacy two-tuple
+interface pinned by a test), so results distinguish native from
+heuristic-completed fixes.
+
+\subsection{Collision-safety fixes (S39)}
+A 5-case A/B (S5\_1\_qp, S4\_3\_qp, S3\_3\_qp, S3\_3\_heuristic,
+S3\_2\_qp) matched old-current and optimized outcomes in all five, with
+common-row semantics matching in four (minor drift in S5\_1\_qp); the old
+frozen 45-run ASP artifact from 2026-10 (commit \texttt{c7c7814}) differed
+on all five and is superseded. Four root causes were fixed: (i) \textbf{32-bit
+overflow} in \texttt{collision\_avoidance.lp}, where wrapped $P_1P_2$/$DY^2$
+products caused phantom \texttt{lateral\_clearance} on distant agents;
+sign-safe scaled arithmetic gives 0 reference-grid mismatches and preserves
+near conflicts, though 32-bit products remain in \texttt{overtaking.lp},
+\texttt{predictive\_safety.lp}, and shared helpers; (ii) \textbf{negative
+CARLA lane IDs}, where unquoted hyphens (e.g.\ \texttt{carla\_r5\_l-1}) were
+dropped, fixed by injective ASP-safe encoding of lane-keeping/corridor facts;
+(iii) \textbf{one-sided corridor projection}, where midpoint projection over
+$\pm1{,}000{,}000$\,cm sent QP $\sim$5{,}000\,m away, replaced by
+nearest-zero feasible shift; (iv) \textbf{CARLA bridge safety}
+(actor-snapshot sweeping, collision-queue reset, QP fallback/Frenet
+parameters, degenerate-path zero steering, hold-release progress reset, and
+an opt-in lateral-clearance hold policy that holds or slows instead of a
+lateral shift, enabled in the final matrix but absent pre-fix and in
+baselines, so comparisons are not same-code).
+
+\subsection{Latency engineering and early termination}
+The path is an offline/replan-gapped supervisor; the target is per-check cost.
+\textbf{Memoization}: both correctors cache by exact integer-centimeter ego
+trajectory plus include flags, returning deep-copied bit-identical results.
+\textbf{Context-gated subsetting} omits a family only when every body requires
+an absent context group (weather, lights, intent, emergency zones/fixed
+obstacles, intersection lights+intent+pedestrians); raw \texttt{extras}
+disables it (84.5 $\to$ 65.8\,ms, $-22.2\%$, 20/20 parity).
+\textbf{LaneIndex} matches the loop oracle at 22.3 $\to$ 7.3\,ms
+(2.7$\times$), 40/40 parity. \textbf{Early gate}: boxed-in and off-road-start
+patterns terminate correction after one heuristic check or zero
+\texttt{CorrectorQP} rounds; the 1.0 knee is a mini-split calibration (fixed
+scenes $\le0.09$, give-up 1.14), not an infeasibility proof.
+
+\subsection{S39 runtime predicate-level slicing and latency}
+\label{sec:s39latency}
+S39 specializes the expanded catalog per check to effective emitted fact
+predicates while preserving shown atoms and constraints: clauses with empty
+positive body predicates and unreachable heads are dropped; closed anonymous
+negation is removed only when guaranteed nonempty; headless constraints stay
+unless provably vacuous; unsupported statements fall back to the full blob.
+Signatures are effective (facts surviving Clingo's grounder), so dropped
+hyphenated IDs keep rules alive. On ten warm contexts 91 of 310 clauses are
+active; grounded rules fall 10{,}350 $\to$ 4{,}799 ($-53.6\%$), grounding
+32.6 $\to$ 12.4\,ms ($-62\%$), parse load 7.26 $\to$ 2.25\,ms ($-69\%$), or
+$-55.8\%$/$-58.8\%$ versus immediate context-gated baseline. Check core is
+57.3 $\to$ 31.8\,ms ($-44\%$ vs.\ full, $-37\%$ vs.\ context-gated), with
+exact parity on 20 warm and 6 CARLA checks.
+
+Cached AST loading via \texttt{ProgramBuilder} into a fresh \texttt{Control}
+saves 5.25--5.51\,ms/check on the full context-gated blob; on the sliced blob
+a same-host probe gives 2.93 $\to$ 0.73\,ms median loading (saving 2.15\,ms)
+plus one-time 3.85\,ms parse. Shown-result parity is exact on 24 probed
+checks; full-model hashes match on two trajectories. Persistent
+\texttt{Control}, multi-shot \texttt{\#program}, and dynamic
+\texttt{\#external} facts were rejected (1/6 parity; redefinition errors).
+Fast keys cut keying 3.63 $\to$ 1.58\,ms and lane-key cost 0.96 $\to$
+0.0007\,ms; a bounded exact-result LRU cache (128 entries, deep-copy
+isolated, profiling-disabled) shares one canonical entry; the QP fallback
+reuses the prechecked initial result.
+
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Setup}
+\textbf{Data}: nuScenes v1.0-mini (10 scenes) with map expansion; because
+no checkpoint is documented as excluding these scenes, results are treated
+as in-sample. \textbf{Software}: Python 3.10, Clingo 5.7.1, NumPy 1.26.4,
+nuScenes-devkit 1.2.0, PyTorch 2.1.0 with CUDA 11.8, CARLA 0.9.15.
+\textbf{Hardware}: RTX 4050 Laptop (6\,GB); CUDA inference 2.4\,s/frame vs
+3.9\,s CPU. \textbf{Prediction paths}: cold uses one frame; warm uses four
+history frames plus evaluation with pose-derived ego status. Pre-S37
+native-grid L2 was 11.54 $\to$ 10.18\,m; S37 warm four-point L2 is 5.62\,m
+(raw 8.74\,m). \textbf{Agent context}: CV-projected detections (score
+$\ge0.5$, cap 20) in calibration; tracked annotation histories in replay,
+also capped at 20 agents/scene (7/10 scenes at cap; 184 histories), an
+oracle context not deployable perception. \textbf{Protocols}: frozen-dump
+ablation (10 scenes, 8 unsafe, cold), S37 gate (10 warm contexts, $T=0$
+anchored, inter-step on), tracked replay (GPU, 184 agents), 80-window
+benchmark (CPU), S39 ten-warm latency, and shield-only CARLA matrices
+(30-run final/pre-fix ASP plus 45-run STL/SMT/MICP baselines). Pre-S39
+verdicts live in frozen \texttt{experiments/*.json}; S39 and CARLA summaries
+are local temporary artifacts with no archival DOI.
+
+\subsection{Prediction quality}
+Under pre-S37 tracked replay, cold L2 is 11.54\,m (3283\,ms) and warm L2 is
+10.18\,m (16051/16275\,ms), warm winning 10/10 scenes, both tracked-agent;
+S37 four-point L2 is 5.62\,m (raw 8.74\,m). Warm calibration moves
+lane-keeping 27 $\to$ 14 and tracked replay 22 $\to$ 14, with shifted finding
+mixes; nav-command conditioning was probed but left defaulted because
+semantics are unverified.
+
+\subsection{S37 anchor-locked gate}
+On ten warm four-point contexts, frame correction improves input-plan L2 in
+7 cases and worsens it in 3; L2 is before repair and identical across
+engines. Raw L2 is 8.74\,m with 0/10 initially clean, 3/10 repaired and
+anchor-valid, final 3/10, 4 uncorrectable; frame gives 5.62\,m, 2/10 initially
+clean, 3/8 = 0.375 repaired and anchor-valid, final 5/10, 2 uncorrectable,
+zero anchors moved, identical heuristic/\texttt{CorrectorQP} results. Pre-S37
+GT-side calibration hits are detector-frame artifacts, not map hallucinations
+(light phases and limits are unknown).
+
+\subsection{Tracked replay and parked agents}
+Replay rebuilds 184 agent histories per scene set (92 moving, 92 parked) from
+annotations. Restricting to moving-only reduced ground-truth collision hits
+13 $\to$ 5, a context-composition effect rather than evidence that trajectory
+variance explains counts; moving-only predicted hits: \texttt{lane\_keeping}
+8, \texttt{cut\_in} 4, \texttt{collision\_avoidance} 3,
+\texttt{uncontrolled\_priority} 3, \texttt{wrong\_way} 2,
+\texttt{unsafe\_lane\_change\_gap} 1, \texttt{longitudinal\_clearance} 1.
+
+\subsection{Corrector A/B (frozen-dump protocol)}
+Table~\ref{tab:ablation} reports the bound-family ablation and separates
+native projection repairs from heuristic fallback.
+
+\begin{table}[!t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Bound-family ablation on the frozen dump (fallback disabled for
+subset rows). Fallback completes scene 8, so native fixes are \{3,7\}
+(2/8 = 0.250) and pipeline \{3,7,8\} (3/8 = 0.375); caps-only and boxes-only
+repair no unsafe scene.}
+\label{tab:ablation}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Engine & clean rate (of 8 unsafe) & ms mean \\
+\midrule
+Heuristic fixpoint & 0.375 & 490.9 \\
+\texttt{CorrectorQP} full + fallback & 0.375 & 589.9 \\
+Native \texttt{CorrectorQP} & 0.250 & --- \\
+Caps only (\texttt{v\_max}/\texttt{a\_max}) & 0.000 & 71.7 \\
+Boxes only (corridors) & 0.000 & 182.4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Scene 7 is the pure-lane latency case: \texttt{CorrectorQP} takes 290\,ms
+vs.\ 610\,ms for the heuristic (2.1$\times$), with L2 20.40\,m vs.\
+19.96\,m (+0.43\,m). Scene 8 ends in \texttt{projection\_cycle} and
+completes through flagged heuristic fallback; scene 3 is jointly feasible.
+Native \texttt{CorrectorQP} fixes 2/8; pipeline with fallback fixes 3/8. A
+12-combination optimizer sweep reported 1/8 fixed in every row and does not
+reproduce the current configuration.
+
+\subsection{Post-S37 tracked replay (GPU)}
+In post-S37 tracked replay (184 histories, 92 moving/92 parked; five-frame
+warm walk, LIDAR\_TOP$\to$ego frame, $T=0$ anchored, inter-step on),
+frame-aligned input-plan L2 is 6.51\,m [3.73, 9.65], GT four-point
+checker-clean 0.30, uncorrected prediction 0.20, newly repaired 3/8 (0.375)
+with all 3 anchor-valid, final checker-clean 5/10, corrector 1363\,ms
+(heuristic) / 1450\,ms (\texttt{CorrectorQP}), checker 101/90\,ms, planner
+13461/12943\,ms; pre-S37 replay final-clean was 0.60 (6/10). The replay
+reproduces the gate's 3/8 anchor-valid repairs with two
+start-state-uncorrectable contexts. Two of three \texttt{CorrectorQP} repairs
+(scenes 2, 3) use heuristic fallback; only scene 6 is native (1/8 = 0.125).
+Gate and replay share ten contexts and predictions, so replay is a
+sensitivity analysis, not independent replication; its L2 6.51\,m is
+native-grid, while the four-point gate-grid value is 5.62\,m.
+
+\subsection{S37 measurement ledger and confidence intervals}
+\label{sec:scaleout}
+Table~\ref{tab:scaleout} reports current S37 evidence. Intervals are
+percentile bootstrap (10{,}000 resamples, seed 0) on mini; window rows add
+scene-clustered intervals. CARLA rates use Wilson intervals
+(Table~\ref{tab:carla_final}). Controlled calibration measured 485/601\,ms
+versus 1363/1450\,ms in replay---different protocols, not a controlled
+latency comparison.
+
+\begin{table*}[!t]
+\centering\small
+\caption{S37 ledger with 95\% bootstrap CIs (mini split). Gate/replay use 10
+scenes; windows use 80 anchors (42 agent-free). ``Clean'' means accepted by
+the ASP checker; window rows show window and scene-clustered intervals.}
+\label{tab:scaleout}
+\footnotesize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Run & Input-plan L2 m [CI] & Init.\ clean & Repaired / unsafe [CI] &
+Anchor-valid / unsafe & Final clean \\
+\midrule
+S37 gate (frame, 10) & 5.62 [3.24, 8.32] & 2/10 &
+3/8 (0.375 [0.125, 0.750]) & 3/8 & 5/10 \\
+S37 replay (tracked, 10) & 6.51 [3.73, 9.65] & 2/10 &
+3/8 (0.375 [0.125, 0.750]) & 3/8 & 5/10 \\
+S37 windows, all (80) & 6.18 [5.20, 7.22] & 36/80 &
+28/44 (0.636 [0.500, 0.773]; cluster [0.421, 0.792]) & 28/44 & 64/80 \\
+S37 windows, agent-bearing (38) & 6.51 [4.99, 8.08] & 11/38 &
+11/27 (0.407 [0.222, 0.593]; cluster [0.214, 0.625]) & 11/27 & 22/38 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Paired heuristic--\texttt{CorrectorQP} deltas are zero on L2 and repair
+sets (exact McNemar $p=1.0$); window cluster difference is 0.000 [0.000,
+0.000]. This is descriptive parity on a small sample (fallback on two of
+three replay repairs), not equivalence. The 1.0 early-gate knee gates frozen
+scenes 1, 6 and warm scene 1 with unchanged repair sets; no-revalidation
+remains gate-disabled (8/8 returned, false-fix 1.00). Pre-S37 intervals (L2
+10.18 [5.87, 15.05], repair 0.50 [0.20, 0.80], replay 0.60 [0.30, 0.90])
+are historical. Window corrector times are 315/362\,ms all and 505/593\,ms
+agent-bearing, separate from replay.
+
+\subsection{Failure analysis: the 0.375 ceiling}
+The frozen-dump ceiling uses eight cold scenes, distinct from S37 warm-gate
+3/8 = 0.375. The conjunction diagnostic
+(\texttt{p23\_conjunctive\_diagnostic.json}) found both 500\,cm collision
+families emitting $x$ and $y$ one-sided exclusions in scenes 0, 2, 6, with a
+truly empty lateral merge only in scene 6 at $T=2,3$ ($x$ empty at $T=3$);
+single-axis counterfactuals fixed no additional scene beyond 7. With ego
+pinned at $x_0=0$, threats inside 500\,cm force reverse motion (re-firing
+\texttt{wrong\_way}/\texttt{discontinuous\_path}), while forbidding reverse
+leaves a stop inside the threat and scene 6's lateral corridor is closed;
+emergency hold is therefore conservative on this grid, without proving
+physical impossibility for all controllers or horizons. With re-validation
+disabled, A4 returns a candidate on 8/8 unsafe scenes with none checker-clean
+(false-fix 1.00), so the symbolic stage remains.
+
+\subsection{S39 open-loop latency benchmark}
+\label{sec:s39bench}
+
+\begin{table}[!t]
+\centering\small
+\caption{Open-loop latency on ten warm frame-corrected contexts (CPU mean
+ms). Baseline is pre-S39; final is collision-fixed; all five planners have
+identical semantic rows.}
+\label{tab:s39latency}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+Method & Baseline & Final \\
+\midrule
+checker & 73.11 & 61.62 \\
+heuristic & 105.75 & 74.92 \\
+\texttt{CorrectorQP} & 157.54 & 74.54 \\
+STL & 43.58 & 45.22 \\
+SMT & 50.33 & 59.06 \\
+MICP & 6.04 & 9.54 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:s39latency} isolates the S39 gain and collision-fix cost.
+Final semantic rows match baseline exactly (heuristic/QP 6/10 final-safe,
+3/7 fixed, 3/10 residual rule-proxy scenes; STL 5/10, 2/7, 3/10; SMT 3/10,
+0/7, 4/10; MICP 4/10, 1/7, 3/10). Final code is slower than optimized
+pre-fix (checker 46.87--48.64\,ms, heuristic 53.97--54.53\,ms,
+\texttt{CorrectorQP} 56.71--58.15\,ms) yet still cuts baseline time by 29\%
+(heuristic) and 53\% (QP). MICP (9.54\,ms) is fastest, STL (45.22\,ms) beats
+ASP, SMT is 59.06\,ms, and checker alone is 61.62\,ms; the shield claims rule
+coverage and closed-loop behavior, not raw speed. These are single-run means;
+unchanged STL/SMT/MICP moved +3.8/+17.3/+58.0\%, indicating host/run noise.
+
+\subsection{Closed-loop CARLA shield stress test}
+\label{sec:carla}
+We ran a shield-only closed-loop test in CARLA 0.9.15 (Town10HD\_Opt):
+dt\,=\,50\,ms, 2\,s replan, 600\,m/6\,min, five scenarios (S1 free drive, S2
+red-light, S3 cut-in, S4 jaywalker, S5 oncoming left turn). The ego uses the
+lane-plan analyzer (\texttt{nav\_cmd=right}), not SparseDrive; actors are
+kinematic; no SparseDrive checkpoint was loaded. This evaluates corrector
+behavior, not the SparseDrive shield end to end.
+
+\textbf{Final ASP matrix.} Seeds 1--3 $\times$ S1--S5 $\times$
+heuristic/\texttt{CorrectorQP} on collision-fixed code (commit
+\texttt{f417620}; paper commit \texttt{c3bd584}, with uncommitted harness
+patches) gives 30 runs: 0/30 collisions (95\% Wilson upper bound 11.4\%),
+46.7\% route (14/30), 53.3\% safe hold (16/30), 0.596 mean per-run
+intervention rate (corrected/replan; pooled 73.4\%), 15.3\,ms mean replan (13.8 heuristic /
+16.8 \texttt{CorrectorQP}). Pre-fix 30 runs had 6/30 collisions (3/15 per
+engine), 26.7\% route, 53.3\% hold, 18.3\,ms mean replan (12.7/23.9\,ms;
+heuristic 12.7$\to$13.8, QP 23.9$\to$16.8; paired McNemar $p=0.03125$).
+Targeted 9-run validation (six prior colliding cells plus three controls) was
+9/9 non-colliding (4 route, 5 hold), though one targeted cell
+(S4\_3\_heuristic) differed from the final matrix with identical config,
+showing single-run variance (one cell shifts route by 3.3 points).
+
+\textbf{Baselines.} The 45-run STL/SMT/MICP baseline (same scenarios, seeds
+1--3, lane planner, budget; 15 runs/engine) collided in 5/15 (33.3\%), 2/15
+(13.3\%), 1/15 (6.7\%), with route 66.7/66.7/73.3\%, hold 0.0/20.0/20.0\%,
+replan 88.7/68.7/39.5\,ms, aggregate 17.8\% collisions (8/45), 68.9\% route,
+13.3\% hold, 65.6\,ms replan. Baselines ran on pre-S39 code in a different
+harness state (not same-code); the MICP (39.5\,ms) to final ASP (15.3\,ms)
+gap is mostly shared checker version ($\sim$25\,ms). STL/SMT/MICP ignore
+signals: on S2 baselines complete the route while ignoring the red light,
+whereas final ASP holds in 6/6 S2 runs; excluding S2, route is ASP/STL/SMT
+7/12 (58.3\%) and MICP 8/12 (66.7\%). S4's jaywalker is kinematic without
+physical collision events (S3/S5 NPCs produce them), so S4 measures
+route/hold behavior. The old frozen 45-run ASP artifact (commit
+\texttt{c7c7814}) drifted and is superseded, as the 5-case A/B confirmed.
+Final 0/30 does not establish zero risk and does not validate SparseDrive,
+deployment safety, or population performance.
+
+\begin{table}[!t]
+\centering\small
+\caption{CARLA matrices: final 30-run collision-fixed ASP, pre-fix 30-run
+ASP, and 45-run STL/SMT/MICP baselines (15 runs/engine). Route counts
+non-colliding \texttt{distance\_reached}; safe hold counts non-colliding
+\texttt{wall\_cap}; replan is mean of per-run means. Baselines use older code
+(not same-code) and ignore S2 signals.}
+\label{tab:carla_final}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Engine & n & Collisions & Route & Safe hold & Replan ms \\
+\midrule
+\multicolumn{6}{l}{\emph{Final collision-fixed (seeds 1--3, heuristic/QP)}} \\
+heuristic & 15 & 0/15 (0.0\%) & 46.7\% & 53.3\% & 13.8 \\
+\texttt{CorrectorQP} & 15 & 0/15 (0.0\%) & 46.7\% & 53.3\% & 16.8 \\
+overall & 30 & 0/30 (0.0\%) & 46.7\% & 53.3\% & 15.3 \\
+\midrule
+\multicolumn{6}{l}{\emph{Pre-fix (same 30-run matrix)}} \\
+heuristic & 15 & 3/15 (20.0\%) & 26.7\% & 53.3\% & 12.7 \\
+\texttt{CorrectorQP} & 15 & 3/15 (20.0\%) & 26.7\% & 53.3\% & 23.9 \\
+overall & 30 & 6/30 (20.0\%) & 26.7\% & 53.3\% & 18.3 \\
+\midrule
+\multicolumn{6}{l}{\emph{45-run baselines (STL/SMT/MICP)}} \\
+STL & 15 & 5/15 (33.3\%) & 66.7\% & 0.0\% & 88.7 \\
+SMT & 15 & 2/15 (13.3\%) & 66.7\% & 20.0\% & 68.7 \\
+MICP & 15 & 1/15 (6.7\%) & 73.3\% & 20.0\% & 39.5 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Limitations}
+\label{sec:limitations}
+\begin{itemize}
+  \item \textbf{Semantics, horizon, coverage}: ``checker-clean'' is accepted
+  by the implemented ASP checker, not independent safety; no independent
+  oracle is used. Only a small catalog subset fired on real data, many
+  families are silent without inputs, lane bounds are axis-aligned only, and
+  four-point checking leaves $T=4,5$ rules, $T=0$ velocity, and final forward
+  heading unavailable.
+  \item \textbf{Agent context}: detections and tracked replay both cap at 20
+  agents (tracked: 7/10 scenes at cap); tracked histories are oracle context,
+  not deployable perception.
+  \item \textbf{Closed-loop}: CARLA is shield-only: kinematic actors (S4's
+  jaywalker has no physical collision event; S3/S5 NPCs can), lane-plan
+  analyzer with no loaded checkpoint, wall-cap survival rather than route
+  completion, and three seeds. Zero collisions in 30 runs has a 95\% Wilson
+  upper bound of 11.4\% (20.4\% for 0/15); identical-config outcomes vary,
+  baselines are older-code and ignore S2 signals, final runs enable lateral
+  hold, and the old frozen 45-run artifact (commit \texttt{c7c7814}) drifted.
+  \item \textbf{Scale, latency, overflow}: only v1.0-mini is evaluated (10
+  scenes; windows cover 80 anchors, 44 unsafe, 38 agent-bearing); the
+  50--100 scene trainval run is not reported, results may be in-sample, and
+  intervals remain wide (L2 3.24--8.32\,m; anchor-valid 0.125--0.750). The
+  loop is not real-time: final open-loop means are 74.92/74.54\,ms and checker
+  61.62\,ms; replay costs 90--101\,ms/checker pass, 1.36--1.45\,s/corrector
+  call, and $\sim$13\,s/warm planner walk. Timings are single-run; unchanged
+  STL/SMT/MICP moved +3.8/+17.3/+58.0\%, indicating host noise. Correction
+  falls back to the flagged heuristic (worst case 100 iterations), S39 slicing
+  uses a controlled prototype harness, 32-bit products remain in
+  \texttt{overtaking.lp}, \texttt{predictive\_safety.lp}, and shared helpers,
+  and the early gate is calibrated, not a formal proof.
+\end{itemize}
+
+\section{Conclusion}
+\label{sec:conclusion}
+We presented a neurosymbolic safety layer with a 67-rule integer ASP
+catalog, constraint emission, a checker optimized for short contexts, two
+correction engines with symbolic re-validation, and a frame/anchor/inter-step
+contract. Both engines have identical checker-clean repair sets, including
+heuristic fallback; native projection buys latency on a pure-lane case
+(2.1$\times$), while caps-only or boxes-only bounds fix no unsafe frozen-dump
+scene. Under S37, 3/8 unsafe contexts are repaired with anchor-valid fixes in
+gate and replay; the 80-window benchmark repairs 28/44 all-window and 11/27
+agent-bearing. S39 slicing keeps 91 of 310 clauses active, cutting grounded
+rules 53.6\% and profiled check core 57.3 $\to$ 31.8\,ms at parity; final
+open-loop latency is 74.92/74.54\,ms with semantic rows equal to baseline.
+After collision-safety fixes, the final 30-run CARLA matrix records 0/30
+collisions (95\% Wilson upper bound 11.4\%), 46.7\% route, 53.3\% safe holds,
+and 15.3\,ms mean replan versus 6/30 pre-fix collisions and 9/9 targeted
+non-colliding validation; 45-run baselines collided in 33.3\%/13.3\%/6.7\% on
+older code ignoring S2 signals. Outcomes are checker-clean, not independently
+verified safe; CARLA is not an end-to-end SparseDrive evaluation. Remaining
+gaps: independent safety validation, active-rule and bound-emission coverage,
+full-horizon semantics, residual 32-bit overflow, and horizon-joint reasoning.
+
+\begin{thebibliography}{99}
+
+\bibitem{sparsedrive} W. Sun, X. Lin, Y. Shi, C. Zhang, H. Wu, and S. Zheng, ``SparseDrive: End-to-end autonomous driving via sparse scene representation,'' in \emph{Proc. IEEE Int. Conf. Robot. Autom. (ICRA)}, 2025, pp. 8795--8801, doi: 10.1109/ICRA55743.2025.11128800.
+\bibitem{clingo} M. Gebser, R. Kaminski, B. Kaufmann, and T. Schaub, ``Clingo,'' Potassco. [Online]. Available: \url{https://potassco.org/clingo/} (accessed Dec. 17, 2026).
+\bibitem{uniad} Y. Hu \emph{et al.}, ``Planning-oriented autonomous driving,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2023, pp. 17853--17862, doi: 10.1109/CVPR52729.2023.01712.
+\bibitem{vad} B. Jiang \emph{et al.}, ``VAD: Vectorized scene representation for efficient autonomous driving,'' in \emph{Proc. IEEE/CVF Int. Conf. Comput. Vis. (ICCV)}, 2023, pp. 8306--8316, doi: 10.1109/ICCV51070.2023.00766.
+\bibitem{transfuser} K. Chitta, A. Prakash, B. Jaeger, Z. Yu, K. Renz, and A. Geiger, ``TransFuser: Imitation with transformer-based sensor fusion for autonomous driving,'' \emph{IEEE Trans. Pattern Anal. Mach. Intell.}, vol. 45, no. 11, pp. 12878--12895, 2023, doi: 10.1109/TPAMI.2022.3200245.
+\bibitem{sparsedrive2025} W. Sun \emph{et al.}, ``SparseDrive,'' GitHub repository. [Online]. Available: \url{https://github.com/swc-17/SparseDrive} (accessed Dec. 17, 2026).
+\bibitem{sparsedrivev2} W. Sun, X. Lin, K. Chen, Z. Pei, X. Li, Y. Shi, and S. Zheng, ``SparseDriveV2: Scoring is all you need for end-to-end autonomous driving,'' in \emph{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2026, pp. 446--463, doi: 10.1007/978-3-032-37362-5\_24.
+\bibitem{hydramdp} Z. Li \emph{et al.}, ``Hydra-MDP: End-to-end multimodal planning with multi-target Hydra-distillation,'' arXiv:2406.06978, 2024.
+\bibitem{momad} Z. Song \emph{et al.}, ``Don't shake the wheel: Momentum-aware planning in end-to-end autonomous driving,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025, pp. 22432--22441, doi: 10.1109/CVPR52734.2025.02089.
+\bibitem{rss} S. Shalev-Shwartz, S. Shammah, and A. Shashua, ``On a formal model of safe and scalable self-driving cars,'' arXiv:1708.06374, 2017.
+\bibitem{maler2004stl} O. Maler and D. Nickovic, ``Monitoring temporal properties of continuous signals,'' in \emph{Proc. Formal Modeling Anal. Timed Syst. (FORMATS/FTRTFT)}, 2004, pp. 152--166, doi: 10.1007/978-3-540-30206-3\_12.
+\bibitem{donze2010robust} A. Donz{\'e} and O. Maler, ``Robust satisfaction of temporal logic over real-valued signals,'' in \emph{Proc. Formal Modeling Anal. Timed Syst. (FORMATS)}, 2010, pp. 92--106, doi: 10.1007/978-3-642-15297-9\_9.
+\bibitem{maierhofer2022} S. Maierhofer, P. Moosbrugger, and M. Althoff, ``Formalization of intersection traffic rules in temporal logic,'' in \emph{Proc. IEEE Intell. Vehicles Symp. (IV)}, 2022, pp. 1135--1144, doi: 10.1109/IV51971.2022.9827153.
+\bibitem{censi2019rulebooks} A. Censi \emph{et al.}, ``Liability, ethics, and culture-aware behavior specification using rulebooks,'' in \emph{Proc. Int. Conf. Robot. Autom. (ICRA)}, 2019, pp. 8536--8542, doi: 10.1109/ICRA.2019.8794364.
+\bibitem{lin2025smt} Y. Lin, Z. Xing, X. Han, and M. Althoff, ``Traffic-rule-compliant trajectory repair via satisfiability modulo theories and reachability analysis,'' \emph{IEEE Trans. Robot.}, vol. 41, pp. 5932--5950, 2025, doi: 10.1109/TRO.2025.3613550.
+\bibitem{althoff2025tutorial} M. Althoff, S. Maierhofer, G. Wursching, Y. Lin, F. Lercher, and R. Stolz, ``No more traffic tickets: A tutorial to ensure traffic-rule compliance of automated vehicles,'' \emph{Proc. IEEE}, vol. 114, no. 4, pp. 628--657, 2026, doi: 10.1109/JPROC.2025.3570483.
+\bibitem{riedmaier2020} S. Riedmaier, T. Ponn, D. Ludwig, B. Schick, and F. Diermeyer, ``Survey on scenario-based safety assessment of automated vehicles,'' \emph{IEEE Access}, vol. 8, pp. 87456--87477, 2020, doi: 10.1109/ACCESS.2020.2993730.
+\bibitem{erdem2016asp} E. Erdem, M. Gelfond, and N. Leone, ``Applications of answer set programming,'' \emph{AI Mag.}, vol. 37, no. 3, pp. 53--68, 2016, doi: 10.1609/aimag.v37i3.2678.
+\bibitem{gebser2019clingo} M. Gebser, R. Kaminski, B. Kaufmann, and T. Schaub, ``Multi-shot ASP solving with clingo,'' \emph{Theory Pract. Logic Program.}, vol. 19, no. 1, pp. 27--82, 2019, doi: 10.1017/S1471068418000054.
+\bibitem{wei2026neuro} H. Wei and W. AbdAlmageed, ``A neuro-symbolic framework combining inductive and deductive reasoning for autonomous driving planning,'' arXiv:2603.12421, 2026.
+\bibitem{road2code} J. Leung, G. Tong, P. S. Duggirala, and P. Chakravarthula, ``From road to code: Neuro-symbolic program synthesis for autonomous driving scene translation and analysis,'' in \emph{Proc. Mach. Learn. Res.}, vol. 288, 2025, pp. 331--351.
+\bibitem{alshiekh2018safe} M. Alshiekh, R. Bloem, R. Ehlers, B. K{\"o}nighofer, S. Niekum, and U. Topcu, ``Safe reinforcement learning via shielding,'' in \emph{Proc. AAAI Conf. Artif. Intell.}, vol. 32, no. 1, 2018, doi: 10.1609/aaai.v32i1.11797.
+\bibitem{bastani2021mps} O. Bastani, ``Safe reinforcement learning with nonlinear dynamics via model predictive shielding,'' in \emph{Proc. Amer. Control Conf. (ACC)}, 2021, pp. 3488--3494, doi: 10.23919/ACC50511.2021.9483182.
+\bibitem{giacobbe2021atari} M. Giacobbe, M. Hasanbeig, D. Kroening, and H. Wijk, ``Shielding Atari games with bounded prescience,'' in \emph{Proc. Int. Joint Conf. Auton. Agents Multiagent Syst. (AAMAS)}, 2021, pp. 1507--1509, doi: 10.65109/qyee4979.
+\bibitem{ames2017cbfqp} A. D. Ames, X. Xu, J. W. Grizzle, and P. Tabuada, ``Control barrier function based quadratic programs for safety critical systems,'' \emph{IEEE Trans. Autom. Control}, vol. 62, no. 8, pp. 3861--3876, 2017, doi: 10.1109/TAC.2016.2638961.
+\bibitem{ames2019cbfsurvey} A. D. Ames, S. Coogan, M. Egerstedt, G. Notomista, K. Sreenath, and P. Tabuada, ``Control barrier functions: Theory and applications,'' in \emph{Proc. Eur. Control Conf. (ECC)}, 2019, pp. 3420--3431, doi: 10.23919/ECC.2019.8796030.
+\bibitem{kochdumper2023projection} N. Kochdumper, H. Krasowski, X. Wang, S. Bak, and M. Althoff, ``Provably safe reinforcement learning via action projection using reachability analysis and polynomial zonotopes,'' \emph{IEEE Open J. Control Syst.}, vol. 2, pp. 79--92, 2023, doi: 10.1109/OJCSYS.2023.3256305.
+\bibitem{nuscenes} H. Caesar \emph{et al.}, ``nuScenes: A multimodal dataset for autonomous driving,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2020, pp. 11618--11628, doi: 10.1109/CVPR42600.2020.01164.
+\bibitem{navsim} D. Dauner \emph{et al.}, ``NAVSIM: Data-driven non-reactive autonomous vehicle simulation and benchmarking,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 37, 2024, pp. 28706--28719, doi: 10.52202/079017-0902.
+\bibitem{bench2drive} X. Jia, Z. Yang, Q. Li, Z. Zhang, and J. Yan, ``Bench2Drive: Towards multi-ability benchmarking of closed-loop end-to-end autonomous driving,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 37, 2024, pp. 819--844, doi: 10.52202/079017-0025.
+\bibitem{nuplan} H. Caesar \emph{et al.}, ``nuPlan: A closed-loop ML-based planning benchmark for autonomous vehicles,'' arXiv:2106.11810, 2021.
+\bibitem{carla} A. Dosovitskiy, G. Ros, F. Codevilla, A. L{\'o}pez, and V. Koltun, ``CARLA: An open urban driving simulator,'' in \emph{Proc. Conf. Robot Learn. (CoRL)}, 2017.
+\bibitem{corso2021} A. Corso, R. J. Moss, M. Koren, R. Lee, and M. Kochenderfer, ``A survey of algorithms for black-box safety validation of cyber-physical systems,'' \emph{J. Artif. Intell. Res.}, vol. 72, 2021, doi: 10.1613/jair.1.12716.
+
+\end{thebibliography}
+
+\end{document}
