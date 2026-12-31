@@ -176,3 +176,33 @@ Canonical prefix: `PYTHONDONTWRITEBYTECODE=1 /home/chand/.local/share/micromamba
 - **Checks run:** archive `gzip -t`, `tar -tzf`, manifest SHA-256 verification
   after extraction, JSON parse checks, secret-pattern grep, and patch
   reverse-apply check. No CARLA/pytest/benchmark reruns were performed.
+
+## Stage 3 held-out results (2026-12-31 / 2027-01-01)
+
+- Archives (both verified with `gzip -t`, `tar -tzf`, extracted manifest
+  SHA-256/size checks, `SHA256SUMS.txt` checks, JSON parse, secret scan):
+  - `experiments/archived_results/stage3_heldout_openloop_2026-12-31.tar.gz`
+    (615,037 B, sha256
+    `d35d9c00bfe4784076a6e9fba407c9bd88b68c439f4473810ad787b40bfe7202`,
+    45 files, manifest sha256
+    `16374f37e8eb41f49f0c3b75037ba3fef6a2646e166f7813f7e850e658ae2d29`).
+    Compact `FINAL_SUMMARY.json/.md`, `manifest.json`, `preflight.json`,
+    `commands.json`, logs, `baselines/stl_baseline.json/.md`, and compact
+    primary_risk + sensitivity_insertion artifacts (windowed_eval, gate_a,
+    latency_distribution, cold/warm calibration, replay_warm,
+    frame_migration, windows_frame_migration). Huge raw windows/context dumps
+    excluded; paths/sizes/sha256 recorded in `MANIFEST.json`
+    (`excluded_huge_raw`).
+  - `experiments/archived_results/stage3_carla_fixed_2026-12-31.tar.gz`
+    (2,227,809 B, sha256
+    `c70732c25fae74a9d16525f192b19ef9c7fa3d48d083c50496a77b2d3ac11a99`,
+    121 files, manifest sha256
+    `b00a09acc6b45d7253406128e219958925f127defda6135a2194ea2f9e5c3b11`).
+    All 90 fixed run JSONs, matrix manifests/summaries, metrics, summaries,
+    provenance, `sha256sums_stage3_fixed.txt`, verify/summary scripts, and
+    compact logs. Source: `/data/eval/carla_stage3_fixed`
+    (all 90 cells on code `8d1e080`: 66 before pause + 24 resumed with
+    `--resume`). Separate old buggy matrix `/data/eval/carla_stage3`
+    (`139686c`) preserved and superseded.
+- Headline metrics and reproduction commands: see
+  `experiments/STAGE3_RESULTS.md`.
