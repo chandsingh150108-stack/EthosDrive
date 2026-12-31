@@ -120,8 +120,9 @@ def _env_pole(
     ey=0.25,
     yaw=0.0,
     z=1.0,
+    ez=2.0,
 ):
-    bb = _BoundingBox(x, y, z, ex, ey, 2.0, yaw)
+    bb = _BoundingBox(x, y, z, ex, ey, ez, yaw)
     return _EnvObject(obj_id, name, label, bb)
 
 
@@ -129,8 +130,8 @@ def test_env_objects_convert_oriented_bbox_corners_to_ego_frame():
     # Ego translated 10 m x / 5 m world-y.  World-y is planner-right, so
     # the ego-frame y is flipped.  Box ahead-left with 90 deg yaw.
     ego_tf = _Transform(10.0, 5.0, 0.0, 0.0)
-    pole = _env_pole(101, 16.0, 5.0, ex=0.25, ey=0.5, yaw=0.0)
-    turned = _env_pole(102, 16.0, 3.0, ex=1.0, ey=0.2, yaw=90.0)
+    pole = _env_pole(101, 16.0, 5.0, label="Motorcycle", ex=0.25, ey=0.5, yaw=0.0)
+    turned = _env_pole(102, 16.0, 3.0, label="Motorcycle", ex=1.0, ey=0.2, yaw=90.0)
     obstacles = build_static_obstacle_context(
         _FakeWorld([pole, turned]), ego_tf
     )
@@ -176,15 +177,21 @@ def test_allowlist_excludes_road_ground_sidewalk_terrain_vegetation_buildings():
     included = [
         _env_pole(1, 10.0, 0.0, label="Poles", name="streetlight"),
         _env_pole(2, 11.0, 0.0, label="Motorcycle", name="SM_Harley"),
-        _env_pole(3, 12.0, 0.0, label="Car", name="SM_Tesla_parked"),
         _env_pole(4, 13.0, 0.0, label="Fences", name="SM_fence"),
         _env_pole(5, 14.0, 0.0, label="Walls", name="SM_Wall"),
     ]
+    # Parked decor vehicles are off-lane on Town10HD_Opt and their rotated
+    # AABBs falsely clip the driving lane; they are excluded now.
+    parked = [
+        _env_pole(3, 12.0, 0.0, label="Car", name="SM_Tesla_parked"),
+        _env_pole(6, 15.0, 0.0, label="Truck", name="SM_Truck"),
+        _env_pole(7, 16.0, 0.0, label="Bicycle", name="SM_RoadBike"),
+    ]
     obstacles = build_static_obstacle_context(
-        _FakeWorld(excluded + included), _ego()
+        _FakeWorld(excluded + parked + included), _ego()
     )
     ids = {o["id"] for o in obstacles}
-    assert ids == {f"obs_{i}" for i in (1, 2, 3, 4, 5)}
+    assert ids == {f"obs_{i}" for i in (1, 2, 4, 5)}
     assert "obs_1000" not in ids  # Roads label excluded
     assert "obs_1002" not in ids  # Ground label excluded
 
@@ -439,3 +446,271 @@ def test_corrector_qp_falls_back_and_holds_for_fixed_obstacle():
         for k in kinds
     ), kinds
     assert float(np.max(corrected[:, 0])) < 24.0
+
+
+# ---------------------------------------------------------------------------
+# Stage 3 static probe-fix regressions (live CARLA Town10HD_Opt evidence)
+
+
+def _env_streetlight_arm(
+    obj_id,
+    base_x,
+    base_y,
+    bbox_cx,
+    bbox_cy,
+    ext_x=1.92,
+    ext_y=0.22,
+    yaw=-90.0,
+    cz=4.03,
+    ez=3.88,
+    label="Poles",
+    name="BP_StreetLight_simple78_SM_2",
+):
+    """Streetlight mesh whose bbox includes the overhead arm.
+
+    Live Town10HD_Opt: the pole shaft is at the object transform origin
+    (ray-cast verified), while bounding_box is offset ~1.71 m along the
+    arm and spans ground (z=0.15) to ~7.91 m.
+    """
+    bb = _BoundingBox(bbox_cx, bbox_cy, cz, ext_x, ext_y, ez, yaw)
+    tf = _Transform(base_x, base_y, 0.15, 0.0)
+    return _EnvObject(obj_id, name, label, bb, transform=tf)
+
+
+def test_overhead_arms_and_floating_props_excluded():
+    # Live false-positive geometry: overhead traffic-light arm crossing
+    # the lane at z=[4.22, 6.73] (S1_5/S1_6/S3_5/S4_6/S5_6 holds) and
+    # overhead streetlight luminaire at z=7.69 (S1_4 etc.).
+    traffic_arm = _env_pole(
+        201,
+        10.0,
+        0.0,
+        label="Poles",
+        name="BP_TrafficLightNew_T10_master_largeBIG_rsc13_Poles_9",
+        ex=4.94,
+        ey=0.70,
+        ez=1.26,
+        yaw=0.0,
+        z=5.48,
+    )
+    luminaire = _env_pole(
+        202,
+        12.0,
+        0.0,
+        label="Poles",
+        name="BP_StreetLight_simple68_SM_2",
+        ex=0.21,
+        ey=0.15,
+        ez=0.05,
+        z=7.69,
+    )
+    floating_fence = _env_pole(
+        203, 14.0, 0.0, label="Fences", ex=1.0, ey=0.2, ez=1.0, z=10.0
+    )
+    grounded_fence = _env_pole(
+        204, 16.0, 0.0, label="Fences", ex=1.0, ey=0.2, ez=1.0, z=1.0
+    )
+    # Low traffic-light base/shaft (z=[0.04, 0.88]) stays detected.
+    base = _env_pole(
+        205,
+        8.0,
+        0.0,
+        label="Poles",
+        name="BP_TrafficLightNew_T10_master_largeBIG_rsc13_Poles_9",
+        ex=0.28,
+        ey=0.28,
+        ez=0.42,
+        z=0.46,
+    )
+    obstacles = build_static_obstacle_context(
+        _FakeWorld([traffic_arm, luminaire, floating_fence, grounded_fence, base]),
+        _ego(),
+    )
+    assert {o["id"] for o in obstacles} == {"obs_204", "obs_205"}
+
+
+def test_armlike_pole_is_shrunk_to_pole_base_footprint():
+    # BP_StreetLight mesh: base (-31.14, 145.94), bbox centered at
+    # (-31.14, 144.23) with extent 1.92x0.22 (arm reaches across the lane
+    # when projected to 2D).  Base must become a compact ~0.5 m box and
+    # must not span the lane at y=0.
+    light = _env_streetlight_arm(
+        301,
+        base_x=-31.14,
+        base_y=145.94,
+        bbox_cx=-31.14,
+        bbox_cy=144.23,
+        yaw=-90.0,
+    )
+    ego = _Transform(-33.0, 144.2, 0.0, 0.0)  # eastbound road pose
+    obstacles = build_static_obstacle_context(_FakeWorld([light]), ego)
+    assert [o["id"] for o in obstacles] == ["obs_301"]
+    box = obstacles[0]
+    # Base is ~1.86 m ahead (east) and 1.74 m right (world +y -> ego -y).
+    assert abs((box["x1"] + box["x2"]) / 2 - 1.86) < 0.05
+    assert abs((box["y1"] + box["y2"]) / 2 - (-1.74)) < 0.05
+    assert box["x2"] - box["x1"] <= 0.6
+    assert box["y2"] - box["y1"] <= 0.6
+    assert box["y2"] < -1.0, "old 3.84 m arm footprint would span the lane"
+
+    checker = TrajectoryChecker(_RULES_DIR, interstep_check=True)
+    lane_plan = np.array(
+        [[0.0, 0.0], [3.0, 0.0], [6.0, 0.0], [9.0, 0.0], [12.0, 0.0], [15.0, 0.0]],
+        dtype=np.float32,
+    )
+    ok_lane, v_lane = checker.check(lane_plan, map_data={"fixed_obstacles": obstacles})
+    assert not any(x["rule"] == "fixed_obstacle_contact" for x in v_lane), v_lane
+
+    # A path drifting into the pole base must still be flagged.
+    hit_plan = np.array(
+        [[0.0, 0.0], [1.0, -1.0], [2.0, -1.9], [3.0, -2.8], [4.0, -3.7], [5.0, -4.6]],
+        dtype=np.float32,
+    )
+    ok_hit, v_hit = checker.check(hit_plan, map_data={"fixed_obstacles": obstacles})
+    assert not ok_hit
+    assert any(x["rule"] == "fixed_obstacle_contact" for x in v_hit), v_hit
+
+
+def test_prefix_s1_and_s3_pole_poses_still_return_pole_obstacles():
+    # Pre-fix neural-pilot collision geometry (live probe):
+    # S1 base (-31.14, 145.94) / pose (-33.0, 144.2) eastbound.
+    # S3 base (114.40, 40.92) / pose (112.1, 42.2) southbound.
+    from carla_context import world_point_to_ego
+
+    s1_light = _env_streetlight_arm(
+        401,
+        base_x=-31.14,
+        base_y=145.94,
+        bbox_cx=-31.14,
+        bbox_cy=144.23,
+        yaw=-90.0,
+    )
+    s1_ego = _Transform(-33.0, 144.2, 0.0, 0.0)
+    obs1 = build_static_obstacle_context(_FakeWorld([s1_light]), s1_ego)
+    assert "obs_401" in {o["id"] for o in obs1}
+    anchor_ego = world_point_to_ego(
+        np.array([-31.14, 145.94, 0.0]), s1_ego.get_matrix()
+    )
+    b1 = next(o for o in obs1 if o["id"] == "obs_401")
+    assert abs((b1["x1"] + b1["x2"]) / 2 - anchor_ego[0]) < 0.05
+    assert abs((b1["y1"] + b1["y2"]) / 2 - anchor_ego[1]) < 0.05
+
+    s3_light = _env_streetlight_arm(
+        402,
+        base_x=114.40,
+        base_y=40.92,
+        bbox_cx=112.69,
+        bbox_cy=40.92,
+        yaw=-180.0,
+        name="BP_StreetLight_simple55_SM_3",
+    )
+    s3_ego = _Transform(112.1, 42.2, 0.0, -90.0)
+    obs3 = build_static_obstacle_context(_FakeWorld([s3_light]), s3_ego)
+    assert "obs_402" in {o["id"] for o in obs3}
+    anchor3 = world_point_to_ego(
+        np.array([114.40, 40.92, 0.0]), s3_ego.get_matrix()
+    )
+    b3 = next(o for o in obs3 if o["id"] == "obs_402")
+    assert abs((b3["x1"] + b3["x2"]) / 2 - anchor3[0]) < 0.05
+    assert abs((b3["y1"] + b3["y2"]) / 2 - anchor3[1]) < 0.05
+
+    # A true on-path pole (base directly ahead) remains a checker hazard.
+    on_path = _env_streetlight_arm(
+        403,
+        base_x=12.0,
+        base_y=0.0,
+        bbox_cx=12.0,
+        bbox_cy=1.71,
+        yaw=90.0,
+    )
+    obs_on = build_static_obstacle_context(_FakeWorld([on_path]), _ego())
+    checker = TrajectoryChecker(_RULES_DIR, interstep_check=True)
+    plan = np.array(
+        [[0.0, 0.0], [4.0, 0.0], [8.0, 0.0], [12.0, 0.0], [16.0, 0.0], [20.0, 0.0]],
+        dtype=np.float32,
+    )
+    ok, violations = checker.check(plan, map_data={"fixed_obstacles": obs_on})
+    assert not ok
+    assert any(v["rule"] == "fixed_obstacle_contact" for v in violations), violations
+
+
+def test_parked_decor_vehicles_excluded_but_motorcycle_detected():
+    # Parked Car/Truck/Bicycle off-lane props (S1_4/S3_4/S4_4 AABB clip).
+    car = _env_pole(
+        501,
+        15.0,
+        -1.4,
+        label="Car",
+        name="SM_MercedesCCC_Parked_14_SM_0",
+        ex=2.34,
+        ey=1.00,
+        yaw=-70.0,
+        z=0.73,
+    )
+    truck = _env_pole(
+        502, 18.0, -2.0, label="Truck", name="SM_Truck", ex=3.67, ey=1.16, yaw=0.0
+    )
+    bike = _env_pole(
+        503, 20.0, -2.0, label="Bicycle", name="SM_RoadBike", ex=0.82, ey=0.19, yaw=0.0
+    )
+    moto = _env_pole(
+        504,
+        10.0,
+        0.0,
+        label="Motorcycle",
+        name="SM_Yamaha_2585_SM_0",
+        ex=1.10,
+        ey=0.43,
+        yaw=10.0,
+        z=0.77,
+    )
+    obstacles = build_static_obstacle_context(
+        _FakeWorld([car, truck, bike, moto]), _ego()
+    )
+    assert [o["id"] for o in obstacles] == ["obs_504"]
+
+    checker = TrajectoryChecker(_RULES_DIR, interstep_check=True)
+    plan = np.array(
+        [[0.0, 0.0], [3.0, 0.0], [6.0, 0.0], [9.0, 0.0], [12.0, 0.0], [15.0, 0.0]],
+        dtype=np.float32,
+    )
+    ok, violations = checker.check(plan, map_data={"fixed_obstacles": obstacles})
+    assert not ok
+    assert any(v["rule"] == "fixed_obstacle_contact" for v in violations), violations
+
+
+def test_live_s1_parked_car_aabb_clip_no_longer_holds_lane_plan():
+    # Exact S1_4 first-fail geometry: ego (95.6,127.3) yaw -46, lane plan
+    # follows a left curve; the rotated Mercedes parked ~3.0 m off the
+    # lane centre produced an ego AABB y<=2.89 that clipped the lane at
+    # x~17 (lane y~3.4) once inflated by the 0.9 m ego footprint.
+    car = _env_pole(
+        601,
+        108.50,
+        112.20,
+        label="Car",
+        name="SM_MercedesCCC_Parked_14_SM_0",
+        ex=2.34,
+        ey=1.00,
+        yaw=-70.0,
+        z=0.73,
+    )
+    ego = _Transform(95.6, 127.3, 0.0, -46.0)
+    obstacles = build_static_obstacle_context(_FakeWorld([car]), ego)
+    assert obstacles == []
+    # Direct check of the raw AABB geometry (pre-filter) confirms the old
+    # box reached the curved lane within checker footprint margin.
+    from carla_context import _box_corners_world, _corners_to_ego_aabb
+
+    raw_bb = car.bounding_box
+    raw_aabb = _corners_to_ego_aabb(
+        _box_corners_world(
+            (raw_bb.location.x, raw_bb.location.y, raw_bb.location.z),
+            raw_bb.rotation.yaw,
+            raw_bb.extent.x,
+            raw_bb.extent.y,
+        ),
+        ego.get_matrix(),
+    )
+    assert raw_aabb is not None
+    assert raw_aabb[3] > 2.5, raw_aabb

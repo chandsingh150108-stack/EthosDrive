@@ -43,22 +43,39 @@ MAX_AGENTS = 20
 AGENT_PATTERNS = ("vehicle.*", "walker.*")
 LIGHT_COLOR_MAP = {"Green": "green", "Yellow": "yellow", "Red": "red"}
 
-# Static-obstacle awareness (Stage 2).  Only solid, collision-hazard
-# environment-object labels observed on Town10HD_Opt are allowlisted:
-# Poles (streetlights/power poles/flagpoles; pre-fix S1/S3 pole hits),
-# Motorcycle (static.motorcycle case), parked Car/Truck/Bicycle, and
-# Fences/Walls.  Road surface (Roads/RoadLines/Ground/Sidewalks/
-# Terrain), Vegetation, Buildings, Water, RailTrack, TrafficSigns and
-# TrafficLight components, plus the heterogeneous Static/Dynamic/Other
-# buckets (dominated by instanced foliage and overhead wires) are
-# excluded to avoid drivable-surface and overhead false positives.
-STATIC_HAZARD_LABELS = frozenset(
-    {"Poles", "Motorcycle", "Car", "Truck", "Bicycle", "Fences", "Walls"}
-)
+# Static-obstacle awareness (Stage 2, tightened Stage 3 probe fix).
+# Only solid, collision-hazard environment-object labels observed on
+# Town10HD_Opt are allowlisted:
+#   Poles      - streetlights/power poles/flagpoles; pre-fix S1/S3 hits
+#   Motorcycle - static.motorcycle hazard (S4_3)
+#   Fences, Walls - solid roadside barriers
+# Road surface (Roads/RoadLines/Ground/Sidewalks/Terrain), Vegetation,
+# Buildings, Water, RailTrack, TrafficSigns and TrafficLight components,
+# plus the heterogeneous Static/Dynamic/Other buckets (dominated by
+# instanced foliage and overhead wires) are excluded to avoid
+# drivable-surface and overhead false positives.
+#
+# Parked Car/Truck/Bicycle environment props are also excluded: the live
+# probe found all 39 of them off the driving lanes (>=2.9 m from the lane
+# centreline vs 1.75 m half-width), and their rotated long footprints
+# inflate into lane-clipping ego-frame AABBs that falsely hold the ego
+# (S1_4/S3_4/S4_4).  Real vehicles are handled by AGENT_PATTERNS.
+STATIC_HAZARD_LABELS = frozenset({"Poles", "Motorcycle", "Fences", "Walls"})
 STATIC_CORRIDOR_FORWARD_M = 60.0
 STATIC_CORRIDOR_BACKWARD_M = 20.0
 STATIC_CORRIDOR_LATERAL_M = 20.0
 MAX_STATIC_OBSTACLES = 32
+# A static box is ignored when its bottom is more than this far above the
+# ego ground height: overhead streetlight/traffic-light arms (bottom
+# ~4.2--13.7 m on Town10HD_Opt) cannot collide with the ego.
+STATIC_EGO_HEIGHT_M = 2.0
+# Poles mesh bounding boxes bundle the horizontal overhead arm (e.g.
+# BP_StreetLight_simple* extent 1.92x0.22 m with the pole shaft at the
+# object transform location, confirmed by world.cast_ray).  Bounding-box
+# horizontal half-extents above this threshold are treated as arm-like
+# and collapsed to a compact footprint at the transform origin.
+POLE_ARM_EXTENT_M = 0.8
+POLE_BASE_HALF_M = 0.25
 
 
 def world_point_to_ego(p_world: np.ndarray, t_world_veh: np.ndarray):
@@ -454,18 +471,58 @@ def _corners_to_ego_aabb(corners, t_wv):
     return min(xs), min(ys), max(xs), max(ys)
 
 
-def _env_object_candidate(obj, t_wv):
+def _horizontal_point_in_obb(px, py, center, yaw_deg, ex, ey, tol=0.05):
+    """True if world point (px, py) lies in the horizontal oriented box."""
+    yaw = np.radians(float(yaw_deg))
+    ca, sa = float(np.cos(yaw)), float(np.sin(yaw))
+    dx, dy = float(px) - float(center[0]), float(py) - float(center[1])
+    lx = ca * dx + sa * dy
+    ly = -sa * dx + ca * dy
+    return abs(lx) <= abs(float(ex)) + tol and abs(ly) <= abs(float(ey)) + tol
+
+
+def _pole_box_geometry(obj, center, yaw, ex, ey):
+    """Tighten a Pole's horizontal footprint to its base when arm-like.
+
+    Live Town10HD_Opt probes and ray casts show streetlight/traffic-light
+    Pole boxes include the overhead arm, with the vertical shaft at the
+    object's transform origin.  For arm-like extents where that origin
+    lies inside the bbox, return a compact box at the origin; otherwise
+    keep the original bbox (e.g. power-line segments with tight extents).
+    """
+    if max(ex, ey) <= POLE_ARM_EXTENT_M:
+        return center, yaw, ex, ey
     try:
-        if _label_name(obj.type) not in STATIC_HAZARD_LABELS:
+        origin = obj.transform.location
+        ox, oy = float(origin.x), float(origin.y)
+        if not (np.isfinite(ox) and np.isfinite(oy)):
+            return center, yaw, ex, ey
+    except (RuntimeError, AttributeError, TypeError, ValueError):
+        return center, yaw, ex, ey
+    if not _horizontal_point_in_obb(ox, oy, center, yaw, ex, ey):
+        return center, yaw, ex, ey
+    half = min(max(ex, ey), POLE_BASE_HALF_M)
+    return (ox, oy, center[2]), 0.0, half, half
+
+
+def _env_object_candidate(obj, t_wv, ego_z=0.0):
+    try:
+        label = _label_name(obj.type)
+        if label not in STATIC_HAZARD_LABELS:
             return None
         bb = obj.bounding_box
         ex, ey = abs(float(bb.extent.x)), abs(float(bb.extent.y))
         if not (ex > 0.0 or ey > 0.0):
             return None
         c = bb.location
+        z_min = float(c.z) - abs(float(bb.extent.z))
+        if not np.isfinite(z_min) or z_min > float(ego_z) + STATIC_EGO_HEIGHT_M:
+            return None
         center = (float(c.x), float(c.y), float(c.z))
         rot = getattr(bb, "rotation", None)
         yaw = float(getattr(rot, "yaw", 0.0))
+        if label == "Poles":
+            center, yaw, ex, ey = _pole_box_geometry(obj, center, yaw, ex, ey)
         corners = _box_corners_world(center, yaw, ex, ey)
         aabb = _corners_to_ego_aabb(corners, t_wv)
         if aabb is None:
@@ -479,7 +536,7 @@ def _env_object_candidate(obj, t_wv):
         return None
 
 
-def _static_actor_candidate(actor, t_wv):
+def _static_actor_candidate(actor, t_wv, ego_z=0.0):
     try:
         type_id = str(getattr(actor, "type_id", ""))
         if not type_id.startswith("static"):
@@ -490,6 +547,12 @@ def _static_actor_candidate(actor, t_wv):
             return None
         t_actor = transform_matrix(actor.get_transform())
         bl = bb.location
+        center_world = t_actor @ np.array(
+            [float(bl.x), float(bl.y), float(bl.z), 1.0]
+        )
+        z_min = float(center_world[2]) - abs(float(bb.extent.z))
+        if not np.isfinite(z_min) or z_min > float(ego_z) + STATIC_EGO_HEIGHT_M:
+            return None
         rot = getattr(bb, "rotation", None)
         yaw_deg = float(getattr(rot, "yaw", 0.0))
         local_corners = _box_corners_world(
@@ -523,11 +586,16 @@ def build_static_obstacle_context(
     """Nearby static collision hazards -> checker ``fixed_obstacles``.
 
     Primary source: ``world.get_environment_objects(CityObjectLabel.Any)``
-    filtered to the observed solid-prop allowlist (poles, parked
-    motorcycles/cars/trucks/bicycles, fences, walls).  Fallback when
-    environment objects are unavailable/empty: ``world.get_actors()``
-    entries whose ``type_id`` starts with ``static`` (mapped CARLA props
-    are environment objects, so this covers dynamically spawned props).
+    filtered to the observed solid-prop allowlist (poles, motorcycles,
+    fences, walls).  Parked car/truck/bicycle decor props are excluded
+    (off-lane; rotated AABBs falsely clip the lane), and overhead-only
+    objects (bbox bottom more than STATIC_EGO_HEIGHT_M above the ego
+    ground) are dropped.  Arm-like Pole boxes are reduced to a compact
+    footprint at the object transform origin (the vertical shaft).
+    Fallback when environment objects are unavailable/empty:
+    ``world.get_actors()`` entries whose ``type_id`` starts with
+    ``static`` (mapped CARLA props are environment objects, so this
+    covers dynamically spawned props).
 
     EnvironmentObject bounding boxes are world-frame; actor bounding
     boxes are actor-local and receive the actor world matrix first.
@@ -539,6 +607,7 @@ def build_static_obstacle_context(
     Ids are deterministic, unique ASP-safe strings (``obs_<escaped>``).
     """
     t_wv = transform_matrix(ego_transform) if ego_transform is not None else np.eye(4)
+    ego_z = float(t_wv[2, 3]) if np.all(np.isfinite(t_wv[2, 3])) else 0.0
     if cull_range_m is not None:
         forward_m = float(cull_range_m)
     forward_m = max(0.0, float(forward_m))
@@ -567,7 +636,7 @@ def build_static_obstacle_context(
     drafts = []
     if env_objs:
         for obj in env_objs:
-            cand = _env_object_candidate(obj, t_wv)
+            cand = _env_object_candidate(obj, t_wv, ego_z)
             if cand is not None:
                 drafts.append(cand)
     else:
@@ -576,7 +645,7 @@ def build_static_obstacle_context(
         except Exception:
             actors = []
         for actor in actors:
-            cand = _static_actor_candidate(actor, t_wv)
+            cand = _static_actor_candidate(actor, t_wv, ego_z)
             if cand is not None:
                 drafts.append(cand)
 
