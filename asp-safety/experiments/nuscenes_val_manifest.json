@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at_utc": "2026-12-30T21:32:20.718609+00:00",
+  "generated_at_utc": "2026-12-31T03:24:12.762125+00:00",
   "raw_dir": "/data",
   "dataroot": "/data/nuscenes",
   "devkit": {
@@ -198,7 +198,11 @@
       3,
       4,
       5,
-      6
+      6,
+      7,
+      8,
+      9,
+      10
     ],
     "available_complete_parts": [
       1,
@@ -206,15 +210,14 @@
       3,
       4,
       5,
-      6
+      6,
+      7,
+      8,
+      9,
+      10
     ],
     "available_not_selected": [],
-    "ignored_partial_or_unrelated_files": [
-      "Unconfirmed 20339.crdownload",
-      "Unconfirmed 255638.crdownload",
-      "Unconfirmed 348101.crdownload",
-      "Unconfirmed 8511.crdownload"
-    ],
+    "ignored_partial_or_unrelated_files": [],
     "parts": [
       {
         "part": 1,
@@ -1515,15 +1518,894 @@
         "missing_files_sample": [],
         "invalid_jpeg_sample": [],
         "extracted_verified": true
+      },
+      {
+        "part": 7,
+        "archive": "v1.0-trainval07_keyframes.tgz",
+        "archive_size_bytes": 4177675764,
+        "listed_ok": true,
+        "camera_member_counts": {
+          "CAM_FRONT": 3441,
+          "CAM_FRONT_LEFT": 3441,
+          "CAM_FRONT_RIGHT": 3441,
+          "CAM_BACK": 3441,
+          "CAM_BACK_LEFT": 3441,
+          "CAM_BACK_RIGHT": 3441
+        },
+        "camera_members_total": 20646,
+        "camera_member_list_sha256": "067223e7f4d3289495aa33701ff6de14a79867477b217f73afaca924fcd02cee",
+        "unmapped_camera_members": 0,
+        "num_scenes_present": 85,
+        "scenes_present": [
+          "scene-0656",
+          "scene-0657",
+          "scene-0658",
+          "scene-0659",
+          "scene-0660",
+          "scene-0661",
+          "scene-0662",
+          "scene-0663",
+          "scene-0664",
+          "scene-0665",
+          "scene-0666",
+          "scene-0667",
+          "scene-0668",
+          "scene-0669",
+          "scene-0670",
+          "scene-0671",
+          "scene-0672",
+          "scene-0673",
+          "scene-0674",
+          "scene-0675",
+          "scene-0676",
+          "scene-0677",
+          "scene-0678",
+          "scene-0679",
+          "scene-0681",
+          "scene-0683",
+          "scene-0684",
+          "scene-0685",
+          "scene-0686",
+          "scene-0687",
+          "scene-0688",
+          "scene-0689",
+          "scene-0695",
+          "scene-0696",
+          "scene-0697",
+          "scene-0698",
+          "scene-0700",
+          "scene-0701",
+          "scene-0703",
+          "scene-0704",
+          "scene-0705",
+          "scene-0706",
+          "scene-0707",
+          "scene-0708",
+          "scene-0709",
+          "scene-0710",
+          "scene-0711",
+          "scene-0712",
+          "scene-0713",
+          "scene-0714",
+          "scene-0715",
+          "scene-0716",
+          "scene-0717",
+          "scene-0718",
+          "scene-0719",
+          "scene-0726",
+          "scene-0727",
+          "scene-0728",
+          "scene-0730",
+          "scene-0731",
+          "scene-0733",
+          "scene-0734",
+          "scene-0735",
+          "scene-0736",
+          "scene-0737",
+          "scene-0738",
+          "scene-0739",
+          "scene-0740",
+          "scene-0741",
+          "scene-0744",
+          "scene-0746",
+          "scene-0747",
+          "scene-0749",
+          "scene-0750",
+          "scene-0751",
+          "scene-0752",
+          "scene-0757",
+          "scene-0758",
+          "scene-0759",
+          "scene-0760",
+          "scene-0761",
+          "scene-0762",
+          "scene-0763",
+          "scene-0764",
+          "scene-0765"
+        ],
+        "num_val_scenes_present": 0,
+        "val_scenes_present": [],
+        "val_camera_members": 0,
+        "num_scenes_complete_within_part": 85,
+        "scenes_complete_within_part": [
+          "scene-0656",
+          "scene-0657",
+          "scene-0658",
+          "scene-0659",
+          "scene-0660",
+          "scene-0661",
+          "scene-0662",
+          "scene-0663",
+          "scene-0664",
+          "scene-0665",
+          "scene-0666",
+          "scene-0667",
+          "scene-0668",
+          "scene-0669",
+          "scene-0670",
+          "scene-0671",
+          "scene-0672",
+          "scene-0673",
+          "scene-0674",
+          "scene-0675",
+          "scene-0676",
+          "scene-0677",
+          "scene-0678",
+          "scene-0679",
+          "scene-0681",
+          "scene-0683",
+          "scene-0684",
+          "scene-0685",
+          "scene-0686",
+          "scene-0687",
+          "scene-0688",
+          "scene-0689",
+          "scene-0695",
+          "scene-0696",
+          "scene-0697",
+          "scene-0698",
+          "scene-0700",
+          "scene-0701",
+          "scene-0703",
+          "scene-0704",
+          "scene-0705",
+          "scene-0706",
+          "scene-0707",
+          "scene-0708",
+          "scene-0709",
+          "scene-0710",
+          "scene-0711",
+          "scene-0712",
+          "scene-0713",
+          "scene-0714",
+          "scene-0715",
+          "scene-0716",
+          "scene-0717",
+          "scene-0718",
+          "scene-0719",
+          "scene-0726",
+          "scene-0727",
+          "scene-0728",
+          "scene-0730",
+          "scene-0731",
+          "scene-0733",
+          "scene-0734",
+          "scene-0735",
+          "scene-0736",
+          "scene-0737",
+          "scene-0738",
+          "scene-0739",
+          "scene-0740",
+          "scene-0741",
+          "scene-0744",
+          "scene-0746",
+          "scene-0747",
+          "scene-0749",
+          "scene-0750",
+          "scene-0751",
+          "scene-0752",
+          "scene-0757",
+          "scene-0758",
+          "scene-0759",
+          "scene-0760",
+          "scene-0761",
+          "scene-0762",
+          "scene-0763",
+          "scene-0764",
+          "scene-0765"
+        ],
+        "extraction_skipped": false,
+        "missing_files_count": 0,
+        "invalid_jpeg_count": 0,
+        "missing_files_sample": [],
+        "invalid_jpeg_sample": [],
+        "extracted_verified": true
+      },
+      {
+        "part": 8,
+        "archive": "v1.0-trainval08_keyframes.tgz",
+        "archive_size_bytes": 4282633755,
+        "listed_ok": true,
+        "camera_member_counts": {
+          "CAM_FRONT": 3432,
+          "CAM_FRONT_LEFT": 3432,
+          "CAM_FRONT_RIGHT": 3432,
+          "CAM_BACK": 3432,
+          "CAM_BACK_LEFT": 3432,
+          "CAM_BACK_RIGHT": 3432
+        },
+        "camera_members_total": 20592,
+        "camera_member_list_sha256": "c74eb310d7c47da436e59a61e1ad78c1018e5e5795ca195a8d6634e5b29c0c4c",
+        "unmapped_camera_members": 0,
+        "num_scenes_present": 85,
+        "scenes_present": [
+          "scene-0767",
+          "scene-0768",
+          "scene-0769",
+          "scene-0770",
+          "scene-0771",
+          "scene-0775",
+          "scene-0777",
+          "scene-0778",
+          "scene-0780",
+          "scene-0781",
+          "scene-0782",
+          "scene-0783",
+          "scene-0784",
+          "scene-0786",
+          "scene-0787",
+          "scene-0789",
+          "scene-0790",
+          "scene-0791",
+          "scene-0792",
+          "scene-0794",
+          "scene-0795",
+          "scene-0796",
+          "scene-0797",
+          "scene-0798",
+          "scene-0799",
+          "scene-0800",
+          "scene-0802",
+          "scene-0803",
+          "scene-0804",
+          "scene-0805",
+          "scene-0806",
+          "scene-0808",
+          "scene-0809",
+          "scene-0810",
+          "scene-0811",
+          "scene-0812",
+          "scene-0813",
+          "scene-0815",
+          "scene-0816",
+          "scene-0817",
+          "scene-0819",
+          "scene-0820",
+          "scene-0821",
+          "scene-0822",
+          "scene-0847",
+          "scene-0848",
+          "scene-0849",
+          "scene-0850",
+          "scene-0851",
+          "scene-0852",
+          "scene-0853",
+          "scene-0854",
+          "scene-0855",
+          "scene-0856",
+          "scene-0858",
+          "scene-0860",
+          "scene-0861",
+          "scene-0862",
+          "scene-0863",
+          "scene-0864",
+          "scene-0865",
+          "scene-0866",
+          "scene-0868",
+          "scene-0869",
+          "scene-0870",
+          "scene-0871",
+          "scene-0872",
+          "scene-0873",
+          "scene-0875",
+          "scene-0876",
+          "scene-0877",
+          "scene-0878",
+          "scene-0880",
+          "scene-0882",
+          "scene-0883",
+          "scene-0884",
+          "scene-0885",
+          "scene-0886",
+          "scene-0887",
+          "scene-0888",
+          "scene-0889",
+          "scene-0890",
+          "scene-0891",
+          "scene-0892",
+          "scene-0893"
+        ],
+        "num_val_scenes_present": 18,
+        "val_scenes_present": [
+          "scene-0770",
+          "scene-0771",
+          "scene-0775",
+          "scene-0777",
+          "scene-0778",
+          "scene-0780",
+          "scene-0781",
+          "scene-0782",
+          "scene-0783",
+          "scene-0784",
+          "scene-0794",
+          "scene-0795",
+          "scene-0796",
+          "scene-0797",
+          "scene-0798",
+          "scene-0799",
+          "scene-0800",
+          "scene-0802"
+        ],
+        "val_camera_members": 4362,
+        "num_scenes_complete_within_part": 85,
+        "scenes_complete_within_part": [
+          "scene-0767",
+          "scene-0768",
+          "scene-0769",
+          "scene-0770",
+          "scene-0771",
+          "scene-0775",
+          "scene-0777",
+          "scene-0778",
+          "scene-0780",
+          "scene-0781",
+          "scene-0782",
+          "scene-0783",
+          "scene-0784",
+          "scene-0786",
+          "scene-0787",
+          "scene-0789",
+          "scene-0790",
+          "scene-0791",
+          "scene-0792",
+          "scene-0794",
+          "scene-0795",
+          "scene-0796",
+          "scene-0797",
+          "scene-0798",
+          "scene-0799",
+          "scene-0800",
+          "scene-0802",
+          "scene-0803",
+          "scene-0804",
+          "scene-0805",
+          "scene-0806",
+          "scene-0808",
+          "scene-0809",
+          "scene-0810",
+          "scene-0811",
+          "scene-0812",
+          "scene-0813",
+          "scene-0815",
+          "scene-0816",
+          "scene-0817",
+          "scene-0819",
+          "scene-0820",
+          "scene-0821",
+          "scene-0822",
+          "scene-0847",
+          "scene-0848",
+          "scene-0849",
+          "scene-0850",
+          "scene-0851",
+          "scene-0852",
+          "scene-0853",
+          "scene-0854",
+          "scene-0855",
+          "scene-0856",
+          "scene-0858",
+          "scene-0860",
+          "scene-0861",
+          "scene-0862",
+          "scene-0863",
+          "scene-0864",
+          "scene-0865",
+          "scene-0866",
+          "scene-0868",
+          "scene-0869",
+          "scene-0870",
+          "scene-0871",
+          "scene-0872",
+          "scene-0873",
+          "scene-0875",
+          "scene-0876",
+          "scene-0877",
+          "scene-0878",
+          "scene-0880",
+          "scene-0882",
+          "scene-0883",
+          "scene-0884",
+          "scene-0885",
+          "scene-0886",
+          "scene-0887",
+          "scene-0888",
+          "scene-0889",
+          "scene-0890",
+          "scene-0891",
+          "scene-0892",
+          "scene-0893"
+        ],
+        "extraction_skipped": false,
+        "missing_files_count": 0,
+        "invalid_jpeg_count": 0,
+        "missing_files_sample": [],
+        "invalid_jpeg_sample": [],
+        "extracted_verified": true
+      },
+      {
+        "part": 9,
+        "archive": "v1.0-trainval09_keyframes.tgz",
+        "archive_size_bytes": 4814177310,
+        "listed_ok": true,
+        "camera_member_counts": {
+          "CAM_FRONT": 3438,
+          "CAM_FRONT_LEFT": 3438,
+          "CAM_FRONT_RIGHT": 3438,
+          "CAM_BACK": 3438,
+          "CAM_BACK_LEFT": 3438,
+          "CAM_BACK_RIGHT": 3438
+        },
+        "camera_members_total": 20628,
+        "camera_member_list_sha256": "e7dbb9352f6b816571d2ce69c1a8f48af1d4c3217b9e16dff81520532af40e17",
+        "unmapped_camera_members": 0,
+        "num_scenes_present": 85,
+        "scenes_present": [
+          "scene-0894",
+          "scene-0895",
+          "scene-0896",
+          "scene-0897",
+          "scene-0898",
+          "scene-0899",
+          "scene-0900",
+          "scene-0901",
+          "scene-0902",
+          "scene-0903",
+          "scene-0904",
+          "scene-0905",
+          "scene-0906",
+          "scene-0907",
+          "scene-0908",
+          "scene-0909",
+          "scene-0910",
+          "scene-0911",
+          "scene-0912",
+          "scene-0913",
+          "scene-0914",
+          "scene-0915",
+          "scene-0916",
+          "scene-0917",
+          "scene-0919",
+          "scene-0920",
+          "scene-0921",
+          "scene-0922",
+          "scene-0923",
+          "scene-0924",
+          "scene-0925",
+          "scene-0926",
+          "scene-0927",
+          "scene-0928",
+          "scene-0929",
+          "scene-0930",
+          "scene-0931",
+          "scene-0945",
+          "scene-0947",
+          "scene-0949",
+          "scene-0952",
+          "scene-0953",
+          "scene-0955",
+          "scene-0956",
+          "scene-0957",
+          "scene-0958",
+          "scene-0959",
+          "scene-0960",
+          "scene-0961",
+          "scene-0962",
+          "scene-0963",
+          "scene-0966",
+          "scene-0967",
+          "scene-0968",
+          "scene-0969",
+          "scene-0971",
+          "scene-0972",
+          "scene-0975",
+          "scene-0976",
+          "scene-0977",
+          "scene-0978",
+          "scene-0979",
+          "scene-0980",
+          "scene-0981",
+          "scene-0982",
+          "scene-0983",
+          "scene-0984",
+          "scene-0988",
+          "scene-0989",
+          "scene-0990",
+          "scene-0991",
+          "scene-0992",
+          "scene-0994",
+          "scene-0995",
+          "scene-0996",
+          "scene-0997",
+          "scene-0998",
+          "scene-0999",
+          "scene-1000",
+          "scene-1001",
+          "scene-1002",
+          "scene-1003",
+          "scene-1004",
+          "scene-1005",
+          "scene-1006"
+        ],
+        "num_val_scenes_present": 35,
+        "val_scenes_present": [
+          "scene-0904",
+          "scene-0905",
+          "scene-0906",
+          "scene-0907",
+          "scene-0908",
+          "scene-0909",
+          "scene-0910",
+          "scene-0911",
+          "scene-0912",
+          "scene-0913",
+          "scene-0914",
+          "scene-0915",
+          "scene-0916",
+          "scene-0917",
+          "scene-0919",
+          "scene-0920",
+          "scene-0921",
+          "scene-0922",
+          "scene-0923",
+          "scene-0924",
+          "scene-0925",
+          "scene-0926",
+          "scene-0927",
+          "scene-0928",
+          "scene-0929",
+          "scene-0930",
+          "scene-0931",
+          "scene-0962",
+          "scene-0963",
+          "scene-0966",
+          "scene-0967",
+          "scene-0968",
+          "scene-0969",
+          "scene-0971",
+          "scene-0972"
+        ],
+        "val_camera_members": 8502,
+        "num_scenes_complete_within_part": 85,
+        "scenes_complete_within_part": [
+          "scene-0894",
+          "scene-0895",
+          "scene-0896",
+          "scene-0897",
+          "scene-0898",
+          "scene-0899",
+          "scene-0900",
+          "scene-0901",
+          "scene-0902",
+          "scene-0903",
+          "scene-0904",
+          "scene-0905",
+          "scene-0906",
+          "scene-0907",
+          "scene-0908",
+          "scene-0909",
+          "scene-0910",
+          "scene-0911",
+          "scene-0912",
+          "scene-0913",
+          "scene-0914",
+          "scene-0915",
+          "scene-0916",
+          "scene-0917",
+          "scene-0919",
+          "scene-0920",
+          "scene-0921",
+          "scene-0922",
+          "scene-0923",
+          "scene-0924",
+          "scene-0925",
+          "scene-0926",
+          "scene-0927",
+          "scene-0928",
+          "scene-0929",
+          "scene-0930",
+          "scene-0931",
+          "scene-0945",
+          "scene-0947",
+          "scene-0949",
+          "scene-0952",
+          "scene-0953",
+          "scene-0955",
+          "scene-0956",
+          "scene-0957",
+          "scene-0958",
+          "scene-0959",
+          "scene-0960",
+          "scene-0961",
+          "scene-0962",
+          "scene-0963",
+          "scene-0966",
+          "scene-0967",
+          "scene-0968",
+          "scene-0969",
+          "scene-0971",
+          "scene-0972",
+          "scene-0975",
+          "scene-0976",
+          "scene-0977",
+          "scene-0978",
+          "scene-0979",
+          "scene-0980",
+          "scene-0981",
+          "scene-0982",
+          "scene-0983",
+          "scene-0984",
+          "scene-0988",
+          "scene-0989",
+          "scene-0990",
+          "scene-0991",
+          "scene-0992",
+          "scene-0994",
+          "scene-0995",
+          "scene-0996",
+          "scene-0997",
+          "scene-0998",
+          "scene-0999",
+          "scene-1000",
+          "scene-1001",
+          "scene-1002",
+          "scene-1003",
+          "scene-1004",
+          "scene-1005",
+          "scene-1006"
+        ],
+        "extraction_skipped": false,
+        "missing_files_count": 0,
+        "invalid_jpeg_count": 0,
+        "missing_files_sample": [],
+        "invalid_jpeg_sample": [],
+        "extracted_verified": true
+      },
+      {
+        "part": 10,
+        "archive": "v1.0-trainval10_keyframes.tgz",
+        "archive_size_bytes": 6198448085,
+        "listed_ok": true,
+        "camera_member_counts": {
+          "CAM_FRONT": 3420,
+          "CAM_FRONT_LEFT": 3420,
+          "CAM_FRONT_RIGHT": 3420,
+          "CAM_BACK": 3420,
+          "CAM_BACK_LEFT": 3420,
+          "CAM_BACK_RIGHT": 3420
+        },
+        "camera_members_total": 20520,
+        "camera_member_list_sha256": "385bc6b4cc5ad9731f8726f0b3c8b607c0e6e3ec847b74968b5e9f578833415a",
+        "unmapped_camera_members": 0,
+        "num_scenes_present": 85,
+        "scenes_present": [
+          "scene-1007",
+          "scene-1008",
+          "scene-1009",
+          "scene-1010",
+          "scene-1011",
+          "scene-1012",
+          "scene-1013",
+          "scene-1014",
+          "scene-1015",
+          "scene-1016",
+          "scene-1017",
+          "scene-1018",
+          "scene-1019",
+          "scene-1020",
+          "scene-1021",
+          "scene-1022",
+          "scene-1023",
+          "scene-1024",
+          "scene-1025",
+          "scene-1044",
+          "scene-1045",
+          "scene-1046",
+          "scene-1047",
+          "scene-1048",
+          "scene-1049",
+          "scene-1050",
+          "scene-1051",
+          "scene-1052",
+          "scene-1053",
+          "scene-1054",
+          "scene-1055",
+          "scene-1056",
+          "scene-1057",
+          "scene-1058",
+          "scene-1059",
+          "scene-1060",
+          "scene-1061",
+          "scene-1062",
+          "scene-1063",
+          "scene-1064",
+          "scene-1065",
+          "scene-1066",
+          "scene-1067",
+          "scene-1068",
+          "scene-1069",
+          "scene-1070",
+          "scene-1071",
+          "scene-1072",
+          "scene-1073",
+          "scene-1074",
+          "scene-1075",
+          "scene-1076",
+          "scene-1077",
+          "scene-1078",
+          "scene-1079",
+          "scene-1080",
+          "scene-1081",
+          "scene-1082",
+          "scene-1083",
+          "scene-1084",
+          "scene-1085",
+          "scene-1086",
+          "scene-1087",
+          "scene-1088",
+          "scene-1089",
+          "scene-1090",
+          "scene-1091",
+          "scene-1092",
+          "scene-1093",
+          "scene-1094",
+          "scene-1095",
+          "scene-1096",
+          "scene-1097",
+          "scene-1098",
+          "scene-1099",
+          "scene-1100",
+          "scene-1101",
+          "scene-1102",
+          "scene-1104",
+          "scene-1105",
+          "scene-1106",
+          "scene-1107",
+          "scene-1108",
+          "scene-1109",
+          "scene-1110"
+        ],
+        "num_val_scenes_present": 15,
+        "val_scenes_present": [
+          "scene-1059",
+          "scene-1060",
+          "scene-1061",
+          "scene-1062",
+          "scene-1063",
+          "scene-1064",
+          "scene-1065",
+          "scene-1066",
+          "scene-1067",
+          "scene-1068",
+          "scene-1069",
+          "scene-1070",
+          "scene-1071",
+          "scene-1072",
+          "scene-1073"
+        ],
+        "val_camera_members": 3612,
+        "num_scenes_complete_within_part": 85,
+        "scenes_complete_within_part": [
+          "scene-1007",
+          "scene-1008",
+          "scene-1009",
+          "scene-1010",
+          "scene-1011",
+          "scene-1012",
+          "scene-1013",
+          "scene-1014",
+          "scene-1015",
+          "scene-1016",
+          "scene-1017",
+          "scene-1018",
+          "scene-1019",
+          "scene-1020",
+          "scene-1021",
+          "scene-1022",
+          "scene-1023",
+          "scene-1024",
+          "scene-1025",
+          "scene-1044",
+          "scene-1045",
+          "scene-1046",
+          "scene-1047",
+          "scene-1048",
+          "scene-1049",
+          "scene-1050",
+          "scene-1051",
+          "scene-1052",
+          "scene-1053",
+          "scene-1054",
+          "scene-1055",
+          "scene-1056",
+          "scene-1057",
+          "scene-1058",
+          "scene-1059",
+          "scene-1060",
+          "scene-1061",
+          "scene-1062",
+          "scene-1063",
+          "scene-1064",
+          "scene-1065",
+          "scene-1066",
+          "scene-1067",
+          "scene-1068",
+          "scene-1069",
+          "scene-1070",
+          "scene-1071",
+          "scene-1072",
+          "scene-1073",
+          "scene-1074",
+          "scene-1075",
+          "scene-1076",
+          "scene-1077",
+          "scene-1078",
+          "scene-1079",
+          "scene-1080",
+          "scene-1081",
+          "scene-1082",
+          "scene-1083",
+          "scene-1084",
+          "scene-1085",
+          "scene-1086",
+          "scene-1087",
+          "scene-1088",
+          "scene-1089",
+          "scene-1090",
+          "scene-1091",
+          "scene-1092",
+          "scene-1093",
+          "scene-1094",
+          "scene-1095",
+          "scene-1096",
+          "scene-1097",
+          "scene-1098",
+          "scene-1099",
+          "scene-1100",
+          "scene-1101",
+          "scene-1102",
+          "scene-1104",
+          "scene-1105",
+          "scene-1106",
+          "scene-1107",
+          "scene-1108",
+          "scene-1109",
+          "scene-1110"
+        ],
+        "extraction_skipped": false,
+        "missing_files_count": 0,
+        "invalid_jpeg_count": 0,
+        "missing_files_sample": [],
+        "invalid_jpeg_sample": [],
+        "extracted_verified": true
       }
     ],
-    "selected_camera_members_total": 122508
+    "selected_camera_members_total": 204894
   },
   "official_val": {
     "split_source": "nuscenes.utils.splits.val",
     "total_val_scenes": 150,
-    "complete_scene_count": 82,
-    "incomplete_scene_count": 68,
+    "complete_scene_count": 150,
+    "incomplete_scene_count": 0,
     "complete_scenes": [
       {
         "scene_name": "scene-0003",
@@ -3000,9 +3882,7 @@
           6
         ],
         "complete": true
-      }
-    ],
-    "incomplete_scenes": [
+      },
       {
         "scene_name": "scene-0770",
         "scene_token": "aedcd3cf7c4a49d7a4a43ab7443a9eb1",
@@ -3012,12 +3892,14 @@
         "first_sample_token": "4cecbedd7c9c406ba5a0b22a3fa2e49c",
         "last_sample_token": "d09375a2666a4648b449797adeaa1a0e",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0771",
@@ -3028,12 +3910,14 @@
         "first_sample_token": "5a3a15f4ebdb4e6b83eb58628dc8e83f",
         "last_sample_token": "ae38eb6709154a07896f8c182f7b7024",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0775",
@@ -3044,12 +3928,14 @@
         "first_sample_token": "e836d06299ce46b884b9187ac6017579",
         "last_sample_token": "36335281ce184e9e92d39662f8de2d20",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0777",
@@ -3060,12 +3946,14 @@
         "first_sample_token": "bb10039077c74099b51fb67300391659",
         "last_sample_token": "a807076928254574b66ed3b9f5893526",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0778",
@@ -3076,12 +3964,14 @@
         "first_sample_token": "485c78dbfed04fd5a6aad2a88b116fe9",
         "last_sample_token": "a9e3df9ee5ba4792af4826c217f5ff6b",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0780",
@@ -3092,12 +3982,14 @@
         "first_sample_token": "7949609177914534a89a8c7985ae4db7",
         "last_sample_token": "dcc4df4be89c4ee4a04583d3b59b292b",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0781",
@@ -3108,12 +4000,14 @@
         "first_sample_token": "87c3788da01f4f63953f35383d0f5095",
         "last_sample_token": "d6fdf61dee47483393b8168a82f2e7d4",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0782",
@@ -3124,12 +4018,14 @@
         "first_sample_token": "9699d6a8d9384f8885e8c5318bc621ab",
         "last_sample_token": "7171fa8dc7134a5d899df4a8624722fe",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0783",
@@ -3140,12 +4036,14 @@
         "first_sample_token": "e829650532104af6bdb060d75924421f",
         "last_sample_token": "99d46eeaf8964056ba26f7f42d0287b7",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0784",
@@ -3156,12 +4054,14 @@
         "first_sample_token": "abad69b7e6194c95b18a054aa082cfb8",
         "last_sample_token": "15941cb0513448e6a149afb7d954da9a",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0794",
@@ -3172,12 +4072,14 @@
         "first_sample_token": "159f9a70a6d64e27a38b3b2668b5a68e",
         "last_sample_token": "598c200674194f2896072b0b4017c487",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0795",
@@ -3188,12 +4090,14 @@
         "first_sample_token": "f8e8dd98088d458abb0a664330403168",
         "last_sample_token": "e1c44489b96348cbb245a216400caa52",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0796",
@@ -3204,12 +4108,14 @@
         "first_sample_token": "c1676a2feac74eee8aa38ca3901787d6",
         "last_sample_token": "63c24b51feb94f14bec29022dae4975d",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0797",
@@ -3220,12 +4126,14 @@
         "first_sample_token": "604d12ebcf784c3f945189f79262f19c",
         "last_sample_token": "caf5bbd3211f4fef8697c367d87108a2",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0798",
@@ -3236,12 +4144,14 @@
         "first_sample_token": "154dbc8467d64780a1acffda0193d46b",
         "last_sample_token": "f05b1a3aeb124d5a9147810060d7a346",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0799",
@@ -3252,12 +4162,14 @@
         "first_sample_token": "2eef1a0ab4484a1faa73e7c2a048149e",
         "last_sample_token": "7293ddbc5b834c0fa17a8ed1a03e3d1a",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0800",
@@ -3268,12 +4180,14 @@
         "first_sample_token": "94cd383effba4e688570233a060a13f4",
         "last_sample_token": "43e2717b9adc44ba97080cdc052f3f25",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0802",
@@ -3284,12 +4198,14 @@
         "first_sample_token": "63e3bc947eed4823b00e1beadecd3be3",
         "last_sample_token": "9a5941c6855342f4ac71605b96376950",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          8
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0904",
@@ -3300,12 +4216,14 @@
         "first_sample_token": "4e04d32a9949430287c14d49851f6f55",
         "last_sample_token": "26228f644fbd49e2a451b732edad1141",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0905",
@@ -3316,12 +4234,14 @@
         "first_sample_token": "bc94beb70f694ee8a0399c4e7e1fc2d0",
         "last_sample_token": "02f6ae7cee4f43c9b9fb1bb206c3f64b",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0906",
@@ -3332,12 +4252,14 @@
         "first_sample_token": "2fb7b5d1eab24b13abb4e0703850dba9",
         "last_sample_token": "00a9b6fdf99143c4aabaaca13004c2be",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0907",
@@ -3348,12 +4270,14 @@
         "first_sample_token": "e693989d8ad141608999200df71aca71",
         "last_sample_token": "f224f2685d184030bb959faeba154abe",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0908",
@@ -3364,12 +4288,14 @@
         "first_sample_token": "a4782f7ade234010b5b50553403f6e79",
         "last_sample_token": "a3266f58ac894607bdf8d638097e72f2",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0909",
@@ -3380,12 +4306,14 @@
         "first_sample_token": "3abf81a7c3894000a4c508e6ced0caca",
         "last_sample_token": "47ae08785ebf4660ba1faa2f47898454",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0910",
@@ -3396,12 +4324,14 @@
         "first_sample_token": "43da50265dfa4876bdf1efed38e7a261",
         "last_sample_token": "254812b1bac44fa88a9c2a1de6cdee5a",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0911",
@@ -3412,12 +4342,14 @@
         "first_sample_token": "d056b9bdd56f44669540c6c323042d30",
         "last_sample_token": "93780af308e34949b05d610601614472",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0912",
@@ -3428,12 +4360,14 @@
         "first_sample_token": "8487e4c995874bb2aeb41d6484717d10",
         "last_sample_token": "66dcc398f35845de99fd4ac9f2b98576",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0913",
@@ -3444,12 +4378,14 @@
         "first_sample_token": "1f048fa210c64e80b9d57e3dc757702c",
         "last_sample_token": "98ce116013fa4ff18adfb93576e0eba5",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0914",
@@ -3460,12 +4396,14 @@
         "first_sample_token": "f8de6e9a14d34f2791c21a07ce5d47c5",
         "last_sample_token": "9827d52b3aa2484c8901f67f89742e15",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0915",
@@ -3476,12 +4414,14 @@
         "first_sample_token": "7f8368b7a14341b3bef03a7aec63f9b5",
         "last_sample_token": "b3a3946a5cbb47dda44a5c81a41f3d13",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0916",
@@ -3492,12 +4432,14 @@
         "first_sample_token": "b5989651183643369174912bc5641d3b",
         "last_sample_token": "b4ff30109dd14c89b24789dc5713cf8c",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0917",
@@ -3508,12 +4450,14 @@
         "first_sample_token": "8c5c08c818d247ee9de5aa08e6762003",
         "last_sample_token": "3055a14ea9f0401eb9f44c06eea6246e",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0919",
@@ -3524,12 +4468,14 @@
         "first_sample_token": "bd0c27135b3c43c6b0e59f03fdf441cb",
         "last_sample_token": "d9eb1374b0944591a8b4fd44c92f57b5",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0920",
@@ -3540,12 +4486,14 @@
         "first_sample_token": "e8a25125ab404726ab03976d3871c460",
         "last_sample_token": "4e66585f4bf34260b99d4a8ed26940fa",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0921",
@@ -3556,12 +4504,14 @@
         "first_sample_token": "852e22dbdbbf422e99224c488d7618bf",
         "last_sample_token": "ebf56872f9a54139abeeffdd3c880263",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0922",
@@ -3572,12 +4522,14 @@
         "first_sample_token": "73c335a2a207457ea36cc855b2417bd9",
         "last_sample_token": "bb12ced8c5ac4dfbaa4347a9cb7dbb35",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0923",
@@ -3588,12 +4540,14 @@
         "first_sample_token": "c07a480048b04e989f6fc1e002e5c5b8",
         "last_sample_token": "ddabe094928e418fa6bd00bda4544612",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0924",
@@ -3604,12 +4558,14 @@
         "first_sample_token": "c201dea88033406fb304747d32b823a6",
         "last_sample_token": "00fa4bf2e838438dbf9902b201a26b59",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0925",
@@ -3620,12 +4576,14 @@
         "first_sample_token": "e6fcfc5cd0254eee901c1bbc0a30a6ba",
         "last_sample_token": "2bdb1731909b44278640890b57f92c48",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0926",
@@ -3636,12 +4594,14 @@
         "first_sample_token": "45eda670b5a840acbb730aac15e63b19",
         "last_sample_token": "479e52006a424e26bf9ad009e5b393f7",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0927",
@@ -3652,12 +4612,14 @@
         "first_sample_token": "5d785cd90a884e0ebf9c5047a527df76",
         "last_sample_token": "89897ce743024d1eb39474937bdab6d0",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0928",
@@ -3668,12 +4630,14 @@
         "first_sample_token": "fd0915986a6444ee8296894d2a307291",
         "last_sample_token": "7e06e46c6ecd41cbb6bf92aaee90ac3f",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0929",
@@ -3684,12 +4648,14 @@
         "first_sample_token": "dad9942ea8f1409985140f500c69c88e",
         "last_sample_token": "402da35d7cae4f388432f536d5b74137",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0930",
@@ -3700,12 +4666,14 @@
         "first_sample_token": "e57fa7124f6741e697b1841bc023a90f",
         "last_sample_token": "5619b8bdfb474f738fa53d8a3c2c2d49",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0931",
@@ -3716,12 +4684,14 @@
         "first_sample_token": "b139c133286247d48093bba9151920b2",
         "last_sample_token": "9fc32f878bfc48e7917b5f24db487cc9",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0962",
@@ -3732,12 +4702,14 @@
         "first_sample_token": "b2a93b022374432d917cc7db15ca023a",
         "last_sample_token": "92b931434b8d4cac8caa723d91b097df",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0963",
@@ -3748,12 +4720,14 @@
         "first_sample_token": "637fc435f95f4bc1b72f09811f2d78d2",
         "last_sample_token": "ce7c414656da4ddc90b8f1b82f1169d8",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0966",
@@ -3764,12 +4738,14 @@
         "first_sample_token": "b5cbf927fe0d47c39a9c1d1b05279c55",
         "last_sample_token": "44209d7fe32249279e9001af666b237d",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0967",
@@ -3780,12 +4756,14 @@
         "first_sample_token": "23d02c83708b4f5e9579bbd99370a672",
         "last_sample_token": "0e35bd839418489c82308484df3ea1ec",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0968",
@@ -3796,12 +4774,14 @@
         "first_sample_token": "aa298fdc84fb489a911a3f363d3beda9",
         "last_sample_token": "39be0b5cc87045a793f410f20c54ef8f",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0969",
@@ -3812,12 +4792,14 @@
         "first_sample_token": "923b34d42c5048c0a4db75c65de52f3c",
         "last_sample_token": "c65d818108874033a84ea118bd9b99d3",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0971",
@@ -3828,12 +4810,14 @@
         "first_sample_token": "45c4bd03ee6f4a369dd42abf08dc3957",
         "last_sample_token": "b6fdaeddf39c44a5a828e7c340a0b6d8",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-0972",
@@ -3844,12 +4828,14 @@
         "first_sample_token": "e80bfd61023745b0a97caae3ff4a1727",
         "last_sample_token": "4fd04b5e164f405dbbc19f7f3652031c",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          9
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1059",
@@ -3860,12 +4846,14 @@
         "first_sample_token": "cb4504edb87a40d4b650cd5860f6c3b7",
         "last_sample_token": "5253c29c4cf64f01b43f64c9e5dfedb4",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1060",
@@ -3876,12 +4864,14 @@
         "first_sample_token": "e74b8ce0b1824e0c8167f2534d8d4f7d",
         "last_sample_token": "2deffe9affa24bb2ae3f6f440cb8a01e",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1061",
@@ -3892,12 +4882,14 @@
         "first_sample_token": "79f6489272c24d3ebc5e225ce6ff2aea",
         "last_sample_token": "28eb331d407e41e0804cdd59b02fb7a4",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1062",
@@ -3908,12 +4900,14 @@
         "first_sample_token": "617899966d3e4fea9042a1f1a26b764e",
         "last_sample_token": "4f371688b8af4d2bac93df275036b909",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1063",
@@ -3924,12 +4918,14 @@
         "first_sample_token": "42c250251b504ee8a5f1e49def135715",
         "last_sample_token": "4b36703115d547dc8611741eb213da76",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1064",
@@ -3940,12 +4936,14 @@
         "first_sample_token": "b62a484b94a04ae4b1b2729fb2064696",
         "last_sample_token": "9435f31153e845c59b8481126eadc094",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1065",
@@ -3956,12 +4954,14 @@
         "first_sample_token": "dc2def2a7bc94693b67eba2ffbe13a56",
         "last_sample_token": "0888060b915444b592ab9ae2527b9d80",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1066",
@@ -3972,12 +4972,14 @@
         "first_sample_token": "21bb21c84c3e43908cd554db2686278f",
         "last_sample_token": "887e6f18b1b341d9b55bc4289c2e0388",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1067",
@@ -3988,12 +4990,14 @@
         "first_sample_token": "b6a9d120895e4207a0527ad4b3284d42",
         "last_sample_token": "ff729b4a16a74350a0faa2b094ebfb2a",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1068",
@@ -4004,12 +5008,14 @@
         "first_sample_token": "2920a3315ccd4fefb30fb0468ebb2351",
         "last_sample_token": "f22f8f2fc7314b028419d8332c03a049",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1069",
@@ -4020,12 +5026,14 @@
         "first_sample_token": "b58985f7ddc2454d95cb84a65d1fe9fe",
         "last_sample_token": "5ba9f3b30a5d42aeb790bfca7648bf77",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1070",
@@ -4036,12 +5044,14 @@
         "first_sample_token": "23779301ebc34c1284e539ddf057f0b4",
         "last_sample_token": "1be89dec99ca4b3d8bad9acf8a7edfa5",
         "expected_camera_images": 246,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 246,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 246,
+        "valid_on_disk": 246,
+        "present_and_covered_by_selected_parts": 246,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1071",
@@ -4052,12 +5062,14 @@
         "first_sample_token": "7e351605549547f8af19432917f23b73",
         "last_sample_token": "58ac8c22238e43efa70279ddaba46180",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1072",
@@ -4068,12 +5080,14 @@
         "first_sample_token": "f9ad282e31ce47d5a16dffc3b25c456a",
         "last_sample_token": "7d9d76585f0d4af98e44a09f71ca6c0a",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       },
       {
         "scene_name": "scene-1073",
@@ -4084,14 +5098,17 @@
         "first_sample_token": "127c5ddf95e947ef96888e56d5a355f6",
         "last_sample_token": "f0ee73d43c2748fbb584d1a062e2773a",
         "expected_camera_images": 240,
-        "provided_by_selected_parts": 0,
-        "valid_on_disk": 0,
-        "present_and_covered_by_selected_parts": 0,
-        "missing_camera_images": 240,
-        "parts_with_members": [],
-        "complete": false
+        "provided_by_selected_parts": 240,
+        "valid_on_disk": 240,
+        "present_and_covered_by_selected_parts": 240,
+        "missing_camera_images": 0,
+        "parts_with_members": [
+          10
+        ],
+        "complete": true
       }
     ],
+    "incomplete_scenes": [],
     "complete_scene_names": [
       "scene-0003",
       "scene-0012",
@@ -4174,9 +5191,7 @@
       "scene-0635",
       "scene-0636",
       "scene-0637",
-      "scene-0638"
-    ],
-    "missing_scene_names": [
+      "scene-0638",
       "scene-0770",
       "scene-0771",
       "scene-0775",
@@ -4246,6 +5261,7 @@
       "scene-1072",
       "scene-1073"
     ],
+    "missing_scene_names": [],
     "coverage_by_part": {
       "1": {
         "val_scenes_present": 23,
@@ -4270,27 +5286,38 @@
       "6": {
         "val_scenes_present": 26,
         "val_camera_members": 6288
+      },
+      "7": {
+        "val_scenes_present": 0,
+        "val_camera_members": 0
+      },
+      "8": {
+        "val_scenes_present": 18,
+        "val_camera_members": 4362
+      },
+      "9": {
+        "val_scenes_present": 35,
+        "val_camera_members": 8502
+      },
+      "10": {
+        "val_scenes_present": 15,
+        "val_camera_members": 3612
       }
     },
-    "remaining_parts_expected": [
-      7,
-      8,
-      9,
-      10
-    ]
+    "remaining_parts_expected": []
   },
   "estimates": {
-    "complete_val_scenes": 82,
+    "complete_val_scenes": 150,
     "total_val_scenes": 150,
-    "complete_val_keyframe_samples": 3273,
-    "complete_val_camera_images": 19638,
-    "mean_samples_per_complete_scene": 39.915,
+    "complete_val_keyframe_samples": 6019,
+    "complete_val_camera_images": 36114,
+    "mean_samples_per_complete_scene": 40.127,
     "min_samples_per_complete_scene": 39,
     "max_samples_per_complete_scene": 41,
     "repo_n_past": 4,
-    "sliding_windows_with_n_past4": 2945,
+    "sliding_windows_with_n_past4": 5419,
     "window_definition": "sliding sequences of n_past+1=5 consecutive keyframes within a complete scene: sum(max(0, nbr_samples - 4))",
-    "canonical_middle_sample_windows": 82
+    "canonical_middle_sample_windows": 150
   },
   "verification": {
     "all_checks_passed": true,
@@ -4464,8 +5491,44 @@
           "missing": 0,
           "invalid": 0
         }
+      },
+      {
+        "name": "part_07_camera_keyframes_extracted_verified",
+        "passed": true,
+        "details": {
+          "camera_members_total": 20646,
+          "missing": 0,
+          "invalid": 0
+        }
+      },
+      {
+        "name": "part_08_camera_keyframes_extracted_verified",
+        "passed": true,
+        "details": {
+          "camera_members_total": 20592,
+          "missing": 0,
+          "invalid": 0
+        }
+      },
+      {
+        "name": "part_09_camera_keyframes_extracted_verified",
+        "passed": true,
+        "details": {
+          "camera_members_total": 20628,
+          "missing": 0,
+          "invalid": 0
+        }
+      },
+      {
+        "name": "part_10_camera_keyframes_extracted_verified",
+        "passed": true,
+        "details": {
+          "camera_members_total": 20520,
+          "missing": 0,
+          "invalid": 0
+        }
       }
     ]
   },
-  "runtime_seconds": 573.08
+  "runtime_seconds": 486.99
 }
